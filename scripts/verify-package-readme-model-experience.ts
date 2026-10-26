@@ -215,6 +215,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/bundle/headless': { kind: 'none', reason: 'The one-shot runner submits the task as an ordinary user message; prompts and tools belong to the composed base and headless bundles.' },
   'packages/llm/llm': { kind: 'none', reason: 'The adapter registry forwards already-assembled requests unchanged.' },
   'packages/llm/model-registry': { kind: 'none', reason: 'The install-lifecycle service registers no prompt, tool, or session event; installed models reach requests only through the llm-pi-ai route a provider mirrors.' },
+  'packages/llm/model-registry-file': { kind: 'indirect', reason: 'Installs write the llm-pi-ai user-layer mirror; the model picker and adapter own every model-visible effect.' },
   'packages/llm/token-meter': { kind: 'indirect', reason: 'The measurement service leaves model-visible changes to its consumers.' },
   'packages/lsp/lsp': { kind: 'indirect', reason: 'The provider registry delegates model rendering to dsh-tool-lsp.' },
   'packages/lsp/lsp-stdio': { kind: 'indirect', reason: 'The provider backend delegates model rendering to dsh-tool-lsp.' },
