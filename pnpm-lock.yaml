@@ -18183,6 +18183,12 @@ importers:
         specifier: ^18.2.0
         version: 18.3.1(react@18.3.1)
 
+  packages/test-support/fileserver-mock:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:^
+        version: link:../../../vendor/cordis
+
   packages/test-support/llm-mock-server:
     devDependencies:
       '@deepseek-ai/cordis':
