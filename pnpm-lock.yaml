@@ -14025,6 +14025,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:^
         version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-fileserver-mock':
+        specifier: workspace:^
+        version: link:../../test-support/fileserver-mock
       '@deepseek-ai/dsh-model-registry':
         specifier: workspace:^
         version: link:../model-registry
