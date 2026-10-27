@@ -970,7 +970,7 @@ describe('Client Typert API', () => {
     })).rejects.toThrow('scoped method probe/rename is already mounted')
     await expect(ctx.remote.$mount({
       package: '@fixture/service-method-conflict',
-      descriptors: [{ ...context, id: '@fixture/probe#probe/remove', method: 'remove' }],
+      descriptors: [{ ...context, id: '@fixture/probe#probe/empty', method: 'empty' }],
     })).rejects.toThrow('conflicts with its namespace service')
     const scopedService = ctx.get('remote.probe') as unknown as object
     Object.defineProperty(scopedService, 'custom', { configurable: true, value: () => undefined })
@@ -1001,6 +1001,28 @@ describe('Client Typert API', () => {
       expect.any(AbortSignal),
     )
     await disposeMultipleScoped()
+  })
+
+  it('mounts wire verbs the namespace bookkeeping does not reserve', async () => {
+    const call = vi.fn<ConnectionHandle['rpc']['call']>().mockResolvedValue({ ok: true, value: 'done' })
+    const ctx = await bench(call)
+    const { id: _id, ...base } = maybeDescriptor()
+    const dispose = await ctx.remote.$mount({
+      package: '@fixture/probe',
+      descriptors: [
+        { ...base, id: '@fixture/probe#probe/install', method: 'install' },
+        { ...base, id: '@fixture/probe#probe/remove', method: 'remove' },
+      ],
+    })
+    const verbs = ctx.remote.probe as unknown as {
+      install: (value: string) => Promise<{ ok: true; value: string }>
+      remove: (value: string) => Promise<{ ok: true; value: string }>
+    }
+    await expect(verbs.install('m1')).resolves.toEqual({ ok: true, value: 'done' })
+    await expect(verbs.remove('m1')).resolves.toEqual({ ok: true, value: 'done' })
+    expect(call).toHaveBeenNthCalledWith(1, '/api', 'probe/install', { args: { value: 'm1' } }, expect.any(AbortSignal))
+    expect(call).toHaveBeenNthCalledWith(2, '/api', 'probe/remove', { args: { value: 'm1' } }, expect.any(AbortSignal))
+    await dispose()
   })
 
   it('rolls back earlier descriptors when a later descriptor fails to install', async () => {
@@ -1074,10 +1096,10 @@ describe('Client Typert API', () => {
       descriptors: [contextDescriptor()],
     })
     const namespace = ctx.get('remote.probe') as unknown as {
-      installScoped: (...args: unknown[]) => void
+      addScoped: (...args: unknown[]) => void
       readonly create?: unknown
     }
-    const installScoped = vi.spyOn(namespace, 'installScoped').mockImplementation(() => {
+    const addScoped = vi.spyOn(namespace, 'addScoped').mockImplementation(() => {
       throw new Error('fixture scoped projection failure')
     })
     try {
@@ -1086,7 +1108,7 @@ describe('Client Typert API', () => {
         descriptors: [directDescriptor()],
       })).rejects.toThrow('fixture scoped projection failure')
     } finally {
-      installScoped.mockRestore()
+      addScoped.mockRestore()
     }
 
     expect(namespace.create).toBeUndefined()
