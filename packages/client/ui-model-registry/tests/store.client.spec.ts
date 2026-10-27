@@ -12,17 +12,23 @@ const READY: RegistryCatalogView = {
   ],
 }
 
-function fakeRemote(catalog: () => Promise<RegistryCatalogView>) {
+function fakeRemote(catalog: () => Promise<unknown>) {
   return {
     modelRegistry: {
       catalog,
-      install: vi.fn(async () => {}),
-      remove: vi.fn(async () => {}),
+      install: vi.fn(async () => ({ ok: true as const, value: undefined })),
+      remove: vi.fn(async () => ({ ok: true as const, value: undefined })),
     },
   }
 }
 
-function setup(catalog = async () => READY) {
+type CatalogAnswer =
+  | { ok: true; value: RegistryCatalogView }
+  | { ok: false; error: { message: string } }
+
+const READY_ANSWER: CatalogAnswer = { ok: true, value: READY }
+
+function setup(catalog: () => Promise<CatalogAnswer> = async () => READY_ANSWER) {
   const remote = fakeRemote(catalog)
   const listeners = new Map<string, (progress: ModelRegistryProgress) => void>()
   const ctx = {
@@ -50,7 +56,8 @@ describe('ModelRegistryStore', () => {
   })
 
   it('records failure with the diagnostic and keeps the last catalog', async () => {
-    const { store } = setup(async () => { throw new Error('fileserver down') })
+    const failed: CatalogAnswer = { ok: false, error: { message: 'fileserver down' } }
+    const { store } = setup(async () => failed)
     await store.load()
     expect(store.store.getSnapshot().status).toBe('failed')
     expect(store.store.getSnapshot().error).toBe('fileserver down')

@@ -1,0 +1,15 @@
+.section { display: flex; flex-direction: column; gap: 12px; }
+.intro { margin: 0; color: var(--dsh-text-secondary, inherit); }
+.state { margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--dsh-surface-muted, #f5f5f5); }
+.stateError { margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--dsh-danger-soft, #fde8e8); color: var(--dsh-danger, #b42318); }
+.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--dsh-border, #ddd); border-radius: 8px; }
+.cardHead { display: flex; justify-content: space-between; gap: 8px; }
+.name { font-weight: 600; }
+.badge { font-size: 12px; color: var(--dsh-text-secondary, inherit); }
+.description { margin: 0; }
+.facts { margin: 0; font-size: 12px; color: var(--dsh-text-secondary, inherit); }
+.progress { position: relative; height: 20px; border-radius: 4px; overflow: hidden; background: var(--dsh-surface-muted, #eee); }
+.progressFill { height: 100%; background: var(--dsh-accent, #4c6ef5); }
+.progressLabel { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 8px; font-size: 12px; }
+.actions { display: flex; gap: 8px; }

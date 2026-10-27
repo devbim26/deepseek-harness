@@ -11,11 +11,12 @@ import type { ModelRegistryProgress, RegistryCatalogView } from '@deepseek-ai/ds
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 
-/** Page state the section renders. */
+/** Page state the section renders; immer drafts mutate the plain fields. */
 export interface ModelRegistryState {
-  readonly status: 'idle' | 'loading' | 'loaded' | 'failed'
-  readonly catalog?: RegistryCatalogView
-  readonly error?: string
+  status: 'idle' | 'loading' | 'loaded' | 'failed'
+  catalog?: RegistryCatalogView
+  error?: string
+  /** Swapped wholesale (never drafted): the store engine loads no MapSet plugin. */
   readonly progress: ReadonlyMap<string, ModelRegistryProgress>
 }
 
@@ -42,11 +43,18 @@ export class ModelRegistryStore {
   async load(): Promise<void> {
     this.store.update((draft) => { draft.status = 'loading' })
     try {
-      const catalog = await this.ctx.remote.modelRegistry.catalog()
-      this.store.update((draft) => {
-        draft.status = 'loaded'
-        draft.catalog = catalog
-      })
+      const result = await this.ctx.remote.modelRegistry.catalog()
+      if (result.ok) {
+        this.store.update((draft) => {
+          draft.status = 'loaded'
+          draft.catalog = result.value
+        })
+      } else {
+        this.store.update((draft) => {
+          draft.status = 'failed'
+          draft.error = result.error.message
+        })
+      }
     } catch (error: unknown) {
       this.store.update((draft) => {
         draft.status = 'failed'
