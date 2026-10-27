@@ -14056,6 +14056,10 @@ importers:
         version: link:../../core/tools
 
   packages/llm/model-registry:
+    dependencies:
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:^
