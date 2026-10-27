@@ -3077,7 +3077,7 @@ pnpm exec vitest run packages/llm/model-registry packages/llm/model-registry-fil
 
 Expected: все PASS. `doc-sync` может потребовать доливки бюджетов/ссылок — внести точечно (не поднимать потолки без необходимости).
 
-- [ ] **Step 4: интеграционный smoke вручную (опционально при наличии окружения)**
+- [x] **Step 4: интеграционный smoke вручную (опционально при наличии окружения)**
 
 ```bash
 pnpm dsh --profile web   # затем в браузере: Настройки → Model catalog
