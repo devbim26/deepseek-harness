@@ -352,6 +352,10 @@
     - id: ui-settings-models
       name: '@deepseek-ai/dsh-client-ui-settings-models'
 
+    # Model catalog panel in Settings: downloads and removes local models.
+    - id: ui-model-registry
+      name: '@deepseek-ai/dsh-client-ui-model-registry'
+
     # Plugin management: the sidebar Plugins page installs, enables, disables,
     # and removes the profile's bundles through the `pluginManager` Remote.
     # Without a profile-backed Host it reports itself unavailable.

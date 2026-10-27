@@ -1,0 +1,68 @@
+/** Copy dictionaries for the Model-catalog settings section. */
+
+/** English strings (the key-set source of truth for this pair). */
+export const en = {
+  nav: 'Model catalog',
+  title: 'Model catalog',
+  intro: 'Download local models from the corporate fileserver. Installed models appear in the model picker.',
+  offline: 'Offline catalog — the fileserver is unreachable, showing the last successful list.',
+  stale: 'Refreshed catalog unavailable; showing the cached list.',
+  unconfigured: 'No model source is configured. Set the fileserver manifest URL in this deployment’s settings.',
+  invalid: 'The fileserver manifest is invalid',
+  engineDown: 'Ollama is not reachable',
+  engineReason: 'Ollama is not reachable: {reason}',
+  download: 'Download',
+  downloading: 'Downloading… {percent}%',
+  remove: 'Delete',
+  removing: 'Deleting…',
+  retry: 'Retry',
+  installed: 'Installed',
+  available: 'Available',
+  failed: 'Failed: {error}',
+  cancel: 'Cancel',
+  loading: 'Loading…',
+  speed: ' · {speed}/s',
+  sizeGiB: '{size} GiB',
+  minRam: 'Needs {ram} GiB RAM',
+  version: 'Version {version}',
+  installedVersion: 'Installed: {version}',
+  empty: 'The catalog is empty.',
+  loadFailed: 'Loading the model catalog failed',
+  confirmRemove: 'Delete {model}?',
+  confirmRemoveDescription: 'Deleting {model} removes the local model files. The catalog entry stays.',
+} as const
+
+/** Chinese strings keyed by the English key set. */
+export const zh: Record<keyof typeof en, string> = {
+  nav: '模型目录',
+  title: '模型目录',
+  intro: '从内部文件服务器下载本地模型。安装后的模型会出现在模型选择器中。',
+  offline: '离线目录——文件服务器不可达，显示上次成功的列表。',
+  stale: '目录刷新失败；显示缓存列表。',
+  unconfigured: '未配置模型来源。请在本部署的设置中填写文件服务器 manifest 地址。',
+  invalid: '文件服务器 manifest 无效',
+  engineDown: 'Ollama 不可达',
+  engineReason: 'Ollama 不可达：{reason}',
+  download: '下载',
+  downloading: '下载中… {percent}%',
+  remove: '删除',
+  removing: '删除中…',
+  retry: '重试',
+  installed: '已安装',
+  available: '可下载',
+  failed: '失败：{error}',
+  cancel: '取消',
+  loading: '加载中…',
+  speed: ' · {speed}/s',
+  sizeGiB: '{size} GiB',
+  minRam: '需要 {ram} GiB 内存',
+  version: '版本 {version}',
+  installedVersion: '已安装：{version}',
+  empty: '目录为空。',
+  loadFailed: '加载模型目录失败',
+  confirmRemove: '删除 {model}？',
+  confirmRemoveDescription: '删除 {model} 会移除本地模型文件。目录条目保留。',
+}
+
+/** Dictionary key union. */
+export type RegistryKey = keyof typeof en
