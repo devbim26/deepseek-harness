@@ -101,6 +101,12 @@ export interface ModelRegistryTarget {
   remove(id: string, signal?: AbortSignal): Promise<void>
 }
 
+/** Install/remove request as the Remote wire takes it. */
+export interface ModelRegistryIdRequest {
+  /** Manifest id of the model to install or remove. */
+  readonly id: string
+}
+
 declare module '@deepseek-ai/cordis' {
   interface Events {
     /**

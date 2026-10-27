@@ -94,7 +94,7 @@ describe('downloadAndVerify', () => {
 
   it('restarts from zero when the server answers 200 to a Range request', async () => {
     // Локальный обработчик, игнорирующий Range: всегда полные байты с 200.
-    const plain = createServer((request, response) => {
+    const plain = createServer((_request, response) => {
       response.writeHead(200, { 'content-type': 'application/octet-stream' })
       response.end(BYTES)
     })

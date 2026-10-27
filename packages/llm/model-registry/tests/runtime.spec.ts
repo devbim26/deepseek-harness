@@ -66,7 +66,7 @@ describe('ModelRegistryRuntime', () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => { release = resolve })
     const target = fakeTarget({
-      install: async (id, progress) => {
+      install: async (_id, progress) => {
         progress({ phase: 'downloading', receivedBytes: 1, totalBytes: 2 })
         await gate
       },

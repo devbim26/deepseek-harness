@@ -130,6 +130,14 @@
     # the roster rides the session control stream above.
     - id: job-controller
       name: '@deepseek-ai/dsh-api-job-controller'
+
+    # Model catalog: fileserver manifest + Ollama install lifecycle.
+    - id: model-registry
+      name: '@deepseek-ai/dsh-model-registry'
+
+    - id: model-registry-file
+      name: '@deepseek-ai/dsh-model-registry-file'
+
     # Workspace file service: bounded read, directory listing, and the
     # agent-write change feed inside the session workspace root.
     - id: terminal-controller

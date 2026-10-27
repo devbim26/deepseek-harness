@@ -21,7 +21,7 @@ export class OllamaError extends Error {
   constructor(code: OllamaError['code'], message: string, detail?: string) {
     super(message)
     this.code = code
-    this.detail = detail
+    if (detail !== undefined) this.detail = detail
   }
 }
 

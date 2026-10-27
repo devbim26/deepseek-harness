@@ -75,7 +75,7 @@ export function apply(ctx: Context, config: Config): void {
   const manifestNow = async (signal?: AbortSignal): Promise<readonly RegistryModelEntry[]> => {
     let response: Response
     try {
-      response = await fetch(current.manifestUrl ?? '', { signal })
+      response = await fetch(current.manifestUrl ?? '', signal === undefined ? {} : { signal })
     } catch (error: unknown) {
       throw remote('model-registry/manifest-invalid', `the fileserver is unreachable: ${reasonOf(error)}`, { reason: `fileserver unreachable: ${reasonOf(error)}` })
     }
@@ -110,7 +110,7 @@ export function apply(ctx: Context, config: Config): void {
       } else {
         let response: Response
         try {
-          response = await fetch(url, { signal })
+          response = await fetch(url, signal === undefined ? {} : { signal })
         } catch (error: unknown) {
           if (cache === undefined) {
             return { status: 'invalid', reason: `fileserver unreachable: ${reasonOf(error)}` }
@@ -137,7 +137,13 @@ export function apply(ctx: Context, config: Config): void {
       const dest = join(tmpdir(), `dsh-model-registry-${id}.gguf`)
       try {
         await downloadAndVerify(
-          { url: entry.ggufUrl, sha256: entry.sha256, sizeBytes: entry.sizeBytes, destination: dest, signal },
+          {
+            url: entry.ggufUrl,
+            sha256: entry.sha256,
+            sizeBytes: entry.sizeBytes,
+            destination: dest,
+            ...signal === undefined ? {} : { signal },
+          },
           { onProgress: (received, total, bps) => { progress({ phase: 'downloading', receivedBytes: received, totalBytes: total, bytesPerSecond: bps }) } },
         )
       } catch (error: unknown) {
@@ -210,11 +216,8 @@ function mapDownload(error: unknown, id: string): never {
     if (error.code === 'CHECKSUM_MISMATCH') {
       return remote('model-registry/checksum-mismatch', `model "${id}": the downloaded file is corrupt (sha256 mismatch)`, { id })
     }
-    if (error.code === 'INSUFFICIENT_SPACE') {
-      return remote('model-registry/insufficient-space', `model "${id}": not enough free space — ${error.message}`, {
-        requiredBytes: error.requiredBytes,
-        availableBytes: error.availableBytes,
-      })
+    if (error.code === 'INSUFFICIENT_SPACE' && error.sizes !== undefined) {
+      return remote('model-registry/insufficient-space', `model "${id}": not enough free space — ${error.message}`, error.sizes)
     }
     return remote('model-registry/download-failed', `model "${id}": ${error.message}`, { reason: error.message })
   }

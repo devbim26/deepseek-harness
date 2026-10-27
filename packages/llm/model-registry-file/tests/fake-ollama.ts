@@ -47,7 +47,7 @@ export async function startFakeOllama(): Promise<FakeOllama> {
     createStatuses: [],
     failCreate: false,
   }
-  let server: Server | undefined = createServer((request, response) => {
+  const listening = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://ollama.local')
     if (url.pathname === '/api/tags') {
       response.writeHead(200, { 'content-type': 'application/json', ollama: '0.6.9' })
@@ -81,8 +81,9 @@ export async function startFakeOllama(): Promise<FakeOllama> {
     }
     response.writeHead(404).end()
   })
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
-  const { address, port } = server.address() as AddressInfo
+  await new Promise<void>((resolve) => { listening.listen(0, '127.0.0.1', resolve) })
+  const { address, port } = listening.address() as AddressInfo
+  let server: Server | undefined = listening
   const stop = async (): Promise<void> => {
     if (server === undefined) return
     const closing = server

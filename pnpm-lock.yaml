@@ -1439,6 +1439,9 @@ importers:
       '@deepseek-ai/dsh-deque':
         specifier: workspace:*
         version: link:../../util/deque
+      '@deepseek-ai/dsh-model-registry':
+        specifier: workspace:*
+        version: link:../../llm/model-registry
       '@deepseek-ai/dsh-util-values':
         specifier: workspace:*
         version: link:../../util/values
@@ -3262,6 +3265,12 @@ importers:
       '@deepseek-ai/dsh-message-quotes':
         specifier: workspace:*
         version: link:../../session/message-quotes
+      '@deepseek-ai/dsh-model-registry':
+        specifier: workspace:*
+        version: link:../../llm/model-registry
+      '@deepseek-ai/dsh-model-registry-file':
+        specifier: workspace:*
+        version: link:../../llm/model-registry-file
       '@deepseek-ai/dsh-office-kit':
         specifier: workspace:*
         version: link:../../document/office-kit

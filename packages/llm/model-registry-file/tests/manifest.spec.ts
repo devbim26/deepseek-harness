@@ -31,7 +31,9 @@ describe('parseManifest', () => {
   it('rejects an unknown manifest version naming both versions', () => {
     const parsed = parseManifest({ ...VALID, version: 2 })
     expect(parsed).toMatchObject({ ok: false, reason: expect.stringContaining('version 2') })
-    expect(parsed.ok === false && parsed.reason).toContain(`supported version is ${String(MANIFEST_VERSION)}`)
+    if (parsed.ok === false) {
+      expect(parsed.reason).toContain(`supported version is ${String(MANIFEST_VERSION)}`)
+    }
   })
 
   it.each([
@@ -52,12 +54,16 @@ describe('parseManifest', () => {
 
   it('rejects duplicate model ids naming the duplicate', () => {
     const parsed = parseManifest({ version: 1, models: [VALID.models[0], VALID.models[0]] })
-    expect(parsed.ok === false && parsed.reason).toContain('duplicate model id "qwen3-14b"')
+    if (parsed.ok === false) {
+      expect(parsed.reason).toContain('duplicate model id "qwen3-14b"')
+    }
   })
 
   it('keeps optional fields optional and drops unknown ones', () => {
     const parsed = parseManifest({ version: 1, models: [{ ...VALID.models[0], extra: 1 }] })
-    expect(parsed.ok && 'extra' in (parsed.models[0] as object)).toBe(false)
-    expect(parsed.ok && parsed.models[0].description).toBe('General-purpose chat model')
+    if (parsed.ok) {
+      expect('extra' in (parsed.models[0] as object)).toBe(false)
+      expect(parsed.models[0]?.description).toBe('General-purpose chat model')
+    }
   })
 })

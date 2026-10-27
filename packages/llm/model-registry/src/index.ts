@@ -10,7 +10,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  ModelRegistryProgress, ModelRegistryTarget, RegistryCatalogView,
+  ModelRegistryIdRequest, ModelRegistryProgress, ModelRegistryTarget, RegistryCatalogView,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -20,12 +20,6 @@ declare module '@deepseek-ai/cordis' {
     /** Model-registry capability: catalog and install lifecycle. */
     modelRegistry: ModelRegistryRuntime
   }
-}
-
-/** Install request as the Remote wire takes it. */
-export interface ModelRegistryIdRequest {
-  /** Manifest id of the model to install or remove. */
-  readonly id: string
 }
 
 /**

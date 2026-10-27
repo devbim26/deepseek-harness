@@ -9,7 +9,7 @@
 
 import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 
 /** One served model: id, raw GGUF bytes, optional sha256 override. */
 export interface FileserverModelSpec {
@@ -47,7 +47,7 @@ export async function createFileserverMock(): Promise<FileserverMock> {
   const files = new Map<string, { bytes: Uint8Array; sha256: string }>()
   let manifestBody: string = JSON.stringify({ version: 1, models: [] })
   let accepting = true
-  const sockets = new Set<NodeJS.Socket>()
+  const sockets = new Set<Socket>()
   const server: Server = createServer((request, response) => {
     if (!accepting) {
       response.destroy()

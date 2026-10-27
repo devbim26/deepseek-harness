@@ -166,6 +166,8 @@
     "@deepseek-ai/dsh-mcp-manager": "workspace:*",
     "@deepseek-ai/dsh-message-feedback": "workspace:*",
     "@deepseek-ai/dsh-message-quotes": "workspace:*",
+    "@deepseek-ai/dsh-model-registry": "workspace:*",
+    "@deepseek-ai/dsh-model-registry-file": "workspace:*",
     "@deepseek-ai/dsh-office-kit": "workspace:*",
     "@deepseek-ai/dsh-persona": "workspace:*",
     "@deepseek-ai/dsh-plan-mode": "workspace:*",

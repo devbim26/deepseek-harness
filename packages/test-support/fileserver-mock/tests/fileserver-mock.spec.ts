@@ -3,9 +3,8 @@ import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFileserverMock, type FileserverModelSpec } from '../src/index.ts'
 
-const fixtures: FileserverModelSpec[] = [
-  { id: 'qwen3-14b', bytes: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) },
-]
+const fixture: FileserverModelSpec = { id: 'qwen3-14b', bytes: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) }
+const fixtures: FileserverModelSpec[] = [fixture]
 
 const mocks: Array<Awaited<ReturnType<typeof createFileserverMock>>> = []
 
@@ -32,23 +31,23 @@ describe('createFileserverMock', () => {
     expect(manifest.models[0]).toMatchObject({
       id: 'qwen3-14b',
       sizeBytes: 8,
-      sha256: createHash('sha256').update(fixtures[0].bytes).digest('hex'),
+      sha256: createHash('sha256').update(fixture.bytes).digest('hex'),
     })
   })
 
   it('serves full GGUF bytes and honors a single Range request with 206', async () => {
     const mock = await spawn()
-    const url = new URL(`/models/${fixtures[0].id}.gguf`, mock.url).href
+    const url = new URL(`/models/${fixture.id}.gguf`, mock.url).href
     const full = await fetch(url)
-    expect(new Uint8Array(await full.arrayBuffer())).toEqual(fixtures[0].bytes)
+    expect(new Uint8Array(await full.arrayBuffer())).toEqual(fixture.bytes)
     const partial = await fetch(url, { headers: { range: 'bytes=2-' } })
     expect(partial.status).toBe(206)
-    expect(new Uint8Array(await partial.arrayBuffer())).toEqual(fixtures[0].bytes.subarray(2))
+    expect(new Uint8Array(await partial.arrayBuffer())).toEqual(fixture.bytes.subarray(2))
   })
 
   it('refuses connections while disconnected and recovers after reconnect', async () => {
     const mock = await spawn()
-    const url = new URL(`/models/${fixtures[0].id}.gguf`, mock.url).href
+    const url = new URL(`/models/${fixture.id}.gguf`, mock.url).href
     mock.disconnect()
     await expect(fetch(url)).rejects.toThrow()
     mock.reconnect()

@@ -12,12 +12,10 @@ import type { RegistryModelEntry } from '@deepseek-ai/dsh-model-registry/types'
 /** The route key installed models serve through. */
 export const OLLAMA_ROUTE = 'ollama'
 
-/** One settings path operation, as `ctx.settings.mutate` takes them. */
-export interface PiAiPathOp {
-  readonly op: 'set' | 'unset'
-  readonly path: readonly string[]
-  readonly value?: unknown
-}
+/** One settings path operation, shaped exactly as `ctx.settings.mutate` takes them. */
+export type PiAiPathOp =
+  | { readonly op: 'set'; readonly path: readonly string[]; readonly value: unknown }
+  | { readonly op: 'unset'; readonly path: readonly string[] }
 
 /** User-layer shape of the llm-pi-ai namespace (only the fields this sync touches). */
 interface PiAiUserSection {

@@ -28,14 +28,18 @@ export interface DownloadRequest {
 /** One download failure taxonomy; sizes ride INSUFFICIENT_SPACE for the Remote mapping. */
 export type DownloadErrorCode = 'INSUFFICIENT_SPACE' | 'CHECKSUM_MISMATCH' | 'DOWNLOAD_FAILED'
 
+/** Transfer/free-space pair an INSUFFICIENT_SPACE failure carries. */
+export interface InsufficientSpaceSizes {
+  readonly requiredBytes: number
+  readonly availableBytes: number
+}
+
 /** Typed download failure; `code` is the stable taxonomy. */
 export class DownloadError extends Error {
   /** One of INSUFFICIENT_SPACE | CHECKSUM_MISMATCH | DOWNLOAD_FAILED. */
   readonly code: DownloadErrorCode
-  /** Declared transfer size; present for INSUFFICIENT_SPACE. */
-  readonly requiredBytes?: number
-  /** Observed free space; present for INSUFFICIENT_SPACE. */
-  readonly availableBytes?: number
+  /** Declared transfer size and observed free space; present for INSUFFICIENT_SPACE. */
+  readonly sizes?: InsufficientSpaceSizes
 
   /**
    * @param code - the stable failure taxonomy member.
@@ -46,15 +50,12 @@ export class DownloadError extends Error {
   constructor(
     code: DownloadErrorCode,
     message: string,
-    sizes?: { requiredBytes: number; availableBytes: number },
+    sizes?: InsufficientSpaceSizes,
     options?: ErrorOptions,
   ) {
     super(message, options)
     this.code = code
-    if (sizes !== undefined) {
-      this.requiredBytes = sizes.requiredBytes
-      this.availableBytes = sizes.availableBytes
-    }
+    if (sizes !== undefined) this.sizes = sizes
   }
 }
 
@@ -117,7 +118,12 @@ export async function downloadAndVerify(request: DownloadRequest, events: Downlo
       const elapsedSeconds = Math.max((Date.now() - startedAt) / 1000, 0.001)
       events.onProgress(received, request.sizeBytes, Math.round((received - resumeFrom) / elapsedSeconds))
     }
-    await new Promise<void>((resolve, reject) => { write.end(error => error == null ? resolve() : reject(error)) })
+    await new Promise<void>((resolve, reject) => {
+      write.end((error: Error | null | undefined) => {
+        if (error == null) resolve()
+        else reject(error)
+      })
+    })
     // The finished stream still pins the shared handle; release it so the
     // finally block's handle.close() cannot wait on it forever.
     write.destroy()
