@@ -36,7 +36,7 @@ export function parseManifest(raw: unknown): ManifestParse {
   const seen = new Set<string>()
   for (const [index, entry] of (doc.models as readonly unknown[]).entries()) {
     const parsed = parseEntry(entry, index)
-    if (parsed.ok === false) return parsed
+    if (!parsed.ok) return parsed
     if (seen.has(parsed.value.id)) {
       return { ok: false, reason: `duplicate model id "${parsed.value.id}"` }
     }

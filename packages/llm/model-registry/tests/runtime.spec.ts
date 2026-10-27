@@ -1,5 +1,5 @@
 /** Runtime lifecycle: single-target dispatch, busy-guard, progress events. */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import ModelRegistryRuntime from '../src/index.ts'
@@ -14,14 +14,20 @@ const READY: RegistryCatalogView = {
   models: [],
 }
 
-function fakeTarget(overrides: Partial<ModelRegistryTarget> = {}): ModelRegistryTarget {
+type FakeTarget = ModelRegistryTarget & {
+  catalog: Mock
+  install: Mock
+  remove: Mock
+}
+
+function fakeTarget(overrides: Partial<ModelRegistryTarget> = {}): FakeTarget {
   return {
     id: 'file',
     catalog: vi.fn(async () => READY),
     install: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     ...overrides,
-  }
+  } as FakeTarget
 }
 
 function setup(): { ctx: Context; runtime: ModelRegistryRuntime } {
@@ -74,7 +80,7 @@ describe('ModelRegistryRuntime', () => {
     runtime.registerTarget(target)
 
     const first = runtime.install({ id: 'm' })
-    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    await vi.waitFor(() => { expect(seen).toHaveLength(1) })
     await expect(runtime.install({ id: 'm' })).rejects.toMatchObject({ code: 'model-registry/busy' })
     release()
     await first

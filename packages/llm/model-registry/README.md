@@ -65,9 +65,10 @@ The Service Definition owns lifecycle, not mechanics: a registered `ModelRegistr
 <a id="further-exploration"></a>
 ## Further Exploration
 
+- [dsh-model-registry-file](../model-registry-file/README.md) — the shipped fileserver-plus-Ollama provider.
+- [dsh-client-ui-model-registry](../../client/ui-model-registry/README.md) — the Settings panel over this seam.
 - [LLM package map](../README.md) — the llm group and each role.
 - [Capability seam glossary entry](../../../docs/glossary.md) — the Service Definition / Provider / Consumer trio this package follows.
-- [Cordis primer](../../../docs/cordis-primer.md) — the plugin model this Service Definition mounts through.
 
 -----
 

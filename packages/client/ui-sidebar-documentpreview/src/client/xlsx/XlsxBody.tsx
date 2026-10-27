@@ -82,7 +82,7 @@ function readZipEntries(data: Uint8Array): readonly ZipEntry[] {
 }
 
 function blobPartOf(bytes: Uint8Array): ArrayBuffer {
-  return Uint8Array.from(bytes).buffer as ArrayBuffer
+  return Uint8Array.from(bytes).buffer
 }
 
 async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {

@@ -61,8 +61,9 @@ export class OllamaClient {
     const response = await this.request('/api/tags', { method: 'GET' }, signal)
     const body = await response.json() as { models?: Array<{ name?: string; digest?: string }> }
     const models = new Map<string, string>()
-    for (const model of body.models ?? []) {
-      if (typeof model?.name !== 'string' || model.name.length === 0) continue
+    const listed = Array.isArray(body.models) ? body.models : []
+    for (const model of listed) {
+      if (typeof model.name !== 'string' || model.name.length === 0) continue
       models.set(model.name.replace(/:[^:]*$/, ''), typeof model.digest === 'string' ? model.digest : '')
     }
     const version = response.headers.get('ollama') ?? undefined

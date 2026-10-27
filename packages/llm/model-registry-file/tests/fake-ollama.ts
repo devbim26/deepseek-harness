@@ -56,7 +56,7 @@ export async function startFakeOllama(): Promise<FakeOllama> {
     }
     if (url.pathname === '/api/create' && request.method === 'POST') {
       let body = ''
-      request.on('data', (chunk) => { body += chunk })
+      request.on('data', (chunk: Buffer) => { body += chunk.toString() })
       request.on('end', () => {
         const parsed = JSON.parse(body) as { model: string; from?: string; modelfile?: string }
         state.createRequests.push(parsed)
@@ -89,7 +89,7 @@ export async function startFakeOllama(): Promise<FakeOllama> {
     const closing = server
     server = undefined
     await new Promise<void>((resolve) => {
-      closing.close(() => resolve())
+      closing.close(() => { resolve() })
       closing.closeAllConnections()
     })
   }

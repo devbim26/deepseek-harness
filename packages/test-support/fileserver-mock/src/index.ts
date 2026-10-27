@@ -135,7 +135,7 @@ export async function createFileserverMock(): Promise<FileserverMock> {
     },
     close() {
       return new Promise<void>((resolve, reject) => {
-        server.close(() => resolve())
+        server.close(() => { resolve() })
         server.closeAllConnections()
         server.once('error', reject)
       })

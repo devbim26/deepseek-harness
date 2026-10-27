@@ -8,7 +8,7 @@ const servers: Server[] = []
 
 afterEach(async () => {
   await Promise.all(servers.map(server => new Promise<void>((resolve) => {
-    server.close(() => resolve())
+    server.close(() => { resolve() })
     server.closeAllConnections()
   })))
   servers.length = 0
@@ -32,7 +32,7 @@ async function fakeOllama(state: FakeState): Promise<OllamaClient> {
     }
     if (url.pathname === '/api/create' && request.method === 'POST') {
       let body = ''
-      request.on('data', (chunk) => { body += chunk })
+      request.on('data', (chunk: Buffer) => { body += chunk.toString() })
       request.on('end', () => {
         const parsed = JSON.parse(body) as { model: string; from?: string; modelfile?: string }
         state.createRequests.push(parsed)
@@ -65,7 +65,8 @@ async function fakeOllama(state: FakeState): Promise<OllamaClient> {
 
 describe('OllamaClient', () => {
   it('lists installed models with their digests and the reported version', async () => {
-    const client = await fakeOllama({ tags: { models: [{ name: 'qwen3:latest', digest: 'd1' }] }, created: new Map(), createRequests: [], createStatuses: [], failCreate: false } as FakeState)
+    const state: FakeState = { tags: { models: [{ name: 'qwen3:latest', digest: 'd1' }] }, created: new Map(), createRequests: [], createStatuses: [], failCreate: false }
+    const client = await fakeOllama(state)
     const listing = await client.tags()
     expect(listing.version).toBe('0.6.9')
     expect([...listing.models.entries()]).toEqual([['qwen3', 'd1']])

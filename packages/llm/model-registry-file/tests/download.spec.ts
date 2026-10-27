@@ -20,7 +20,7 @@ const dirs: string[] = []
 afterEach(async () => {
   await Promise.all(mocks.map(async mock => mock.close()))
   await Promise.all(servers.map(server => new Promise<void>((resolve) => {
-    server.close(() => resolve())
+    server.close(() => { resolve() })
     server.closeAllConnections()
   })))
   await Promise.all(dirs.map(async dir => rm(dir, { recursive: true, force: true })))

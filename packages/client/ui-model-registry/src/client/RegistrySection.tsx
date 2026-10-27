@@ -86,7 +86,7 @@ function Loaded({ controller, useSnapshot, t }: LoadedProps): ReactNode {
   // Only ready/offline answers carry the engine fact; unconfigured/invalid do not.
   const engine = catalog.status === 'ready' || catalog.status === 'offline' ? catalog.engine : undefined
   const models = catalog.status === 'ready' || catalog.status === 'offline' ? catalog.models : []
-  const engineDown = engine?.reachable === false
+  const engineDownReason = engine !== undefined && !engine.reachable ? engine.reason : undefined
   const offline = catalog.status === 'offline'
   return (
     <section className={styles.section} aria-label={t('title')}>
@@ -95,8 +95,8 @@ function Loaded({ controller, useSnapshot, t }: LoadedProps): ReactNode {
       {catalog.status === 'invalid' && <p className={styles.state}>{`${t('invalid')}: ${catalog.reason}`}</p>}
       {offline && <p className={styles.state}>{t('offline')}</p>}
       {catalog.status === 'ready' && catalog.stale && <p className={styles.state}>{t('stale')}</p>}
-      {engineDown && (
-        <p className={styles.stateError}>{copy(t('engineReason'), { reason: engine?.reachable === false ? engine.reason : '' })}</p>
+      {engineDownReason !== undefined && (
+        <p className={styles.stateError}>{copy(t('engineReason'), { reason: engineDownReason })}</p>
       )}
       {catalog.status !== 'unconfigured' && models.length === 0 && <p className={styles.state}>{t('empty')}</p>}
       <ul className={styles.cards}>
@@ -106,7 +106,7 @@ function Loaded({ controller, useSnapshot, t }: LoadedProps): ReactNode {
             model={model}
             t={t}
             tick={state.progress.get(model.id)}
-            actionsDisabled={engineDown || offline}
+            actionsDisabled={engineDownReason !== undefined || offline}
             onDownload={() => { void controller.install(model.id) }}
             onRemove={() => { setConfirming(model) }}
           />
@@ -177,7 +177,7 @@ function ModelCard(
           </span>
         </div>
       )}
-      {failed && tick?.error !== undefined && <p className={styles.stateError}>{copy(t('failed'), { error: tick.error })}</p>}
+      {failed && tick.error !== undefined && <p className={styles.stateError}>{copy(t('failed'), { error: tick.error })}</p>}
       <div className={styles.actions}>
         {model.installed
           ? <Button variant="outline" onClick={onRemove} disabled={actionsDisabled}>{t('remove')}</Button>

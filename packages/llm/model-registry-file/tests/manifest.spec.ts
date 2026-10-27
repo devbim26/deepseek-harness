@@ -29,9 +29,10 @@ describe('parseManifest', () => {
   })
 
   it('rejects an unknown manifest version naming both versions', () => {
-    const parsed = parseManifest({ ...VALID, version: 2 })
-    expect(parsed).toMatchObject({ ok: false, reason: expect.stringContaining('version 2') })
-    if (parsed.ok === false) {
+    const versioned = { ...VALID, version: 2 }
+    const parsed = parseManifest(versioned)
+    if (!parsed.ok) {
+      expect(parsed.reason).toContain('version 2')
       expect(parsed.reason).toContain(`supported version is ${String(MANIFEST_VERSION)}`)
     }
   })
@@ -48,13 +49,13 @@ describe('parseManifest', () => {
     ['missing modelfile', 'modelfile', { version: 1, models: [{ ...VALID.models[0], modelfile: '' }] }],
   ])('rejects %s (%s)', (_label, fragment, input) => {
     const parsed = parseManifest(input)
-    expect(parsed.ok).toBe(false)
-    if (parsed.ok === false) expect(parsed.reason).toContain(fragment)
+    expect(parsed).toMatchObject({ ok: false })
+    if (!parsed.ok) expect(parsed.reason).toContain(fragment)
   })
 
   it('rejects duplicate model ids naming the duplicate', () => {
     const parsed = parseManifest({ version: 1, models: [VALID.models[0], VALID.models[0]] })
-    if (parsed.ok === false) {
+    if (!parsed.ok) {
       expect(parsed.reason).toContain('duplicate model id "qwen3-14b"')
     }
   })

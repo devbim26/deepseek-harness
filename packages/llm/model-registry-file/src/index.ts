@@ -77,14 +77,14 @@ export function apply(ctx: Context, config: Config): void {
     try {
       response = await fetch(current.manifestUrl ?? '', signal === undefined ? {} : { signal })
     } catch (error: unknown) {
-      throw remote('model-registry/manifest-invalid', `the fileserver is unreachable: ${reasonOf(error)}`, { reason: `fileserver unreachable: ${reasonOf(error)}` })
+      remote('model-registry/manifest-invalid', `the fileserver is unreachable: ${reasonOf(error)}`, { reason: `fileserver unreachable: ${reasonOf(error)}` })
     }
     if (!response.ok) {
-      throw remote('model-registry/manifest-invalid', `the manifest answered ${String(response.status)}`, { reason: `manifest answered ${String(response.status)}` })
+      remote('model-registry/manifest-invalid', `the manifest answered ${String(response.status)}`, { reason: `manifest answered ${String(response.status)}` })
     }
     const parsed = parseManifest(await response.json())
-    if (parsed.ok === false) {
-      throw remote('model-registry/manifest-invalid', `the fileserver manifest is invalid: ${parsed.reason}`, { reason: parsed.reason })
+    if (!parsed.ok) {
+      remote('model-registry/manifest-invalid', `the fileserver manifest is invalid: ${parsed.reason}`, { reason: parsed.reason })
     }
     return parsed.models
   }
@@ -124,7 +124,7 @@ export function apply(ctx: Context, config: Config): void {
           return { status: 'offline', engine, models: views(cache.models, tags) }
         }
         const parsed = parseManifest(await response.json())
-        if (parsed.ok === false) return { status: 'invalid', reason: parsed.reason }
+        if (!parsed.ok) return { status: 'invalid', reason: parsed.reason }
         cache = { at: Date.now(), models: parsed.models }
         entries = parsed.models
       }
@@ -133,7 +133,7 @@ export function apply(ctx: Context, config: Config): void {
     async install(id, progress, signal) {
       const entries = await manifestNow(signal)
       const entry = entries.find(candidate => candidate.id === id)
-      if (entry === undefined) throw remote('model-registry/unknown-model', `no model "${id}" in the catalog`, { id })
+      if (entry === undefined) remote('model-registry/unknown-model', `no model "${id}" in the catalog`, { id })
       const dest = join(tmpdir(), `dsh-model-registry-${id}.gguf`)
       try {
         await downloadAndVerify(
@@ -147,14 +147,14 @@ export function apply(ctx: Context, config: Config): void {
           { onProgress: (received, total, bps) => { progress({ phase: 'downloading', receivedBytes: received, totalBytes: total, bytesPerSecond: bps }) } },
         )
       } catch (error: unknown) {
-        throw mapDownload(error, id)
+        mapDownload(error, id)
       }
       progress({ phase: 'verifying' })
       progress({ phase: 'registering' })
       try {
         await client().create(id, dest, entry.modelfile, signal)
       } catch (error: unknown) {
-        throw mapOllama(error)
+        mapOllama(error)
       }
       await rm(dest, { force: true })
       await syncPiAi(ctx, current.ollamaBaseUrl ?? DEFAULT_OLLAMA_BASE_URL, entry)
@@ -163,7 +163,7 @@ export function apply(ctx: Context, config: Config): void {
       try {
         await client().remove(id, signal)
       } catch (error: unknown) {
-        throw mapOllama(error)
+        mapOllama(error)
       }
       await syncPiAiRemove(ctx, id)
     },

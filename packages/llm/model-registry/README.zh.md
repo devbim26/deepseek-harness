@@ -65,9 +65,10 @@ Service Definition 拥有生命周期而非机制：注册的 `ModelRegistryTarg
 <a id="further-exploration"></a>
 ## 进一步探索
 
+- [dsh-model-registry-file](../model-registry-file/README.zh.md)——已交付的文件服务器 + Ollama 提供方。
+- [dsh-client-ui-model-registry](../../client/ui-model-registry/README.zh.md)——构建于本 seam 之上的设置面板。
 - [LLM 包映射](../README.zh.md)——llm 组与各角色。
 - [能力 seam 词汇条目](../../../docs/glossary.zh.md)——本包遵循的 Service Definition／Provider／Consumer 三件套。
-- [Cordis 入门](../../../docs/cordis-primer.zh.md)——本 Service Definition 挂载所依赖的插件模型。
 
 -----
 

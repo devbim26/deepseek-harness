@@ -106,7 +106,10 @@ describe('model-registry-file provider', () => {
   it('answers invalid with the parse reason for a broken manifest', async () => {
     fileserver.serveRawManifest('{ "version": 2 }')
     const catalog = await registry().catalog()
-    expect(catalog).toMatchObject({ status: 'invalid', reason: expect.stringContaining('version') })
+    expect(catalog).toMatchObject({ status: 'invalid' })
+    if (catalog.status === 'invalid') {
+      expect(catalog.reason).toContain('version')
+    }
   })
 
   it('installs: downloads, verifies, creates in ollama, mirrors into llm-pi-ai user layer', async () => {

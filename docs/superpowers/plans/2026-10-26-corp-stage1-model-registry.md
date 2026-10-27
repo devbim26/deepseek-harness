@@ -59,7 +59,7 @@
   - `ctx.modelRegistry.registerTarget(target): () => void`; Remote-неймспейс `modelRegistry` с методами `catalog(signal?)`, `install({id}, signal?)`, `remove({id}, signal?)`
   - cordis-событие `'model-registry/progress'(progress: ModelRegistryProgress)`
 
-- [ ] **Step 1: создать скаффолдинг пакета**
+- [x] **Step 1: создать скаффолдинг пакета**
 
 `packages/llm/model-registry/package.json`:
 
@@ -136,7 +136,7 @@ Remote namespace `modelRegistry` (`catalog` / `install` / `remove`); event
 - `tsconfig.host.json`, `references`: добавить `{ "path": "./packages/llm/model-registry" }` (по алфавиту).
 - Выполнить `pnpm install` (линковка workspace-пакета).
 
-- [ ] **Step 2: написать падающий тест рантайма**
+- [x] **Step 2: написать падающий тест рантайма**
 
 `packages/llm/model-registry/tests/runtime.spec.ts`:
 
@@ -244,12 +244,12 @@ describe('ModelRegistryRuntime', () => {
 })
 ```
 
-- [ ] **Step 3: запустить тест, убедиться в падении**
+- [x] **Step 3: запустить тест, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry/tests/runtime.spec.ts`
 Expected: FAIL — `Cannot find module '../src/index.ts'` (или equivalent resolution error).
 
-- [ ] **Step 4: реализовать `src/types.ts` и `src/index.ts`**
+- [x] **Step 4: реализовать `src/types.ts` и `src/index.ts`**
 
 `packages/llm/model-registry/src/types.ts`:
 
@@ -517,12 +517,12 @@ export default ModelRegistryRuntime
 
 Примечание: конструктор `RemoteError` принимает `(code, message, details, options?)` — код первым (`packages/typert/protocol/src/remote-error.ts:22`). Эмит — штатный cordis `this.ctx.emit(...)`; containment слушателей берёт на себя cordis (в отличие от `llm/adapters-updated`, где LlmRuntime вручную изолирует слушателей ради INVARIANT-ретроу).
 
-- [ ] **Step 5: запустить тест, убедиться в прохождении**
+- [x] **Step 5: запустить тест, убедиться в прохождении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry/tests/runtime.spec.ts`
 Expected: PASS (5 тестов).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/llm/model-registry tsconfig.base.json tsconfig.host.json pnpm-lock.yaml
@@ -543,7 +543,7 @@ git commit -m "feat(llm): add dsh-model-registry Service Definition (catalog/ins
 - Consumes: `RegistryModelEntry` из `dsh-model-registry/types`.
 - Produces (для задач 4, 6): `parseManifest(json: unknown): { ok: true; models: readonly RegistryModelEntry[] } | { ok: false; reason: string }`; константа `MANIFEST_VERSION = 1`.
 
-- [ ] **Step 1: скаффолдинг пакета**
+- [x] **Step 1: скаффолдинг пакета**
 
 `package.json` — как в Task 1, отличия: `"name": "@deepseek-ai/dsh-model-registry-file"`, description: `"Fileserver manifest + Ollama install provider for the model-registry capability seam"`, без `./typert`/`./remote` в exports и files; dependencies добавить `@deepseek-ai/schemastery: "workspace:^"`; peerDependencies: `@deepseek-ai/cordis`, `@deepseek-ai/dsh-model-registry`, `@deepseek-ai/dsh-settings`, `@deepseek-ai/dsh-typert-protocol` (те же в devDependencies).
 
@@ -565,7 +565,7 @@ route `ollama` so the model picker lists them.
 
 `tsconfig.base.json` paths: `"@deepseek-ai/dsh-model-registry-file": ["./packages/llm/model-registry-file/src"]`; `tsconfig.host.json` references: `{ "path": "./packages/llm/model-registry-file" }`. Затем `pnpm install`.
 
-- [ ] **Step 2: падающий тест парсера**
+- [x] **Step 2: падающий тест парсера**
 
 `packages/llm/model-registry-file/tests/manifest.spec.ts`:
 
@@ -635,12 +635,12 @@ describe('parseManifest', () => {
 })
 ```
 
-- [ ] **Step 3: запустить, убедиться в падении**
+- [x] **Step 3: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/manifest.spec.ts`
 Expected: FAIL — `Cannot find module '../src/manifest.ts'`.
 
-- [ ] **Step 4: реализовать `src/manifest.ts`**
+- [x] **Step 4: реализовать `src/manifest.ts`**
 
 ```ts
 /**
@@ -742,12 +742,12 @@ function nonEmptyString(raw: unknown): string | undefined {
 }
 ```
 
-- [ ] **Step 5: запустить тест**
+- [x] **Step 5: запустить тест**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/manifest.spec.ts`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/llm/model-registry-file tsconfig.base.json tsconfig.host.json pnpm-lock.yaml
@@ -768,7 +768,7 @@ git commit -m "feat(llm): scaffold dsh-model-registry-file with manifest v1 pars
 - Consumes: `node:http`.
 - Produces (для задач 4, 6): `createFileserverMock(): Promise<FileserverMock>`; `FileserverMock = { url: string; manifestUrl: string; setManifest(models: FileserverModelSpec[]): void; gguf(spec): void; disconnect(): void; close(): Promise<void> }`; `FileserverModelSpec = { id, bytes: Uint8Array, sha256?: string }` (по умолчанию sha256 считается из bytes).
 
-- [ ] **Step 1: скаффолдинг**
+- [x] **Step 1: скаффолдинг**
 
 `package.json` — как у `packages/test-support/llm-mock-server/package.json` (включая peerDependency `@deepseek-ai/cordis` для единообразия группы), name `@deepseek-ai/dsh-fileserver-mock`, description `"Programmable internal-fileserver mock: manifest.json plus GGUF bytes with HTTP Range support"`, exports `.` и `./src/*` (без `./typert`).
 
@@ -786,7 +786,7 @@ ephemeral port. Test-support only; never mounted in product compositions.
 
 `tsconfig.base.json` paths + `tsconfig.host.json` references — как в Task 1/2. `pnpm install`.
 
-- [ ] **Step 2: падающий самотест мока**
+- [x] **Step 2: падающий самотест мока**
 
 `packages/test-support/fileserver-mock/tests/fileserver-mock.spec.ts`:
 
@@ -857,12 +857,12 @@ describe('createFileserverMock', () => {
 })
 ```
 
-- [ ] **Step 3: запустить, убедиться в падении**
+- [x] **Step 3: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/test-support/fileserver-mock/tests/fileserver-mock.spec.ts`
 Expected: FAIL — `Cannot find module '../src/index.ts'`.
 
-- [ ] **Step 4: реализовать `src/index.ts`**
+- [x] **Step 4: реализовать `src/index.ts`**
 
 ```ts
 /**
@@ -1011,12 +1011,12 @@ export async function createFileserverMock(): Promise<FileserverMock> {
 }
 ```
 
-- [ ] **Step 5: запустить тест**
+- [x] **Step 5: запустить тест**
 
 Run: `pnpm exec vitest run packages/test-support/fileserver-mock/tests/fileserver-mock.spec.ts`
 Expected: PASS (4 теста).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/test-support/fileserver-mock tsconfig.base.json tsconfig.host.json pnpm-lock.yaml
@@ -1052,7 +1052,7 @@ export async function downloadAndVerify(request: DownloadRequest, events: Downlo
 
 Бросает `Error` с полями `code: 'INSUFFICIENT_SPACE' | 'CHECKSUM_MISMATCH' | 'DOWNLOAD_FAILED'` (сообщение человекочитаемое; задача 6 мапит их в `RemoteError`).
 
-- [ ] **Step 1: падающий тест**
+- [x] **Step 1: падающий тест**
 
 `packages/llm/model-registry-file/tests/download.spec.ts`:
 
@@ -1151,12 +1151,12 @@ describe('downloadAndVerify', () => {
 
 Пояснение к последнему кейсу: порт 9 (discard) не отвечает — покрывает `DOWNLOAD_FAILED` на сетевой отказ. Ветку «сервер ответил 200 на Range» покрыть отдельным мини-обработчиком: поднять `createServer` в самом тесте, который на любой запрос отвечает полными байтами с 200 (10 строк, локальный в тесте), и ассертнуть итоговый файл == BYTES. Добавить как шестой `it` (обязательно: coverage per-file 100% требует обеих веток).
 
-- [ ] **Step 2: запустить, убедиться в падении**
+- [x] **Step 2: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/download.spec.ts`
 Expected: FAIL — `Cannot find module '../src/download.ts'`.
 
-- [ ] **Step 3: реализовать `src/download.ts`**
+- [x] **Step 3: реализовать `src/download.ts`**
 
 ```ts
 /**
@@ -1280,12 +1280,12 @@ export async function downloadAndVerify(request: DownloadRequest, events: Downlo
 
 Привести к компилируемому виду: `throw new DownloadError('DOWNLOAD_FAILED', \`could not reach ${request.url}\`)` с пробрасыванием причины — обернуть в `try/catch` с `Object.assign(new DownloadError(...), { cause: error })` или добавить поле `cause` в `DownloadError`. Именованные импорты `bsize/bavail` из `statfs` — реальные поля результата `fs.StatFs` (проверить фактические имена в типах Node 22; при отличии — использовать фактические).
 
-- [ ] **Step 4: запустить тест**
+- [x] **Step 4: запустить тест**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/download.spec.ts`
 Expected: PASS (6 тестов).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/llm/model-registry-file
@@ -1322,7 +1322,7 @@ export class OllamaClient {
 
 Ошибки: `OllamaError` с `code: 'UNREACHABLE' | 'FAILED'` и полем `detail` (последний статус/stderr из стрима `create`).
 
-- [ ] **Step 1: падающий тест**
+- [x] **Step 1: падающий тест**
 
 `packages/llm/model-registry-file/tests/ollama.spec.ts`:
 
@@ -1444,12 +1444,12 @@ describe('OllamaClient', () => {
 
 (Глобальной `let status` в спеке быть не должно — опечатка черновика; цикл статусов в `fakeOllama` использует локальную `line`, как в коде выше. `tags()` нормализует `name`, отрезая `:tag`.)
 
-- [ ] **Step 2: запустить, убедиться в падении**
+- [x] **Step 2: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/ollama.spec.ts`
 Expected: FAIL — `Cannot find module '../src/ollama.ts'`.
 
-- [ ] **Step 3: реализовать `src/ollama.ts`**
+- [x] **Step 3: реализовать `src/ollama.ts`**
 
 ```ts
 /**
@@ -1592,12 +1592,12 @@ function lastLine(text: string): string | undefined {
 
 (Проверить фактическую семантику `!response.ok` для `/api/tags` — 404 не должен считаться `FAILED` в `tags`; если fake отвечает 200 — ветка не сработает; для per-file coverage добавить кейс 500 в `tags` при необходимости.)
 
-- [ ] **Step 4: запустить тест**
+- [x] **Step 4: запустить тест**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/ollama.spec.ts`
 Expected: PASS (5 тестов).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/llm/model-registry-file
@@ -1617,7 +1617,7 @@ git commit -m "feat(llm): model-registry-file Ollama HTTP client (tags/create/de
 - Produces (для задачи 8): cordis-плагин `name = 'model-registry-file'`, `inject = ['modelRegistry']`, `Config` (schemastery): `{ manifestUrl?: string; ollamaBaseUrl?: string; manifestCacheMs?: number }`; settings-неймспейс `model-registry`.
 - Константы: `OLLAMA_ROUTE = 'ollama'`, `DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434'`.
 
-- [ ] **Step 1: падающий тест `pi-ai-sync` (чистая логика path-ops)**
+- [x] **Step 1: падающий тест `pi-ai-sync` (чистая логика path-ops)**
 
 `packages/llm/model-registry-file/tests/pi-ai-sync.spec.ts`:
 
@@ -1671,12 +1671,12 @@ describe('piAiUpsertOps', () => {
 })
 ```
 
-- [ ] **Step 2: запустить, убедиться в падении**
+- [x] **Step 2: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/pi-ai-sync.spec.ts`
 Expected: FAIL — `Cannot find module '../src/pi-ai-sync.ts'`.
 
-- [ ] **Step 3: реализовать `src/pi-ai-sync.ts`**
+- [x] **Step 3: реализовать `src/pi-ai-sync.ts`**
 
 ```ts
 /**
@@ -1765,12 +1765,12 @@ function modelList(
 
 (Убрать шаблон `` `remove-id:${string}` `` — упростить `modelList` до двух точных вызовов из `piAiUpsertOps`/`piAiRemoveOps` без строкового intent-параметра; финальный код не должен содержать «режимных строк».)
 
-- [ ] **Step 4: запустить тест pi-ai-sync**
+- [x] **Step 4: запустить тест pi-ai-sync**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/pi-ai-sync.spec.ts`
 Expected: PASS (5 тестов).
 
-- [ ] **Step 5: падающий поведенческий тест провайдера**
+- [x] **Step 5: падающий поведенческий тест провайдера**
 
 `packages/llm/model-registry-file/tests/provider.spec.ts` — против `dsh-fileserver-mock` и fake-Ollama из Task 5 (вынести `fakeOllama`-хелпер в общий `tests/fake-ollama.ts`, импортировать в оба спека). Композиция — как в host-тестах `web-fetch-http`: реальный `Context`, реальный settings-сервис (`@deepseek-ai/dsh-settings` + in-memory источник по образцу его тестов), `ModelRegistryRuntime` и проверяемый плагин:
 
@@ -1917,12 +1917,12 @@ describe('model-registry-file provider', () => {
 
 Вспомогательные `mountSettings`, `readPiAiUserSection` реализовать в этом файле: `mountSettings` — монтирует `SettingsProvider` (`new` из `@deepseek-ai/dsh-settings/src/index.ts`) c файловым источником в `workdir` и регистрирует минимальную схему `llm-pi-ai`-неймспейса (`z.object({ providers: z.any() })` — секцию в проде регистрирует сам pi-ai; для теста достаточно, что `mutate('llm-pi-ai', …)` пишет user-слой); `readPiAiUserSection` — `ctx.settings.describe().find(d => d.ns === 'llm-pi-ai')?.user`. Fake-Ollama (`tests/fake-ollama.ts`) — сервер из Task 5, вынесенный в хелпер `startFakeOllama(): Promise<FakeOllama>` с методами `setTags(models)`, `stop()` (закрывает сервер), `close()`, полем `baseUrl` и `state`. Моку `serveRawManifest` уже добавлен в Task 3.
 
-- [ ] **Step 6: запустить, убедиться в падении**
+- [x] **Step 6: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/provider.spec.ts`
 Expected: FAIL — `Cannot find module '../src/index.ts'` (и не смонтированный `ctx.modelRegistry`).
 
-- [ ] **Step 7: реализовать `src/index.ts` (плагин-провайдер)**
+- [x] **Step 7: реализовать `src/index.ts` (плагин-провайдер)**
 
 Скелет (полная реализация собирает Task 2/4/5 модули):
 
@@ -2169,12 +2169,12 @@ async function syncPiAiRemove(ctx: Context, id: string): Promise<void> {
 
 Импорт `Remote`, `RemoteError` — `@deepseek-ai/dsh-typert-protocol`; типы settings — `@deepseek-ai/dsh-settings/types` (`SettingsPathOp`-совместимые op-объекты из `pi-ai-sync.ts`).
 
-- [ ] **Step 8: запустить оба теста провайдера**
+- [x] **Step 8: запустить оба теста провайдера**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/provider.spec.ts packages/llm/model-registry-file/tests/pi-ai-sync.spec.ts`
 Expected: PASS (5 + 8 тестов).
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add packages/llm/model-registry-file packages/llm/model-registry
@@ -2191,7 +2191,7 @@ git commit -m "feat(llm): model-registry-file provider (catalog cache, install l
 **Interfaces:**
 - Consumes: всё из задач 1–6; `dsh-fileserver-mock`.
 
-- [ ] **Step 1: написать e2e-спек**
+- [x] **Step 1: написать e2e-спек**
 
 ```ts
 /** Real-Ollama round trip: install and remove one model. Skips without DSH_MODEL_REGISTRY_E2E=1. */
@@ -2249,12 +2249,12 @@ describe.skipIf(!E2E)('model-registry-file e2e (real ollama)', () => {
 
 (`mountSettings` — тот же хелпер, что в Task 6; вынести в `tests/settings-mount.ts` и переиспользовать. Пропуск без `DSH_MODEL_REGISTRY_E2E=1`.)
 
-- [ ] **Step 2: запустить без переменной (пропуск) и с ней (при наличии локального Ollama)**
+- [x] **Step 2: запустить без переменной (пропуск) и с ней (при наличии локального Ollama)**
 
 Run: `pnpm exec vitest run packages/llm/model-registry-file/tests/install.e2e.ts`
 Expected: без `DSH_MODEL_REGISTRY_E2E` — «skipped»; с переменной и запущенным Ollama — PASS. Если локального Ollama нет — оставить skipped и отметить в PR.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add packages/llm/model-registry-file/tests
@@ -2273,7 +2273,7 @@ git commit -m "test(llm): real-Ollama install e2e for model-registry-file (self-
 - Consumes: `dsh-model-registry` (Remote-методы, событие), `dsh-model-registry-file` (плагин), `dsh-client-ui-model-registry` (строка браузерного ростера; сам пакет — задача 9; строку добавляем здесь и в задаче 9 проверяем сборку вместе).
 - Produces: неймспейс `modelRegistry` в клиентской сборке (`ctx.remote.modelRegistry`), forwarded-событие `model-registry/progress`, строки композиции.
 
-- [ ] **Step 1: forwarded-событие и типы**
+- [x] **Step 1: forwarded-событие и типы**
 
 `packages/api/remotes/src/remote-events.ts` — добавить в `API_REMOTE_FORWARDED_EVENTS` (по алфавиту):
 
@@ -2298,7 +2298,7 @@ import modelRegistryRemote from '@deepseek-ai/dsh-model-registry/remote'
 
 `packages/api/remotes/package.json` — `dependencies`: `"@deepseek-ai/dsh-model-registry": "workspace:^"`.
 
-- [ ] **Step 2: строки композиции web-app**
+- [x] **Step 2: строки композиции web-app**
 
 `packages/bundle/web-app/package.json` — dependencies: `@deepseek-ai/dsh-model-registry`, `@deepseek-ai/dsh-model-registry-file`, `@deepseek-ai/dsh-client-ui-model-registry` (все `"workspace:^"`). Выполнить `pnpm install`.
 
@@ -2321,14 +2321,14 @@ import modelRegistryRemote from '@deepseek-ai/dsh-model-registry/remote'
       name: '@deepseek-ai/dsh-client-ui-model-registry'
 ```
 
-- [ ] **Step 3: проверки композиции**
+- [x] **Step 3: проверки композиции**
 
 Run: `pnpm run verify-cordis-config && pnpm run verify-module-graph && pnpm run verify-runtime-closure`
 Expected: PASS (строки резолвятся из новых dependencies; правила Raw/Web bare-plugin соблюдены).
 
 Дополнительно smoke: `pnpm run build:lib:host` — сборка типизированных артефактов, включая сгенерированные `lib/typert.remote-client.*` для `dsh-model-registry` (генератор Typert испускает их автоматически при наличии `@Remote`-методов; если сборка требует явного внесения пакета в список contributors — найти по ошибке сборки, список ведётся в `packages/typert/generator/src/workspace.ts` механике discovery `discoverPackages()`).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add packages/api/remotes packages/bundle/web-app pnpm-lock.yaml
@@ -2358,7 +2358,7 @@ export interface ModelRegistryState {
 }
 ```
 
-- [ ] **Step 1: скаффолдинг**
+- [x] **Step 1: скаффолдинг**
 
 `package.json` — как у `packages/client/ui-settings-models/package.json`: name `@deepseek-ai/dsh-client-ui-model-registry`, description `"Model-catalog settings section over the model-registry Remote namespace"`, exports `.` + `./client` + `./src/*`, `dsh.client`: `{ "inject": ["@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-locale", "@deepseek-ai/dsh-api-remotes"], "platform": "web" }`, scripts `bundle`/`watch`, peerDeps cordis; devDeps: cordis, api-remotes, client-locale, client-store, client-test-runtime, client-ui-settings, client-ui-primitives, client-ui-slots, react, @types/react (версии — из ui-settings-models).
 
@@ -2393,7 +2393,7 @@ from the forwarded `model-registry/progress` event.
 
 Корневые `tsconfig.base.client.json` (paths: `"@deepseek-ai/dsh-client-ui-model-registry": ["./packages/client/ui-model-registry/src"]`) и `tsconfig.client.json` (references) — по образцу строк `ui-settings-models`. `pnpm install`.
 
-- [ ] **Step 2: словари**
+- [x] **Step 2: словари**
 
 `src/client/locales.ts`:
 
@@ -2470,9 +2470,9 @@ export const zh: Record<keyof typeof en, string> = {
 export type RegistryKey = keyof typeof en
 ```
 
-- [ ] **Step 2b: интерполяция.** Если `ctx.locale.bind` не интерполирует `{x}` сам (проверить по `providerCopy` в `ui-settings-models/src/client/ModelsSection.tsx` — там интерполяция локальная), добавить локальный хелпер `formatCopy(template, values)` в `store.ts` по образцу `providerCopy`.
+- [x] **Step 2b: интерполяция.** Если `ctx.locale.bind` не интерполирует `{x}` сам (проверить по `providerCopy` в `ui-settings-models/src/client/ModelsSection.tsx` — там интерполяция локальная), добавить локальный хелпер `formatCopy(template, values)` в `store.ts` по образцу `providerCopy`.
 
-- [ ] **Step 3: падающий тест store**
+- [x] **Step 3: падающий тест store**
 
 `tests/store.client.spec.ts` — по образцу `ui-settings-models/tests/store.client.spec.ts` (скриптованный `ctx.remote.modelRegistry` через тест-рантайм `@deepseek-ai/dsh-client-test-runtime`):
 
@@ -2556,12 +2556,12 @@ describe('ModelRegistryStore', () => {
 })
 ```
 
-- [ ] **Step 4: запустить, убедиться в падении**
+- [x] **Step 4: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/client/ui-model-registry/tests/store.client.spec.ts`
 Expected: FAIL — `Cannot find module '../src/client/store.ts'`.
 
-- [ ] **Step 5: реализовать `src/client/store.ts`**
+- [x] **Step 5: реализовать `src/client/store.ts`**
 
 ```ts
 /**
@@ -2644,12 +2644,12 @@ export class ModelRegistryStore {
 
 (API сверен с `packages/client/store/src/index.ts`: `SnapshotStore.update(draft)` — immer-драфт, `set(next)` — замена целиком, `getSnapshot()` — из `ObservableSnapshot`. `remove()` после завершения перезагружает каталог — флаг «установлено» обновляется без отдельного события.)
 
-- [ ] **Step 6: запустить тест**
+- [x] **Step 6: запустить тест**
 
 Run: `pnpm exec vitest run packages/client/ui-model-registry/tests/store.client.spec.ts`
 Expected: PASS (4 теста).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/client/ui-model-registry tsconfig.base.client.json tsconfig.client.json pnpm-lock.yaml
@@ -2668,7 +2668,7 @@ git commit -m "feat(client): dsh-client-ui-model-registry store and dictionaries
 - Consumes: `ModelRegistryStore`, словари (Task 9), `ctx.slots.register`/`ctx.slots.inject('settings.section', …)`, `Button` из `@deepseek-ai/dsh-client-ui-primitives`, `ctx.locale.register/bind`.
 - Produces: браузерный плагин `apply(ctx)` (export из `./client`), секция `settings.section` id `model-catalog`, order 11.
 
-- [ ] **Step 1: падающий компонентный тест**
+- [x] **Step 1: падающий компонентный тест**
 
 `tests/section.client.spec.tsx`:
 
@@ -2772,12 +2772,12 @@ describe('RegistrySection', () => {
 })
 ```
 
-- [ ] **Step 2: запустить, убедиться в падении**
+- [x] **Step 2: запустить, убедиться в падении**
 
 Run: `pnpm exec vitest run packages/client/ui-model-registry/tests/section.client.spec.tsx`
 Expected: FAIL — `Cannot find module '../src/client/RegistrySection.tsx'`.
 
-- [ ] **Step 3: реализовать компонент, CSS и клиентский вход**
+- [x] **Step 3: реализовать компонент, CSS и клиентский вход**
 
 `src/client/RegistrySection.tsx`:
 
@@ -3023,17 +3023,17 @@ export type { RegistrySectionInjected, RegistrySectionProps } from './RegistrySe
 export type { RegistryKey } from './locales.ts'
 ```
 
-- [ ] **Step 4: запустить компонентный тест и i18n-гейт**
+- [x] **Step 4: запустить компонентный тест и i18n-гейт**
 
 Run: `pnpm exec vitest run packages/client/ui-model-registry/tests/section.client.spec.tsx`
 Expected: PASS (6 тестов); гейт `verify-client-ui-i18n` — без замечаний (весь текст через `t`).
 
-- [ ] **Step 5: клиентская сборка**
+- [x] **Step 5: клиентская сборка**
 
 Run: `pnpm run build:lib:client`
 Expected: PASS — бандл `ui-model-registry` собирается, `window.__DSH_BOOT__`-ростер из Task 8 резолвится.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/client/ui-model-registry
@@ -3052,19 +3052,19 @@ git commit -m "feat(client): Model-catalog settings section with live download p
 **Interfaces:**
 - Consumes: всё предыдущие задачи.
 
-- [ ] **Step 1: Agent Note**
+- [x] **Step 1: Agent Note**
 
 `.agents/notes/implemented/architecture/2026-10-26-model-registry.md` — по структуре соседних заметок (см. `.agents/notes/implemented/architecture/2026-08-31-*.md`): контекст (спека этапа 1, инкремент 1), решение (seam `model-registry`; регистрация в Ollama через HTTP API вместо CLI — почему; зеркалирование в `llm-pi-ai` user-слой как механизм появления в пикере — почему это не код в llm-слое; offline/invalid/unconfigured-статусы как «fails loud» вместо пустых состояний), ограничения (manifest без contextWindow → `DEFAULT_CONTEXT_WINDOW`; ACL/сетевые ограничения вне скоупа; запись на шары — инкремент 2).
 
-- [ ] **Step 2: групповые README**
+- [x] **Step 2: групповые README**
 
 В `packages/llm/README.md` таблицу пакетов дополнить строками `model-registry` и `model-registry-file` (роли — из README пакетов). Аналогично в `packages/client/README.md` → `ui-model-registry`, в `packages/test-support/README.md` → `fileserver-mock` (проверить наличие таблицы поиском `llm-mock-server`).
 
-- [ ] **Step 3: политика снапшотов**
+- [x] **Step 3: политика снапшотов**
 
 Проверить `snapshots/AGENTS.md` и прогнать `pnpm run test:snapshot`. Инкремент 1 не добавляет model-visible входов (правило «Model-visible ⟺ logged» не задействовано — ни одного нового session-события), поэтому новый recorded-session снапшот не требуется; обоснование зафиксировать в Agent Note. Если какой-то существующий снапшот задаёт `llm-pi-ai`-неймспейс и падает от новых строк композиции — обновить его через `test:snapshot:record` нельзя без ключа; в этом случаеowner-local expected-файл правится вручную по политике `snapshots/AGENTS.md`.
 
-- [ ] **Step 4: локальные проверки**
+- [x] **Step 4: локальные проверки**
 
 ```bash
 pnpm run typecheck
@@ -3085,7 +3085,7 @@ pnpm dsh --profile web   # затем в браузере: Настройки �
 
 При отсутствии внутреннего файлсервера панель должна показывать unconfigured-состояние с указанием, что настроить. При запущенном Ollama и манифесте на localhost — полный цикл скачать→установить→выбрать в пикере.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add .agents/notes packages/llm/README.md packages/client/README.md packages/test-support/README.md docs packages
