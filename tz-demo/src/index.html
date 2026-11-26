@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NW · От ТЗ к автопроверке — демо</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --accent: #1e88e5;
+  --accent-strong: #1565c0;
+  --accent-tint: #e6f2fd;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --line: #dfe5ec;
+  --line-strong: #c6d0dc;
+  --ink: #0f1b2d;
+  --ink-2: #3b4a60;
+  --ink-3: #66768c;
+  --pass: #178a56; --pass-bg: #e3f3ea; --pass-ink: #146c45;
+  --fail: #cf3b3b; --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
+  --na: #5d6d83; --na-bg: #eceff3; --na-ink: #4d5c70;
+  --manual: #a5691a; --manual-bg: #fbf0da; --manual-ink: #8a5714;
+  --approval-bg: #e6f2fd; --approval-ink: #135eae;
+  --c-a: #1e88e5; --c-a-bg: #e6f2fd; --c-a-ink: #1565c0;
+  --c-b: #1aa077; --c-b-bg: #e2f5ee; --c-b-ink: #13835f;
+  --c-c: #7d8ea6; --c-c-bg: #eceff3; --c-c-ink: #56657a;
+  --c-d: #e2982a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
+  --c-e: #55657a; --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font: 15px/1.5 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 22px; line-height: 1.25; letter-spacing: -.01em; }
+h3 { font-size: 16px; line-height: 1.3; }
+code { font-family: var(--mono); font-size: 13px; background: var(--bg); padding: 2px 6px; border-radius: 4px; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Верхняя панель */
+.topbar { flex: none; height: 64px; display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .5px; }
+.brand-name { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+.brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
+.brand-product { color: var(--ink-2); font-size: 14px; }
+.stepper { flex: 1; display: flex; justify-content: center; gap: var(--s1); min-width: 0; }
+.step { display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.step:hover { background: var(--bg); color: var(--ink); }
+.step[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 600; }
+.step-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--line); color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.step[aria-current="page"] .step-n { background: var(--accent); color: #fff; }
+.demo-badge { flex: none; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* Каркас экранов */
+main { flex: 1; min-height: 0; padding: var(--s5) var(--s6); overflow: hidden; }
+.screen { display: none; height: 100%; }
+.screen.active { display: block; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.muted { color: var(--ink-3); }
+.note { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
+.screen-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); }
+.screen-head .desc { margin-top: var(--s1); color: var(--ink-2); max-width: 84ch; }
+.keyhint { flex: none; padding: var(--s1) 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+
+/* Кнопки, метки, вердикты */
+.btn { display: inline-flex; align-items: center; gap: var(--s2); padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--accent-strong); }
+.btn-ghost:hover { border-color: transparent; text-decoration: underline; }
+.btn[disabled] { opacity: .65; cursor: progress; }
+.btn-sm { padding: 4px 10px; font-size: 13px; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--accent-strong); cursor: pointer; font-size: inherit; text-decoration: underline; }
+.cls-badge { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 700; flex: none; }
+.cls-a { background: var(--c-a-bg); color: var(--c-a-ink); }
+.cls-b { background: var(--c-b-bg); color: var(--c-b-ink); }
+.cls-c { background: var(--c-c-bg); color: var(--c-c-ink); }
+.cls-d { background: var(--c-d-bg); color: var(--c-d-ink); }
+.cls-e { background: var(--c-e-bg); color: var(--c-e-ink); }
+.tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.verdict { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.verdict-symbol { font-weight: 700; }
+.verdict-pass, .status-done { background: var(--pass-bg); color: var(--pass-ink); }
+.verdict-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.verdict-na, .status-pending { background: var(--na-bg); color: var(--na-ink); }
+.verdict-approval, .status-progress { background: var(--approval-bg); color: var(--approval-ink); }
+.verdict-manual { background: var(--manual-bg); color: var(--manual-ink); }
+
+/* Экран «Обзор» */
+.overview { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr); gap: var(--s6); height: 100%; align-items: center; }
+.eyebrow + h1 { margin: var(--s3) 0 var(--s4); }
+h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
+.lead { font-size: clamp(16px, 1.1vw, 19px); line-height: 1.5; color: var(--ink-2); max-width: 64ch; margin-bottom: var(--s5); }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); }
+.kpi { padding: var(--s4); min-width: 0; }
+.kpi b { display: block; font-size: clamp(26px, 2.2vw, 38px); line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi span { display: block; margin-top: var(--s1); font-size: 13px; line-height: 1.3; color: var(--ink-3); }
+.kpi.accent b { color: var(--accent-strong); }
+.run-strip { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); margin-top: var(--s5); padding: var(--s4) var(--s5); }
+.run-strip-text { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.run-strip-text span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); color: var(--ink-2); font-size: 14px; }
+.source-line { margin-top: var(--s4); font-size: 12px; line-height: 1.45; color: var(--ink-3); }
+.donut-panel { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
+.donut-wrap { position: relative; width: 240px; margin: 0 auto; flex: none; }
+#donut { display: block; width: 240px; height: 240px; }
+#donut circle { fill: none; }
+.donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.donut-center b { font-size: 40px; line-height: 1.1; letter-spacing: -.02em; color: var(--accent-strong); }
+.donut-center span { font-size: 13px; color: var(--ink-3); }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.legend button { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; align-items: center; gap: var(--s3); width: 100%; padding: var(--s1) var(--s2); border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; font-size: 14px; cursor: pointer; }
+.legend button:hover { background: var(--bg); color: var(--accent-strong); }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.legend-who { font-size: 12px; color: var(--ink-3); }
+.legend-count { font-weight: 600; font-variant-numeric: tabular-nums; display: flex; gap: var(--s2); min-width: 84px; justify-content: flex-end; }
+.legend-count small { color: var(--ink-3); font-weight: 400; min-width: 38px; text-align: right; }
+
+/* Экран «Подход» */
+.approach-screen { display: grid; grid-template-rows: auto auto auto; gap: var(--s5); align-content: center; height: 100%; }
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
+.flow-card { position: relative; padding: var(--s5); }
+.flow-card:not(:last-child)::after { content: "→"; position: absolute; right: calc(-1 * var(--s5) - 7px); top: 50%; transform: translateY(-50%); color: var(--line-strong); font-size: 20px; }
+.flow-step { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
+.flow-card h3 { margin: var(--s2) 0; font-size: 19px; }
+.flow-card p { color: var(--ink-2); }
+.example { display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr); gap: var(--s3); align-items: stretch; }
+.example-arrow { align-self: center; color: var(--line-strong); font-size: 22px; }
+.example > .panel { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.example-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.example-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.quote { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: var(--s3) var(--s4); font-size: 16px; line-height: 1.5; }
+.props { display: grid; gap: var(--s2); margin: 0; }
+.props > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
+.props dt { color: var(--ink-3); font-size: 13px; }
+.props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* Экран «Реестр» */
+.registry-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s4); height: 100%; }
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s5); padding: var(--s3) var(--s4); }
+.search { position: relative; display: inline-flex; align-items: center; }
+.search svg { position: absolute; left: 10px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
+.search input { width: 280px; max-width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); font: inherit; color: var(--ink); }
+.search input::placeholder { color: var(--ink-3); }
+.filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1); }
+.filter-group-label { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-right: var(--s1); }
+.chip { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; cursor: pointer; white-space: nowrap; }
+.chip small { color: var(--ink-3); margin-left: 4px; }
+.chip:hover { border-color: var(--accent); color: var(--accent-strong); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip[aria-pressed="true"] small { color: #c9d2dd; }
+.registry { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(380px, 1fr); gap: var(--s4); min-height: 0; }
+.reg-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.reg-row { display: grid; grid-template-columns: 84px 26px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; width: 100%; padding: var(--s3) var(--s4); border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; }
+.reg-row:last-child { border-bottom: 0; }
+.reg-row:hover { background: var(--bg); }
+.reg-row[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.reg-id { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.reg-main { display: grid; gap: 2px; min-width: 0; }
+.reg-short { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reg-rule { font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reg-meta { display: grid; justify-items: end; gap: var(--s1); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.reg-detail { padding: var(--s5); overflow: auto; display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+.detail-id { font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
+.detail-place { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
+.detail-title { font-size: 20px; line-height: 1.25; }
+.empty-state { display: grid; place-content: center; gap: var(--s3); height: 100%; padding: var(--s6); text-align: center; color: var(--ink-2); }
+
+/* Экран «Проверки» */
+.checks-screen { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: var(--s4); height: 100%; }
+.run-status { padding: var(--s4) var(--s5); }
+.run-idle { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.run-live { display: grid; gap: var(--s3); }
+.run-live-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+.run-live-counts { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; font-variant-numeric: tabular-nums; }
+.progress { position: relative; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: 999px; }
+.summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); }
+.summary-tile { padding: var(--s3) var(--s4); border-radius: var(--radius-sm); background: var(--bg); min-width: 0; }
+.summary-tile b { display: block; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.summary-tile span { font-size: 13px; color: var(--ink-2); }
+.summary-tile.tone-pass { background: var(--pass-bg); } .summary-tile.tone-pass b { color: var(--pass-ink); }
+.summary-tile.tone-fail { background: var(--fail-bg); } .summary-tile.tone-fail b { color: var(--fail-ink); }
+.summary-tile.tone-na { background: var(--na-bg); } .summary-tile.tone-na b { color: var(--na-ink); }
+.summary-tile.tone-route { background: var(--manual-bg); } .summary-tile.tone-route b { color: var(--manual-ink); }
+.tabs { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.tab { padding: 6px 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.tab:hover { background: var(--surface); }
+.tab[aria-selected="true"] { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+.results { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.res-row { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.res-row:last-child { border-bottom: 0; }
+.res-verdict { display: grid; justify-items: start; gap: 2px; }
+.res-verdict small { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.res-cell { min-width: 0; overflow-wrap: anywhere; }
+.res-cell small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); margin-bottom: 2px; }
+.res-main b { display: block; font-weight: 600; }
+.res-main span { font-size: 12px; color: var(--ink-3); }
+.res-rule { font-family: var(--mono); font-size: 12px; }
+.res-fact { font-weight: 600; }
+.res-evidence { font-size: 13px; color: var(--ink-2); }
+.feed { display: grid; gap: var(--s1); }
+.feed-row { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); animation: feed-in .25s ease-out; }
+.feed-row:last-child { border-bottom: 0; }
+.feed-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes feed-in { from { opacity: .45; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* Экран «Трассировка» */
+.trace-screen { display: grid; grid-template-rows: auto auto auto; align-content: start; gap: var(--s4); height: 100%; }
+.matrix { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.matrix th, .matrix td { padding: var(--s2) var(--s3); text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.matrix thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); font-weight: 600; padding-bottom: var(--s3); }
+.matrix tbody tr:last-child th, .matrix tbody tr:last-child td { border-bottom: 0; }
+.matrix .row-head { width: 250px; }
+.matrix .num { width: 92px; font-variant-numeric: tabular-nums; }
+.row-head b { display: block; font-size: 14px; }
+.row-head span { font-size: 12px; color: var(--ink-3); }
+.cell-btn { display: grid; gap: var(--s1); width: 100%; padding: var(--s2) var(--s3); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; text-align: left; cursor: pointer; }
+.cell-btn:hover { border-color: var(--accent); background: var(--accent-tint); }
+.cell-btn b { font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cell-btn.empty { cursor: default; }
+.cell-btn.empty:hover { border-color: transparent; background: transparent; }
+.cell-btn.empty b { color: var(--line-strong); }
+.bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.bar i { height: 100%; }
+.seg-pass, .bar-done { background: var(--pass); }
+.seg-fail { background: var(--fail); }
+.seg-na, .bar-pending { background: var(--na); }
+.seg-approval, .bar-progress { background: var(--accent); }
+.seg-manual { background: var(--c-e); }
+.chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
+.chain .flow-card { padding: var(--s4); }
+.chain .flow-card p { font-size: 13px; }
+.chain .flow-card:not(:last-child)::after { font-size: 16px; }
+.legend-inline { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: 13px; color: var(--ink-2); }
+.legend-inline span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Экран «Согласования» */
+.approvals-screen { display: grid; grid-template-columns: minmax(320px, .9fr) minmax(0, 2fr); gap: var(--s5); height: 100%; min-height: 0; }
+.appr-summary { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
+.appr-fraction b { display: block; font-size: 48px; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.appr-fraction b small { font-size: 22px; color: var(--ink-3); font-weight: 400; letter-spacing: 0; }
+.appr-fraction span { color: var(--ink-2); }
+.appr-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.appr-bar i { height: 100%; }
+.appr-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); font-size: 14px; }
+.appr-legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--s3); }
+.appr-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); min-height: 0; }
+.appr-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 220px; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); align-items: center; }
+.appr-row:last-child { border-bottom: 0; }
+.appr-num { font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
+.appr-main { display: grid; gap: 2px; min-width: 0; }
+.appr-main b { font-weight: 600; }
+.appr-main > span { font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appr-status { display: grid; justify-items: start; gap: 2px; }
+.appr-status small { font-size: 12px; color: var(--ink-3); }
+
+/* Экран «План» */
+.roadmap-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s5); height: 100%; align-content: start; }
+.stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
+.stage { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
+.stage p { color: var(--ink-2); font-size: 14px; }
+.stage-state { margin-top: auto; font-size: 13px; font-weight: 600; }
+.stage-state.ready { color: var(--pass-ink); }
+.stage-state.next { color: var(--accent-strong); }
+.benefits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); list-style: none; margin: 0; padding: 0; }
+.benefits li { padding: var(--s4); }
+.benefits p { margin-top: var(--s1); font-size: 14px; color: var(--ink-2); }
+
+@media (min-width: 1501px) { .demo-badge-short { display: none; } }
+@media (max-width: 1500px) {
+  .brand-product, .brand-sep { display: none; }
+  .demo-badge-long { display: none; }
+  .keyhint { display: none; }
+}
+@media (max-width: 1180px) {
+  .step-label { display: none; }
+  .overview, .flow, .example, .registry, .approvals-screen, .stages, .benefits, .chain { grid-template-columns: 1fr; }
+  .overview { align-content: start; }
+  .kpis, .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .flow-card:not(:last-child)::after { content: none; }
+  .example-arrow { display: none; }
+  .res-row { grid-template-columns: 132px minmax(0, 1fr) auto; }
+  .res-row .res-rule, .res-row .res-evidence { display: none; }
+  .appr-row { grid-template-columns: 48px minmax(0, 1fr); }
+}
+@media (max-height: 820px) {
+  body { height: auto; min-height: 100%; }
+  main { overflow: visible; }
+  .screen.active { height: auto; }
+  .registry { min-height: 640px; }
+  .checks-screen { min-height: 700px; }
+  .trace-screen { min-height: 560px; }
+  .approvals-screen { min-height: 560px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">NW</span>
+    <span class="brand-name">Северный берег</span>
+    <span class="brand-sep" aria-hidden="true"></span>
+    <span class="brand-product">Проверка проекта по ТЗ</span>
+  </div>
+  <nav class="stepper" id="stepper" aria-label="Экраны демо"></nav>
+  <span class="demo-badge" title="Требования приведены дословно из ТЗ; значения «факт» и вердикты прогона — демонстрационные">
+    <span class="demo-badge-long">Демо · результаты прогона иллюстративны</span>
+    <span class="demo-badge-short">Демо</span>
+  </span>
+  <span class="keyhint" aria-hidden="true">← → — переключение экранов</span>
+</header>
+
+<main>
+  <section class="screen" data-screen="overview">
+    <div class="overview">
+      <div>
+        <p class="eyebrow">ТЗ по жилым домам · ревизия 5 от 06.08.2026</p>
+        <h1>От текста ТЗ — к&nbsp;автоматической проверке проекта</h1>
+        <p class="lead">Каждое требование становится записью реестра с правилом проверки. Что можно проверить машиной — проверяется за один прогон, согласования ведутся до подписи, остальное уходит на экспертизу.</p>
+        <div class="kpis" id="kpis"></div>
+        <div class="panel run-strip" id="run-strip"></div>
+        <p class="source-line">Основной текст с требованиями — страницы 6–52, приложения 1–38 — страницы 53–292. Требования в реестре приведены дословно.</p>
+      </div>
+      <div class="panel donut-panel">
+        <div>
+          <h2>Кто проверяет требования</h2>
+          <p class="muted">Класс проверяемости назначается каждому требованию при разборе ТЗ.</p>
+        </div>
+        <div class="donut-wrap">
+          <svg id="donut" viewBox="0 0 240 240" role="img" aria-label="Распределение требований по классам проверяемости"></svg>
+          <div class="donut-center"><b id="donut-value">–</b><span>проверяет машина<br>классы A и B</span></div>
+        </div>
+        <ul class="legend" id="class-legend"></ul>
+        <p class="note" id="donut-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="approach">
+    <div class="approach-screen">
+      <div class="screen-head">
+        <div>
+          <p class="eyebrow">Подход</p>
+          <h2>Четыре шага от документа к вердикту</h2>
+        </div>
+      </div>
+      <div class="flow">
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 1</span>
+          <h3>ТЗ</h3>
+          <p>292 страницы текста, таблиц и 38 приложений. Вручную их читают выборочно, и следа проверки не остаётся.</p>
+        </div>
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 2</span>
+          <h3>Атомарные требования</h3>
+          <p>Одно предложение — одна проверка. Дословная цитата, пункт и страница хранятся как источник.</p>
+        </div>
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 3</span>
+          <h3>Класс проверяемости</h3>
+          <p>Класс решает, кто проверяет: машина (A, B, C), процесс согласования (D) или человек (E).</p>
+        </div>
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 4</span>
+          <h3>Правило, факт, вердикт</h3>
+          <p>Прогон сопоставляет правило с данными проекта и оставляет доказательство — его можно показать Заказчику и экспертизе.</p>
+        </div>
+      </div>
+      <div class="example" id="example"></div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="registry">
+    <div class="registry-screen">
+      <div class="screen-head">
+        <div>
+          <p class="eyebrow">Реестр требований</p>
+          <h2>Одно требование — одна запись с адресом в ТЗ</h2>
+          <p class="desc">Нажмите на строку, чтобы увидеть дословную цитату, правило проверки и источник данных.</p>
+        </div>
+      </div>
+      <div class="filters panel">
+        <label class="search">
+          <span class="visually-hidden">Поиск по реестру</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+          <input id="reg-search" type="search" placeholder="Поиск: текст, пункт, ID" autocomplete="off">
+        </label>
+        <div class="filter-group" id="filter-parts"></div>
+        <div class="filter-group" id="filter-cls"></div>
+        <div class="filter-group" id="filter-domain"></div>
+        <div class="filter-group" id="filter-extra"></div>
+        <span class="muted" id="reg-count"></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="reset-filters">Сбросить</button>
+      </div>
+      <div class="registry">
+        <div class="reg-list" id="reg-list" role="listbox" aria-label="Требования ТЗ"></div>
+        <aside class="reg-detail panel" id="reg-detail" aria-live="polite"></aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="checks">
+    <div class="checks-screen">
+      <div class="screen-head">
+        <div>
+          <p class="eyebrow">Автопроверки</p>
+          <h2>Один прогон по всему реестру</h2>
+          <p class="desc">Система сопоставляет каждое правило с данными проекта и разводит требования по маршрутам: вердикт машины, согласование, экспертиза.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="run-button" data-action="run">Запустить проверку</button>
+      </div>
+      <div class="panel run-status" id="run-status"></div>
+      <div class="tabs" id="result-tabs" role="tablist" aria-label="Фильтр результатов"></div>
+      <div class="results" id="results"></div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="trace">
+    <div class="trace-screen">
+      <div class="screen-head">
+        <div>
+          <p class="eyebrow">Трассировка</p>
+          <h2>Ни одно требование не теряется</h2>
+          <p class="desc">Разделы ТЗ по классам проверяемости: чем закрыто каждое требование. Нажмите на ячейку, чтобы открыть её записи в реестре.</p>
+        </div>
+        <div class="legend-inline" id="trace-legend"></div>
+      </div>
+      <div class="panel">
+        <table class="matrix" id="matrix">
+          <thead>
+            <tr>
+              <th class="row-head">Раздел ТЗ</th>
+              <th>A · параметры</th>
+              <th>B · наличие</th>
+              <th>C · документы</th>
+              <th>D · согласования</th>
+              <th>E · экспертиза</th>
+              <th class="num">Всего</th>
+              <th class="num">Вердикт машины</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+      <div class="chain" id="chain"></div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="approvals">
+    <div class="approvals-screen">
+      <div class="panel appr-summary">
+        <div>
+          <p class="eyebrow">Согласования</p>
+          <h2>Чек-лист Заказчика</h2>
+        </div>
+        <div class="appr-fraction" id="appr-fraction"></div>
+        <div class="appr-bar" id="appr-bar"></div>
+        <ul class="appr-legend" id="appr-legend"></ul>
+        <p class="note" id="appr-note"></p>
+      </div>
+      <div class="appr-list" id="appr-list"></div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="roadmap">
+    <div class="roadmap-screen">
+      <div class="screen-head">
+        <div>
+          <p class="eyebrow">План</p>
+          <h2>Что сделано в демо и что дальше</h2>
+        </div>
+      </div>
+      <div class="stages">
+        <div class="panel stage">
+          <span class="flow-step">Этап 1</span>
+          <h3>Реестр ТЗ</h3>
+          <p>Разбор ТЗ на атомарные требования с дословными цитатами, классами и правилами проверки.</p>
+          <span class="stage-state ready" id="stage-registry">Собрано в демо</span>
+        </div>
+        <div class="panel stage">
+          <span class="flow-step">Этап 2</span>
+          <h3>Источники данных</h3>
+          <p>Подключение модели, ТЭП, ведомостей и листов: где система берёт «факт» для каждого правила.</p>
+          <span class="stage-state next">Следующий шаг</span>
+        </div>
+        <div class="panel stage">
+          <span class="flow-step">Этап 3</span>
+          <h3>Автопроверки A–C</h3>
+          <p>Прогон по реальному проекту и отчёт с отклонениями и доказательствами по каждому пункту ТЗ.</p>
+          <span class="stage-state muted">После этапа 2</span>
+        </div>
+        <div class="panel stage">
+          <span class="flow-step">Этап 4</span>
+          <h3>Согласования D</h3>
+          <p>Чек-лист Заказчика в работе: статусы, история и то, что блокирует следующий этап.</p>
+          <span class="stage-state muted">После этапа 3</span>
+        </div>
+        <div class="panel stage">
+          <span class="flow-step">Этап 5</span>
+          <h3>Новая ревизия ТЗ</h3>
+          <p>Сравнение по ID: какие требования добавились, изменились или ушли — и что перепроверить.</p>
+          <span class="stage-state muted">После этапа 3</span>
+        </div>
+      </div>
+      <div>
+        <h3>Что получает проект</h3>
+        <ul class="benefits">
+          <li class="panel"><b>Скорость</b><p>Все правила классов A–C выполняются за один прогон вместо выборочного чтения ТЗ.</p></li>
+          <li class="panel"><b>Прозрачность</b><p>У каждого вердикта есть адрес: пункт ТЗ, страница, правило, факт и доказательство.</p></li>
+          <li class="panel"><b>Управляемость изменений</b><p>Новая ревизия ТЗ сразу показывает, какие требования изменились и что перепроверять.</p></li>
+          <li class="panel"><b>Типовые ошибки</b><p>Девять ошибок из Раздела 5 ТЗ превращаются в правила, а не остаются памяткой.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Ошибки выполнения собираются в window.__demoErrors: их видно в консоли на любом компьютере.
+window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
+</script>
+<script>
+/*__DATA__*/
+(() => {
+  'use strict';
+
+  const { meta, parts, records, approvals } = DATA;
+  const CLASS_ORDER = ['A', 'B', 'C', 'D', 'E'];
+  const CLASSES = {
+    A: { name: 'Параметрические', who: 'Машина', hint: 'число, диапазон, формула или перечень значений', color: 'var(--c-a)' },
+    B: { name: 'Наличие и условия', who: 'Машина', hint: 'элемент есть или его нет; «если …, то …»', color: 'var(--c-b)' },
+    C: { name: 'Состав документации', who: 'Машина', hint: 'листы, ведомости и альбомы в составе проекта', color: 'var(--c-c)' },
+    D: { name: 'Согласования', who: 'Процесс', hint: 'согласовать, предоставить, утвердить', color: 'var(--c-d)' },
+    E: { name: 'Экспертные', who: 'Человек', hint: 'оценка без измеримого критерия', color: 'var(--c-e)' },
+  };
+  const VERDICTS = {
+    pass: { label: 'Соответствует' },
+    fail: { label: 'Отклонение' },
+    na: { label: 'Неприменимо' },
+    approval: { label: 'Согласование' },
+    manual: { label: 'Экспертиза' },
+  };
+  const SYMBOL = { pass: '✓', fail: '✗', na: '–', approval: '!', manual: '!' };
+  const SEVERITY = { blocking: 'Обязательное', recommended: 'Рекомендательное', approval: 'Согласование' };
+  const SOURCES = {
+    A: 'ТЭП, модель, ведомости — числовые значения',
+    B: 'Модель и планы — наличие элементов',
+    C: 'Состав проекта — листы и ведомости',
+    D: 'Листы и протоколы согласования',
+    E: 'Заключение эксперта',
+  };
+  const ROUTE_TEXT = { approval: 'Согласование с Заказчиком', manual: 'Заключение эксперта' };
+  const SCREENS = [
+    { id: 'overview', label: 'Обзор' },
+    { id: 'approach', label: 'Подход' },
+    { id: 'registry', label: 'Реестр' },
+    { id: 'checks', label: 'Проверки' },
+    { id: 'trace', label: 'Трассировка' },
+    { id: 'approvals', label: 'Согласования' },
+    { id: 'roadmap', label: 'План' },
+  ];
+  const APPROVAL_STATUS = { done: 'Согласовано', progress: 'На согласовании', pending: 'Ожидает' };
+  const STATUS_CLASS = { done: 'status-done', progress: 'status-progress', pending: 'status-pending' };
+  const MACHINE_VERDICTS = ['pass', 'fail', 'na'];
+  const TABS = [
+    { id: 'all', label: 'Все' },
+    { id: 'fail', label: 'Отклонения' },
+    { id: 'pass', label: 'Соответствует' },
+    { id: 'na', label: 'Неприменимо' },
+    { id: 'route', label: 'Не для машины' },
+  ];
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  function esc(text) {
+    return String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function pct(part, whole) {
+    return whole ? Math.round((part / whole) * 100) : 0;
+  }
+  function fold(text) {
+    return String(text ?? '').toLowerCase().replace(/ё/g, 'е');
+  }
+  function countBy(list, keyOf) {
+    return list.reduce((acc, item) => {
+      const key = keyOf(item);
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {});
+  }
+  function plural(n, one, few, many) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+    return many;
+  }
+  const partShort = (id) => (parts.find((part) => part.id === id) ?? {}).short ?? id;
+  const placeLabel = (record) => `${partShort(record.part)} · п. ${record.section} · стр. ${record.page}`;
+  const outcomeOf = (record) => record.demo?.verdict ?? (record.cls === 'D' ? 'approval' : 'manual');
+  const clsBadge = (cls) => `<span class="cls-badge cls-${cls.toLowerCase()}" title="${esc(CLASSES[cls].name)}">${cls}</span>`;
+  const verdictChip = (verdict) => `<span class="verdict verdict-${verdict}"><span class="verdict-symbol" aria-hidden="true">${SYMBOL[verdict]}</span>${VERDICTS[verdict].label}</span>`;
+
+  const stats = (() => {
+    const byClass = countBy(records, (r) => r.cls);
+    return {
+      total: records.length,
+      byClass,
+      byPart: countBy(records, (r) => r.part),
+      byDomain: countBy(records, (r) => r.domain),
+      autoShare: pct((byClass.A ?? 0) + (byClass.B ?? 0), records.length),
+      approvals: records.filter((r) => r.approval).length,
+      docShare: pct(byClass.C ?? 0, records.length),
+    };
+  })();
+
+  // Образец для экранов «Подход» и «Трассировка»: параметрическое требование с готовым результатом.
+  const hero = records.find((r) => r.cls === 'A' && r.demo && fold(r.quote).includes('не ниже 2.5м'))
+    ?? records.find((r) => r.cls === 'A' && r.demo?.verdict === 'pass')
+    ?? records[0];
+
+  const state = {
+    screen: 'overview',
+    filters: { parts: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, section: null, query: '' },
+    selectedId: null,
+    run: { status: 'idle', shown: 0, started: 0, feedRendered: 0 },
+    resultFilter: 'all',
+    assigned: new Set(),
+  };
+
+  // Порядок прогона перемешан, чтобы классы требований шли вперемешку; детерминирован между запусками.
+  const runOrder = (() => {
+    const order = records.slice();
+    let seed = 7;
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const j = seed % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  })();
+
+  /* ---------- Навигация ---------- */
+
+  function renderStepper() {
+    $('#stepper').innerHTML = SCREENS.map((screen, i) => `
+      <button type="button" class="step" data-go="${screen.id}" ${screen.id === state.screen ? 'aria-current="page"' : ''} title="${i + 1}. ${screen.label}">
+        <span class="step-n">${i + 1}</span><span class="step-label">${screen.label}</span>
+      </button>`).join('');
+  }
+
+  function show(screenId) {
+    const target = SCREENS.some((screen) => screen.id === screenId) ? screenId : 'overview';
+    state.screen = target;
+    history.replaceState(null, '', `#${target}`);
+    for (const node of document.querySelectorAll('.screen')) {
+      node.classList.toggle('active', node.dataset.screen === target);
+    }
+    renderStepper();
+    RENDER[target]();
+  }
+
+  function stepScreen(delta) {
+    const index = SCREENS.findIndex((screen) => screen.id === state.screen);
+    show(SCREENS[Math.max(0, Math.min(SCREENS.length - 1, index + delta))].id);
+  }
+
+  /* ---------- Обзор ---------- */
+
+  function donutSvg() {
+    const size = 240;
+    const radius = 88;
+    const circumference = 2 * Math.PI * radius;
+    const gap = 4;
+    let offset = 0;
+    const arcs = CLASS_ORDER.map((cls) => {
+      const length = ((stats.byClass[cls] ?? 0) / stats.total) * circumference;
+      const arc = length > 0
+        ? `<circle cx="${size / 2}" cy="${size / 2}" r="${radius}" stroke="${CLASSES[cls].color}" stroke-width="30" stroke-dasharray="${Math.max(0.5, length - gap)} ${circumference}" stroke-dashoffset="${-offset}" />`
+        : '';
+      offset += length;
+      return arc;
+    }).join('');
+    return `<svg id="donut" viewBox="0 0 ${size} ${size}" role="img" aria-label="Распределение требований по классам проверяемости"><g transform="rotate(-90 ${size / 2} ${size / 2})">${arcs}</g></svg>`;
+  }
+
+  function renderOverview() {
+    $('#kpis').innerHTML = [
+      { value: meta.pages, label: 'страниц в ТЗ' },
+      { value: meta.textPages, label: 'страниц текста с требованиями' },
+      { value: stats.total, label: 'требований в реестре', accent: true },
+      { value: stats.approvals, label: 'из них требуют согласования' },
+      { value: meta.appendices, label: 'приложений с типовыми решениями' },
+    ].map((kpi) => `<div class="panel kpi${kpi.accent ? ' accent' : ''}"><b>${kpi.value}</b><span>${kpi.label}</span></div>`).join('');
+
+    $('#class-legend').innerHTML = CLASS_ORDER.map((cls) => {
+      const count = stats.byClass[cls] ?? 0;
+      return `<li><button type="button" data-action="filter-class" data-value="${cls}" title="Открыть требования класса ${cls} в реестре">
+        <span class="dot" style="background:${CLASSES[cls].color}"></span>
+        <span><b>${cls}</b> · ${CLASSES[cls].name}</span>
+        <span class="legend-who">${CLASSES[cls].who}</span>
+        <span class="legend-count">${count}<small>${pct(count, stats.total)}%</small></span>
+      </button></li>`;
+    }).join('');
+    $('#donut').outerHTML = donutSvg();
+    $('#donut-value').textContent = `${stats.autoShare} %`;
+    $('#donut-note').textContent = `Доли классов среди ${stats.total} требований реестра — это основной текст ТЗ. Ещё ${meta.appendices} приложений с типовыми решениями в демо не разбирались. Класс C (${stats.docShare}%, состав документации) проверяется на наличие листов и ведомостей.`;
+    renderRunStrip();
+  }
+
+  function runCounts(list = records) {
+    return countBy(list, outcomeOf);
+  }
+
+  function renderRunStrip() {
+    const node = $('#run-strip');
+    if (state.run.status === 'done') {
+      const counts = runCounts();
+      node.innerHTML = `
+        <div class="run-strip-text"><b>Прогон завершён</b><span>
+          ${verdictChip('pass')} ${counts.pass ?? 0}
+          ${verdictChip('fail')} ${counts.fail ?? 0}
+          ${verdictChip('na')} ${counts.na ?? 0}
+          ${verdictChip('approval')} ${counts.approval ?? 0}
+          ${verdictChip('manual')} ${counts.manual ?? 0}
+        </span></div>
+        <button type="button" class="btn" data-go="checks">Показать результаты</button>`;
+      return;
+    }
+    const machine = records.filter((r) => MACHINE_VERDICTS.includes(outcomeOf(r))).length;
+    const route = records.length - machine;
+    node.innerHTML = `
+      <div class="run-strip-text"><b>Прогон по всему реестру</b><span>${machine} ${plural(machine, 'правило', 'правила', 'правил')} с вердиктом машины · ${route} ${plural(route, 'требование', 'требования', 'требований')} на согласование и экспертизу</span></div>
+      <button type="button" class="btn btn-primary" data-action="run">Запустить проверку</button>`;
+  }
+
+  /* ---------- Подход ---------- */
+
+  function resultBlock(record) {
+    if (!record.demo) {
+      return `<p>${record.cls === 'D' ? 'Требование класса D проверяет не машина, а согласование.' : 'Требование класса E проверяет эксперт.'}</p>`;
+    }
+    return `
+      <div>${verdictChip(record.demo.verdict)}</div>
+      <dl class="props">
+        <div><dt>Факт</dt><dd><b>${esc(record.demo.fact)}</b></dd></div>
+        <div><dt>Доказательство</dt><dd>${esc(record.demo.evidence)}</dd></div>
+      </dl>
+      ${record.demo.note ? `<p class="note">${esc(record.demo.note)}</p>` : ''}`;
+  }
+
+  function renderApproach() {
+    const r = hero;
+    $('#example').innerHTML = `
+      <div class="panel">
+        <span class="example-label">Дословно в ТЗ</span>
+        <div class="quote">«${esc(r.quote)}»</div>
+        <p class="note">${esc(r.partName)} · п. ${esc(r.section)} · стр. ${r.page}</p>
+      </div>
+      <div class="example-arrow" aria-hidden="true">→</div>
+      <div class="panel">
+        <span class="example-label">Запись реестра</span>
+        <div class="example-head"><code>${esc(r.id)}</code>${clsBadge(r.cls)}<span class="tag">${esc(r.domain)}</span></div>
+        <p><b>${esc(r.short)}</b></p>
+        <dl class="props">
+          <div><dt>Правило</dt><dd><code>${esc(r.rule)}</code></dd></div>
+          <div><dt>Критичность</dt><dd>${SEVERITY[r.severity]}</dd></div>
+          <div><dt>Согласование</dt><dd>${r.approval ? 'Требуется' : 'Не требуется'}</dd></div>
+        </dl>
+      </div>
+      <div class="example-arrow" aria-hidden="true">→</div>
+      <div class="panel">
+        <span class="example-label">Результат проверки</span>
+        ${resultBlock(r)}
+      </div>`;
+  }
+
+  /* ---------- Реестр ---------- */
+
+  function registryView() {
+    const { parts: partFilter, cls, domain, approvalOnly, section, query } = state.filters;
+    const needle = fold(query.trim());
+    return records.filter((r) => (!partFilter.size || partFilter.has(r.part))
+      && (!cls.size || cls.has(r.cls))
+      && (!domain.size || domain.has(r.domain))
+      && (!approvalOnly || r.approval)
+      && (!section || r.section === section)
+      && (!needle || fold(`${r.id} ${r.section} ${r.title} ${r.short} ${r.rule} ${r.quote} ${r.domain}`).includes(needle)));
+  }
+
+  function chipGroup(node, label, group, entries, extra = '') {
+    const selected = state.filters[group];
+    $(node).innerHTML = `<span class="filter-group-label">${label}</span>${entries.map((entry) => {
+      const active = group === 'approvalOnly' ? selected : selected.has(entry.value);
+      return `<button type="button" class="chip" aria-pressed="${active}" data-filter="${group}" data-value="${entry.value}" ${extra}>${entry.label}<small>${entry.count}</small></button>`;
+    }).join('')}`;
+  }
+
+  function renderFilters() {
+    chipGroup('#filter-parts', 'Раздел ТЗ', 'parts', parts.map((part) => ({ value: part.id, label: part.short, count: stats.byPart[part.id] ?? 0 })));
+    chipGroup('#filter-cls', 'Класс', 'cls', CLASS_ORDER.map((cls) => ({ value: cls, label: cls, count: stats.byClass[cls] ?? 0 })));
+    chipGroup('#filter-domain', 'Раздел проекта', 'domain', Object.entries(stats.byDomain).sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count, label: value })));
+    const extra = state.filters.section ? `<button type="button" class="chip" aria-pressed="true" data-filter="section" data-value="">Пункт 4.${state.filters.section.slice(2)}<small>${records.filter((r) => r.section === state.filters.section).length}</small></button>` : '';
+    $('#filter-extra').innerHTML = `<button type="button" class="chip" aria-pressed="${state.filters.approvalOnly}" data-filter="approvalOnly" data-value="true">Требует согласования<small>${records.filter((r) => r.approval).length}</small></button>${extra}`;
+  }
+
+  function renderRegistryList() {
+    const view = registryView();
+    if (!view.some((r) => r.id === state.selectedId)) state.selectedId = view[0]?.id ?? null;
+    $('#reg-count').textContent = `Показано ${view.length} из ${stats.total}`;
+    $('#reg-list').innerHTML = view.length
+      ? view.map((r) => `
+        <button type="button" class="reg-row" role="option" aria-selected="${r.id === state.selectedId}" data-id="${r.id}">
+          <span class="reg-id">${esc(r.id)}</span>
+          ${clsBadge(r.cls)}
+          <span class="reg-main"><span class="reg-short">${esc(r.short)}</span><span class="reg-rule">${esc(r.rule)}</span></span>
+          <span class="reg-meta"><span>${placeLabel(r)}</span><span>${esc(r.domain)}${r.approval ? ' · согласование' : ''}</span></span>
+        </button>`).join('')
+      : `<div class="empty-state"><b>По этим условиям записей нет</b><span>Сбросьте фильтры или измените запрос.</span><button type="button" class="btn" data-action="reset-filters">Сбросить фильтры</button></div>`;
+    renderRegistryDetail(view);
+  }
+
+  function renderRegistryDetail(view) {
+    const r = view.find((item) => item.id === state.selectedId);
+    const node = $('#reg-detail');
+    if (!r) {
+      node.innerHTML = '';
+      return;
+    }
+    const outcome = outcomeOf(r);
+    node.innerHTML = `
+      <div class="detail-head">
+        <div><div class="detail-id">${esc(r.id)}</div><div class="detail-place">${placeLabel(r)}</div></div>
+        ${clsBadge(r.cls)}
+      </div>
+      ${r.title && !/^(4|5|Г4)\./.test(r.section) ? `<h3 class="detail-title">${esc(r.title)}</h3>` : ''}
+      <div>
+        <span class="example-label">Дословно в ТЗ</span>
+        <div class="quote" style="margin-top: var(--s2)">«${esc(r.quote)}»</div>
+      </div>
+      <dl class="props">
+        <div><dt>Формулировка</dt><dd><b>${esc(r.short)}</b></dd></div>
+        <div><dt>Класс</dt><dd><b>${r.cls}</b> — ${CLASSES[r.cls].name}<br><span class="note">${CLASSES[r.cls].hint}</span></dd></div>
+        <div><dt>Правило</dt><dd><code>${esc(r.rule)}</code></dd></div>
+        <div><dt>Источник факта</dt><dd>${SOURCES[r.cls]}</dd></div>
+        <div><dt>Критичность</dt><dd>${SEVERITY[r.severity]}</dd></div>
+        <div><dt>Согласование</dt><dd>${r.approval ? 'Требуется' : 'Не требуется'}</dd></div>
+        <div><dt>Результат прогона</dt><dd>${state.run.status === 'done'
+          ? (r.demo ? `${verdictChip(outcome)}<p class="note" style="margin-top: var(--s1)"><b>${esc(r.demo.fact)}</b> · ${esc(r.demo.evidence)}${r.demo.note ? ` · ${esc(r.demo.note)}` : ''}</p>` : verdictChip(outcome))
+          : '<span class="note">Прогон ещё не запускался</span>'}</dd></div>
+      </dl>`;
+  }
+
+  function resetFilters() {
+    state.filters = { parts: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, section: null, query: '' };
+    $('#reg-search').value = '';
+    renderFilters();
+    renderRegistryList();
+  }
+
+  function openInRegistry(filters) {
+    state.filters = { parts: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, section: null, query: '', ...filters };
+    $('#reg-search').value = '';
+    show('registry');
+  }
+
+  function moveSelection(delta) {
+    const view = registryView();
+    const index = view.findIndex((r) => r.id === state.selectedId);
+    const next = view[Math.max(0, Math.min(view.length - 1, index + delta))];
+    if (!next || next.id === state.selectedId) return;
+    state.selectedId = next.id;
+    renderRegistryList();
+    $(`.reg-row[data-id="${next.id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /* ---------- Проверки ---------- */
+
+  const RESULT_ORDER = { fail: 0, na: 1, pass: 2, approval: 3, manual: 4 };
+
+  function resultRow(r) {
+    const outcome = outcomeOf(r);
+    const isMachine = Boolean(r.demo);
+    const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
+    const assigned = state.assigned.has(r.id);
+    let action = '';
+    if (outcome === 'fail') {
+      action = assigned
+        ? `<span class="verdict status-progress">В работе</span>`
+        : `<button type="button" class="btn btn-sm" data-action="assign" data-id="${r.id}">В работу</button>`;
+    } else if (approvalItem) {
+      action = `<button type="button" class="btn btn-sm" data-go="approvals">К чек-листу</button>`;
+    }
+    return `
+      <div class="res-row">
+        <span class="res-verdict">${verdictChip(outcome)}<small>${esc(r.id)}</small></span>
+        <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span>${esc(r.domain)}</span></span>
+        <span class="res-cell res-rule"><small>Правило</small>${esc(r.rule)}</span>
+        <span class="res-cell res-fact"><small>Факт</small>${isMachine ? esc(r.demo.fact) : '—'}</span>
+        <span class="res-cell res-evidence"><small>${isMachine ? 'Доказательство' : 'Маршрут'}</small>${isMachine ? esc(r.demo.evidence) : (approvalItem ? `${APPROVAL_STATUS[approvalItem.status]}: ${esc(approvalItem.note)}` : ROUTE_TEXT[outcome])}</span>
+        <span class="res-action">${action}</span>
+      </div>`;
+  }
+
+  function resultView() {
+    return records
+      .filter((r) => state.resultFilter === 'all'
+        || (state.resultFilter === 'route' ? !MACHINE_VERDICTS.includes(outcomeOf(r)) : outcomeOf(r) === state.resultFilter))
+      .sort((a, b) => RESULT_ORDER[outcomeOf(a)] - RESULT_ORDER[outcomeOf(b)] || a.id.localeCompare(b.id));
+  }
+
+  function renderResults() {
+    const counts = runCounts();
+    $('#result-tabs').innerHTML = TABS.map((tab) => {
+      const count = tab.id === 'all' ? records.length : tab.id === 'route' ? (counts.approval ?? 0) + (counts.manual ?? 0) : counts[tab.id] ?? 0;
+      return `<button type="button" class="tab" role="tab" aria-selected="${state.resultFilter === tab.id}" data-tab="${tab.id}">${tab.label} · ${count}</button>`;
+    }).join('');
+    $('#results').innerHTML = resultView().map(resultRow).join('');
+  }
+
+  function summaryTiles() {
+    const counts = runCounts();
+    const checked = (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0);
+    return [
+      { tone: '', value: checked, label: 'проверено машиной (A–C)' },
+      { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
+      { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
+      { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
+      { tone: 'route', value: (counts.approval ?? 0) + (counts.manual ?? 0), label: `согласований ${counts.approval ?? 0} · экспертиза ${counts.manual ?? 0}` },
+    ].map((tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`).join('');
+  }
+
+  function renderChecks() {
+    const button = $('#run-button');
+    button.textContent = state.run.status === 'running' ? 'Идёт проверка…' : state.run.status === 'done' ? 'Запустить снова' : 'Запустить проверку';
+    button.disabled = state.run.status === 'running';
+
+    const status = $('#run-status');
+    if (state.run.status === 'idle') {
+      status.innerHTML = `
+        <div class="run-idle">
+          <div><b>Проверка по ${records.length} ${plural(records.length, 'требованию', 'требованиям', 'требованиям')} реестра</b><p class="muted">Значения «факт» в этом прогоне демонстрационные: в рабочей системе их дают модель, ТЭП, ведомости и листы проекта.</p></div>
+          <button type="button" class="btn btn-primary" data-action="run">Запустить</button>
+        </div>`;
+      $('#result-tabs').innerHTML = '';
+      $('#results').innerHTML = `<div class="empty-state"><b>Прогон ещё не запускался</b><span>После запуска здесь появятся вердикты по каждому требованию — с фактом и доказательством.</span></div>`;
+      return;
+    }
+    if (state.run.status === 'running') {
+      status.innerHTML = `
+        <div class="run-live">
+          <div class="run-live-top"><b>Проверяем требования…</b><span class="run-live-counts" id="run-live-counts"></span></div>
+          <div class="progress"><i id="run-progress"></i></div>
+        </div>`;
+      $('#result-tabs').innerHTML = '';
+      $('#results').innerHTML = `<div class="feed" id="run-feed"></div>`;
+      updateRunLive();
+      return;
+    }
+    status.innerHTML = `<div class="summary">${summaryTiles()}</div>`;
+    renderResults();
+  }
+
+  function updateRunLive() {
+    const shown = runOrder.slice(0, state.run.shown);
+    const counts = runCounts(shown);
+    const counter = $('#run-live-counts');
+    if (!counter) return;
+    counter.innerHTML = `<span>Проверено ${shown.length} из ${runOrder.length}</span>
+      ${verdictChip('pass')} ${counts.pass ?? 0} ${verdictChip('fail')} ${counts.fail ?? 0} ${verdictChip('na')} ${counts.na ?? 0}`;
+    $('#run-progress').style.width = `${pct(state.run.shown, runOrder.length)}%`;
+    // Новые строки вставляются поверх существующих: пересоздание перезапускало бы анимацию каждой строки.
+    const feed = $('#run-feed');
+    if (feed) {
+      for (const r of shown.slice(state.run.feedRendered)) {
+        feed.insertAdjacentHTML('afterbegin', `<div class="feed-row">${verdictChip(outcomeOf(r))}<span>${esc(r.short)}</span><span class="muted">${esc(r.id)}</span></div>`);
+      }
+      state.run.feedRendered = shown.length;
+      while (feed.children.length > 10) feed.lastElementChild.remove();
+    }
+  }
+
+  function startRun() {
+    if (state.run.status === 'running') return;
+    show('checks');
+    state.run = { status: 'running', shown: 0, started: performance.now(), feedRendered: 0 };
+    state.resultFilter = 'all';
+    state.assigned.clear();
+    renderChecks();
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 6500;
+    const frame = (now) => {
+      const t = Math.min(1, (now - state.run.started) / duration);
+      state.run.shown = Math.round(runOrder.length * (1 - (1 - t) ** 3));
+      updateRunLive();
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        state.run.status = 'done';
+        renderChecks();
+        renderRunStrip();
+      }
+    };
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- Трассировка ---------- */
+
+  function renderTrace() {
+    $('#trace-legend').innerHTML = ['pass', 'fail', 'na', 'approval', 'manual'].map((verdict) => `<span><span class="dot seg-${verdict}"></span>${VERDICTS[verdict].label}</span>`).join('');
+    $('#matrix-body').innerHTML = parts.map((part) => {
+      const inPart = records.filter((r) => r.part === part.id);
+      const machine = inPart.filter((r) => MACHINE_VERDICTS.includes(outcomeOf(r))).length;
+      const cells = CLASS_ORDER.map((cls) => {
+        const group = inPart.filter((r) => r.cls === cls);
+        if (!group.length) return `<td><span class="cell-btn empty"><b>—</b></span></td>`;
+        const counts = countBy(group, outcomeOf);
+        const segments = ['pass', 'fail', 'na', 'approval', 'manual']
+          .filter((verdict) => counts[verdict])
+          .map((verdict) => `<i class="seg-${verdict}" style="width:${pct(counts[verdict], group.length)}%"></i>`).join('');
+        return `<td><button type="button" class="cell-btn" data-part="${part.id}" data-cls="${cls}" title="Открыть в реестре: ${group.length} ${plural(group.length, 'запись', 'записи', 'записей')} класса ${cls}"><b>${group.length}</b><span class="bar">${segments}</span></button></td>`;
+      }).join('');
+      return `<tr>
+        <th scope="row" class="row-head"><b>${esc(part.short)}</b><span>${esc(part.name)}</span></th>
+        ${cells}
+        <td class="num"><b>${inPart.length}</b></td>
+        <td class="num">${machine ? `${pct(machine, inPart.length)}%` : '—'}</td>
+      </tr>`;
+    }).join('');
+
+    const r = hero;
+    const steps = [
+      ['ТЗ', esc(r.partName), `п. ${esc(r.section)} · стр. ${r.page}`],
+      ['Требование', esc(r.id), esc(r.short)],
+      ['Правило', `класс ${r.cls}`, esc(r.rule)],
+      ['Факт', r.demo ? 'из данных проекта' : '—', esc(r.demo?.fact ?? '—')],
+      ['Вердикт', r.demo ? esc(r.demo.evidence) : ROUTE_TEXT[outcomeOf(r)], ''],
+    ];
+    $('#chain').innerHTML = steps.map(([label, title, text], i) => `
+      <div class="panel flow-card">
+        <span class="flow-step">Шаг ${i + 1} · ${label}</span>
+        <h3 style="font-size: 15px">${title}</h3>
+        <p>${text || verdictChip(outcomeOf(r))}</p>
+      </div>`).join('');
+  }
+
+  /* ---------- Согласования ---------- */
+
+  function renderApprovals() {
+    const items = approvals.items;
+    const byStatus = countBy(items, (item) => item.status);
+    const done = byStatus.done ?? 0;
+    $('#appr-fraction').innerHTML = `<b>${done}<small> из ${items.length}</small></b><span>${plural(done, 'пункт согласован', 'пункта согласованы', 'пунктов согласованы')}</span>`;
+    $('#appr-bar').innerHTML = ['done', 'progress', 'pending'].map((status) => `<i class="bar-${status}" style="width:${pct(byStatus[status] ?? 0, items.length)}%"></i>`).join('');
+    $('#appr-legend').innerHTML = ['done', 'progress', 'pending'].map((status) => `<li><span class="dot bar-${status}"></span>${APPROVAL_STATUS[status]}<b>${byStatus[status] ?? 0}</b></li>`).join('');
+    $('#appr-note').textContent = approvals.note;
+    $('#appr-list').innerHTML = items.map((item) => `
+      <div class="appr-row">
+        <span class="appr-num">4.${item.n}</span>
+        <div class="appr-main">
+          <b>${esc(item.title)}</b>
+          <span>${item.quote ? `ТЗ: «${esc(item.quote)}»` : ''}</span>
+          <span>${item.count ? `${item.count} ${plural(item.count, 'запись', 'записи', 'записей')} в реестре · ` : ''}<button type="button" class="link-btn" data-action="open-approval" data-value="${item.n}">Открыть в реестре</button></span>
+        </div>
+        <div class="appr-status"><span class="verdict ${STATUS_CLASS[item.status]}">${APPROVAL_STATUS[item.status]}</span><small>${esc(item.note)}</small></div>
+      </div>`).join('');
+  }
+
+  /* ---------- План ---------- */
+
+  function renderRoadmap() {
+    $('#stage-registry').textContent = `Собрано в демо: ${stats.total} ${plural(stats.total, 'запись', 'записи', 'записей')}`;
+  }
+
+  const RENDER = {
+    overview: renderOverview,
+    approach: renderApproach,
+    registry: () => { renderFilters(); renderRegistryList(); },
+    checks: renderChecks,
+    trace: renderTrace,
+    approvals: renderApprovals,
+    roadmap: renderRoadmap,
+  };
+
+  /* ---------- События ---------- */
+
+  document.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]');
+    if (action) {
+      const { id, value } = action.dataset;
+      const actions = {
+        run: startRun,
+        'reset-filters': resetFilters,
+        assign: () => { state.assigned.add(id); renderResults(); },
+        'filter-class': () => openInRegistry({ cls: new Set([value]) }),
+        'open-approval': () => openInRegistry({ parts: new Set(['R4']), section: `4.${value}` }),
+      };
+      actions[action.dataset.action]?.();
+      return;
+    }
+    const tab = event.target.closest('[data-tab]');
+    if (tab) {
+      state.resultFilter = tab.dataset.tab;
+      renderResults();
+      return;
+    }
+    const chip = event.target.closest('[data-filter]');
+    if (chip) {
+      const { filter, value } = chip.dataset;
+      if (filter === 'approvalOnly') state.filters.approvalOnly = !state.filters.approvalOnly;
+      else if (filter === 'section') state.filters.section = null;
+      else if (state.filters[filter].has(value)) state.filters[filter].delete(value);
+      else state.filters[filter].add(value);
+      renderFilters();
+      renderRegistryList();
+      return;
+    }
+    const cell = event.target.closest('[data-part]');
+    if (cell) {
+      openInRegistry({ parts: new Set([cell.dataset.part]), cls: new Set([cell.dataset.cls]) });
+      return;
+    }
+    const row = event.target.closest('.reg-row[data-id]');
+    if (row) {
+      state.selectedId = row.dataset.id;
+      renderRegistryList();
+      return;
+    }
+    const go = event.target.closest('[data-go]');
+    if (go) show(go.dataset.go);
+  });
+
+  $('#reg-search').addEventListener('input', (event) => {
+    state.filters.query = event.target.value;
+    renderRegistryList();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+    if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !typing) {
+      event.preventDefault();
+      stepScreen(event.key === 'ArrowRight' ? 1 : -1);
+    }
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && state.screen === 'registry' && !typing) {
+      event.preventDefault();
+      moveSelection(event.key === 'ArrowDown' ? 1 : -1);
+    }
+    if (event.key === 'Escape' && typing) {
+      event.target.value = '';
+      state.filters.query = '';
+      renderRegistryList();
+    }
+  });
+
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

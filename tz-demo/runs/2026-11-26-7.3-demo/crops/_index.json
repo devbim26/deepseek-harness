@@ -1,0 +1,338 @@
+{
+ "C-01a": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 10",
+  "page": 54,
+  "rect": [
+   40,
+   478,
+   460,
+   547
+  ],
+  "note": ""
+ },
+ "C-01b": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 10",
+  "page": 54,
+  "rect": [
+   500,
+   478,
+   860,
+   547
+  ],
+  "note": ""
+ },
+ "C-01c": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 9",
+  "page": 53,
+  "rect": [
+   30,
+   319,
+   550,
+   383
+  ],
+  "note": ""
+ },
+ "C-01d": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 9",
+  "page": 53,
+  "rect": [
+   520,
+   319,
+   920,
+   383
+  ],
+  "note": ""
+ },
+ "C-01e": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.24",
+  "page": 24,
+  "rect": [
+   714,
+   622,
+   846,
+   762
+  ],
+  "note": ""
+ },
+ "C-02a": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.24",
+  "page": 24,
+  "rect": [
+   341,
+   109,
+   801,
+   179
+  ],
+  "note": ""
+ },
+ "C-02b": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.24",
+  "page": 24,
+  "rect": [
+   0,
+   99,
+   363,
+   189
+  ],
+  "note": ""
+ },
+ "C-03a": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.2",
+  "page": 2,
+  "rect": [
+   503,
+   85,
+   747,
+   135
+  ],
+  "note": ""
+ },
+ "C-03b": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.35",
+  "page": 35,
+  "rect": [
+   630,
+   95,
+   810,
+   205
+  ],
+  "note": ""
+ },
+ "C-03c": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 3",
+  "page": 47,
+  "rect": [
+   30,
+   35,
+   560,
+   600
+  ],
+  "note": ""
+ },
+ "C-03d": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 3",
+  "page": 47,
+  "rect": [
+   540,
+   475,
+   870,
+   600
+  ],
+  "note": ""
+ },
+ "C-04a": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.2",
+  "page": 2,
+  "rect": [
+   259,
+   351,
+   493,
+   403
+  ],
+  "note": ""
+ },
+ "C-04b": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.СО 22",
+  "page": 66,
+  "rect": [
+   30,
+   155,
+   540,
+   278
+  ],
+  "note": ""
+ },
+ "C-05a": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.2",
+  "page": 2,
+  "rect": [
+   45,
+   430,
+   359,
+   470
+  ],
+  "note": ""
+ },
+ "C-05b": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.2",
+  "page": 2,
+  "rect": [
+   373,
+   25,
+   685,
+   65
+  ],
+  "note": ""
+ },
+ "C-05c": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.СО 5",
+  "page": 30,
+  "rect": [
+   30,
+   690,
+   400,
+   805
+  ],
+  "note": ""
+ },
+ "C-05d": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.СО 5",
+  "page": 30,
+  "rect": [
+   600,
+   725,
+   900,
+   790
+  ],
+  "note": ""
+ },
+ "C-06": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.2",
+  "page": 2,
+  "rect": [
+   373,
+   669,
+   682,
+   729
+  ],
+  "note": ""
+ },
+ "C-07a": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.2",
+  "page": 2,
+  "rect": [
+   373,
+   672,
+   667,
+   752
+  ],
+  "note": ""
+ },
+ "C-07b": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.СО 44",
+  "page": 69,
+  "rect": [
+   70,
+   177,
+   500,
+   307
+  ],
+  "note": ""
+ },
+ "C-07c": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.СО 44",
+  "page": 69,
+  "rect": [
+   70,
+   498,
+   500,
+   628
+  ],
+  "note": ""
+ },
+ "C-08a": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.2",
+  "page": 2,
+  "rect": [
+   45,
+   667,
+   354,
+   717
+  ],
+  "note": ""
+ },
+ "C-08b": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.2",
+  "page": 2,
+  "rect": [
+   45,
+   453,
+   352,
+   513
+  ],
+  "note": ""
+ },
+ "C-08c": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-ВК.pdf",
+  "sheet": "7.3-ВК.13",
+  "page": 13,
+  "rect": [
+   630,
+   245,
+   740,
+   334
+  ],
+  "note": ""
+ },
+ "C-09a": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-АР.pdf",
+  "sheet": "7.3-АР.44",
+  "page": 44,
+  "rect": [
+   52,
+   319,
+   392,
+   419
+  ],
+  "note": ""
+ },
+ "C-10a": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-АР.pdf",
+  "sheet": "7.3-АР.63",
+  "page": 63,
+  "rect": [
+   740,
+   721,
+   1000,
+   771
+  ],
+  "note": ""
+ },
+ "C-10b": {
+  "file": "NW_documents_raw/drawings/21.08_2025-7.3-АР изм.2.pdf",
+  "sheet": "7.3-АР.99 (изм.2)",
+  "page": 31,
+  "rect": [
+   160,
+   826,
+   410,
+   852
+  ],
+  "note": ""
+ },
+ "C-01f": {
+  "file": "NW_documents_raw/drawings/21.08-2025-7.3-ОВ.pdf",
+  "sheet": "7.3-ОВ.24",
+  "page": 24,
+  "rect": [
+   723,
+   762,
+   828,
+   809
+  ],
+  "note": ""
+ }
+}
