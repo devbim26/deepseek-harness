@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Собирает реестр из data/raw: проверяет цитаты по тексту ТЗ, отбраковывает ошибки, ставит страницы и ID.
-// Результат: tz-demo/data/registry.json. Использование: node tz-demo/tools/build-registry.mjs
+// Результат: tz-demo/data/registry.json и tz-demo/data/orig.json — фрагменты исходного текста для кнопки
+// «Посмотреть оригинал». Использование: node tz-demo/tools/build-registry.mjs
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CLASSES, PARTS, ROOT, loadSource, loadTitles, normalize, validateFile } from './lib.mjs';
@@ -96,7 +97,7 @@ const placed = candidates
     const place = found.length > 1 && ranges.length
       ? found.reduce((best, candidate) => (distanceToRanges(candidate.page, ranges) < distanceToRanges(best.page, ranges) ? candidate : best))
       : found[0];
-    return { rec, offset: place.offset, part: place.part, page: place.page };
+    return { rec, offset: place.offset, line: place.line, part: place.part, page: place.page };
   })
   .sort((a, b) => a.offset - b.offset || a.rec.section.localeCompare(b.rec.section, 'ru'));
 
@@ -116,7 +117,30 @@ const records = placed.map(({ rec, part, page }, i) => ({
   rule: rec.rule,
   quote: rec.quote,
 }));
+
+// Фрагменты исходного текста для кнопки «Посмотреть оригинал»: блок документа вокруг выбранного вхождения
+// цитаты. Записи одного пункта лежат в одном блоке, поэтому хранятся списком с индексом на запись; keys[i]
+// относится к записи i реестра. Цитата обязана входить в свой блок целиком: иначе подсветка в странице
+// промахнётся.
+const origBlocks = [];
+const origByRange = new Map();
+const origKeys = placed.map(({ rec, line }) => {
+  const { first, last } = source.blockOf(line);
+  const range = `${first}:${last}`;
+  if (!origByRange.has(range)) {
+    origByRange.set(range, origBlocks.length);
+    origBlocks.push(source.lines.slice(first - 1, last).join('\n'));
+  }
+  const block = origBlocks[origByRange.get(range)];
+  if (!normalize(block).includes(normalize(rec.quote))) {
+    console.error(`Оригинал: цитата не входит в блок строк ${first}–${last} — «${rec.quote.slice(0, 70)}»`);
+    process.exit(1);
+  }
+  return origByRange.get(range);
+});
+const origPath = resolve(DEMO, 'data', 'orig.json');
 writeFileSync(OUTPUT, `${JSON.stringify(records, null, 1)}\n`);
+writeFileSync(origPath, `${JSON.stringify({ blocks: origBlocks, keys: origKeys }, null, 1)}\n`);
 
 // 3. Отчёт.
 const byClass = countBy(records, (r) => r.cls);
@@ -130,3 +154,4 @@ console.log(`Разделы проекта: ${Object.entries(byDomain).sort((a, 
 for (const item of dropped) console.log(`  ОТКЛОНЕНО ${item.file} №${item.n}: ${item.errors.join('; ')} | «${String(item.quote).slice(0, 70)}»`);
 for (const item of warnings) console.log(`  ЧИСЛО ${item.file} №${item.n} (${item.section}): ${item.text} | rule: ${item.rule} | цитата: «${item.quote.slice(0, 110)}»`);
 console.log(`Записано: ${OUTPUT}`);
+console.log(`Оригинал: блоков ${origBlocks.length} (${(origBlocks.join('').length / 1024).toFixed(0)} КБ) → ${origPath}`);

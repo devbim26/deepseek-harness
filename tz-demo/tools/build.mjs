@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Внедряет реестр, дерево оглавления, демонстрационные результаты и согласования в шаблон → автономный HTML-файл.
-// Вход: data/registry.json (build-registry.mjs), data/demo-facts.json (make-demo-facts.mjs), data/approvals.json.
+// Внедряет реестр, дерево оглавления, фрагменты оригинала, данные здания, демонстрационные результаты и согласования в шаблон → автономный HTML-файл.
+// Вход: data/registry.json и data/orig.json (build-registry.mjs), data/demo-facts.json (make-demo-facts.mjs), data/approvals.json, data/buildings.json.
 // Использование: node tz-demo/tools/build.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PARTS, ROOT } from './lib.mjs';
+import { DOMAINS, PARTS, ROOT } from './lib.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
@@ -67,8 +67,51 @@ const readJson = (name, label) => {
 };
 
 const records = readJson('registry.json', 'registry.json');
+const orig = readJson('orig.json', 'orig.json');
+// Оригиналы выровнены с записями по порядку: keys[i] — блок исходного текста записи i.
+if (orig.keys?.length !== records.length || !Array.isArray(orig.blocks)) {
+  console.error(`orig.json: блоков ${orig.keys?.length ?? '?'} при ${records.length} записях реестра — пересоберите реестр: node tz-demo/tools/build-registry.mjs`);
+  process.exit(1);
+}
 const factById = new Map(readJson('demo-facts.json', 'demo-facts.json').map((fact) => [fact.id, fact]));
 const approvalsFile = readJson('approvals.json', 'approvals.json');
+
+// Данные здания для «Обзора»: массив кварталов. Правила проверки — в проекте
+// .agents/plans/2026-11-27-nw-tz-demo-overview-dashboard-design.md («Сборка страницы»).
+const buildings = readJson('buildings.json', 'buildings.json');
+const failBuilding = (message) => {
+  console.error(`buildings.json: ${message}`);
+  process.exit(1);
+};
+if (!Array.isArray(buildings) || !buildings.length) failBuilding('файл должен быть непустым массивом кварталов');
+const quarterNames = new Set();
+let houseTotal = 0;
+let houseRecord = null;
+for (const quarter of buildings) {
+  if (typeof quarter?.name !== 'string' || !quarter.name.trim()) failBuilding('у квартала пустое name');
+  if (quarterNames.has(quarter.name)) failBuilding(`имя квартала «${quarter.name}» повторяется`);
+  quarterNames.add(quarter.name);
+  if (!Array.isArray(quarter.houses) || !quarter.houses.length) failBuilding(`у квартала «${quarter.name}» пустой houses`);
+  for (const house of quarter.houses) {
+    houseTotal += 1;
+    if (houseTotal > 1) failBuilding(`второй дом «${house?.name}» — результаты прогона в данных страницы общие, и он показал бы результаты дома «${houseRecord?.name}» под своим именем`);
+    if (typeof house?.name !== 'string' || !house.name.trim()) failBuilding(`у дома в квартале «${quarter.name}» пустое name`);
+    houseRecord = house;
+    if (!Array.isArray(house.sections)) failBuilding(`у дома «${house.name}» sections — не массив`);
+    const marks = new Set();
+    for (const section of house.sections) {
+      if (typeof section?.mark !== 'string' || !section.mark.trim()) failBuilding(`у раздела дома «${house.name}» пустая mark`);
+      if (marks.has(section.mark)) failBuilding(`марка «${section.mark}» повторяется в доме «${house.name}»`);
+      marks.add(section.mark);
+      if (section.domain != null && !DOMAINS.includes(section.domain)) failBuilding(`раздел «${section.mark}» дома «${house.name}»: домен «${section.domain}» вне DOMAINS (допустимо: ${DOMAINS.join(', ')})`);
+      if (!Array.isArray(section.files) || !section.files.length) failBuilding(`у раздела «${section.mark}» дома «${house.name}» пустой files`);
+      for (const file of section.files) {
+        if (typeof file?.label !== 'string' || !file.label.trim() || typeof file?.file !== 'string' || !file.file.trim()) failBuilding(`файл раздела «${section.mark}» дома «${house.name}»: пустые label или file`);
+        if (!Number.isInteger(file?.sheets) || file.sheets <= 0) failBuilding(`файл «${file.file ?? '?'}» раздела «${section.mark}» дома «${house.name}»: sheets — не целое положительное число`);
+      }
+    }
+  }
+}
 
 // Демонстрационные результаты присоединяются к записям классов A–C по идентификатору.
 let unknownFacts = 0;
@@ -172,7 +215,9 @@ const payload = {
   meta: { doc: 'ТЗ по жилым домам. Ревизия 5 от 06.08.2026', pages: 292, textPages: 47, appendices: 38 },
   parts: PARTS.map((part) => ({ id: part.id, name: part.name, ...splitPartName(part) })),
   outline,
+  buildings,
   records,
+  orig: { blocks: orig.blocks, keys: orig.keys },
   approvals: { note: approvalsFile.note ?? '', items: approvalItems },
 };
 const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -183,4 +228,17 @@ console.log(`Реестр: ${records.length} записей; демо-резул
 console.log(`Без результата из классов A–C: ${missingFacts}; лишних id в результатах: ${unknownFacts}; неверных вердиктов: ${badVerdicts}`);
 console.log(`Оглавление: ${countNodes(outline)} узлов — ${outline.length} частей и ${countNodes(outline) - outline.length} пунктов`);
 console.log(`Согласования: ${approvalItems.length} пунктов; без записей в реестре: ${approvalItems.filter((item) => !item.count).map((item) => item.n).join(', ') || 'нет'}`);
+// Итог по единственному дому файла: состав комплекта и обеспеченность машинными проверками.
+const plural = (n, one, few, many) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+};
+const house = buildings[0].houses[0];
+const houseDomains = new Set(house.sections.filter((section) => section.domain).map((section) => section.domain));
+const machineRecords = records.filter((record) => ['A', 'B', 'C'].includes(record.cls));
+const providedChecks = machineRecords.filter((record) => houseDomains.has(record.domain)).length;
+const houseFiles = house.sections.reduce((sum, section) => sum + section.files.length, 0);
+const houseSheets = house.sections.reduce((sum, section) => sum + section.files.reduce((pages, file) => pages + file.sheets, 0), 0);
+console.log(`${buildings[0].name} → ${house.name} — ${house.sections.length} ${plural(house.sections.length, 'раздел', 'раздела', 'разделов')}, ${houseFiles} ${plural(houseFiles, 'файл', 'файла', 'файлов')}, ${houseSheets} ${plural(houseSheets, 'страница', 'страницы', 'страниц')}; обеспечено ${providedChecks} машинных проверок из ${machineRecords.length}, без комплектов ${machineRecords.length - providedChecks}`);
 console.log(`Собрано: ${OUTPUT} (${(readFileSync(OUTPUT).length / 1024).toFixed(0)} КБ)`);

@@ -91,6 +91,16 @@ export function loadSource() {
     return BODY.first + lo;
   };
 
+  // Блок исходного текста вокруг строки: от предыдущей пустой строки до следующей, в пределах тела ТЗ.
+  // Так показывается «оригинал» записи — фрагмент документа, в котором стоит цитата.
+  const blockOf = (line) => {
+    let first = line;
+    let last = line;
+    while (first > BODY.first && lines[first - 2].trim()) first -= 1;
+    while (last < BODY.last && lines[last].trim()) last += 1;
+    return { first, last };
+  };
+
   // Все вхождения цитаты в порядке следования: короткая цитата может повторяться в разных разделах ТЗ.
   const locateAll = (quote) => {
     const needle = normalize(quote);
@@ -103,7 +113,7 @@ export function loadSource() {
     return found;
   };
 
-  return { lines, pageOf, partOf, locateAll };
+  return { lines, pageOf, partOf, locateAll, blockOf };
 }
 
 // Номера и названия подразделов из оглавления ТЗ.
