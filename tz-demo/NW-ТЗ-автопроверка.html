@@ -69,9 +69,10 @@ button { font: inherit; color: inherit; }
 .demo-badge { flex: none; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* Каркас экранов */
-main { flex: 1; min-height: 0; padding: var(--s5) var(--s6); overflow: hidden; }
+main { flex: 1; min-height: 0; overflow: hidden; }
 .screen { display: none; height: 100%; }
-.screen.active { display: block; }
+/* Отступы внутри экрана: прокрутка идёт в экране, и полоса остаётся у края окна. */
+.screen.active { display: block; padding: var(--s5) var(--s6); overflow: hidden auto; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .muted { color: var(--ink-3); }
 .note { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
@@ -106,7 +107,7 @@ main { flex: 1; min-height: 0; padding: var(--s5) var(--s6); overflow: hidden; }
 .verdict-manual { background: var(--manual-bg); color: var(--manual-ink); }
 
 /* Экран «Обзор» */
-.overview { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr); gap: var(--s6); height: 100%; align-items: center; }
+.overview { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr); gap: var(--s6); min-height: 100%; align-items: center; }
 .eyebrow + h1 { margin: var(--s3) 0 var(--s4); }
 h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
 .lead { font-size: clamp(16px, 1.1vw, 19px); line-height: 1.5; color: var(--ink-2); max-width: 64ch; margin-bottom: var(--s5); }
@@ -135,7 +136,7 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 .legend-count small { color: var(--ink-3); font-weight: 400; min-width: 38px; text-align: right; }
 
 /* Экран «Подход» */
-.approach-screen { display: grid; grid-template-rows: auto auto auto; gap: var(--s5); align-content: center; height: 100%; }
+.approach-screen { display: grid; grid-template-rows: auto auto auto; gap: var(--s5); align-content: center; min-height: 100%; }
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
 .flow-card { position: relative; padding: var(--s5); }
 .flow-card:not(:last-child)::after { content: "→"; position: absolute; right: calc(-1 * var(--s5) - 7px); top: 50%; transform: translateY(-50%); color: var(--line-strong); font-size: 20px; }
@@ -225,7 +226,7 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 @keyframes feed-in { from { opacity: .45; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
 /* Экран «Трассировка» */
-.trace-screen { display: grid; grid-template-rows: auto auto auto; align-content: start; gap: var(--s4); height: 100%; }
+.trace-screen { display: grid; grid-template-rows: auto auto auto; align-content: start; gap: var(--s4); min-height: 100%; }
 .matrix { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .matrix th, .matrix td { padding: var(--s2) var(--s3); text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .matrix thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); font-weight: 600; padding-bottom: var(--s3); }
@@ -264,7 +265,7 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 .appr-bar i { height: 100%; }
 .appr-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); font-size: 14px; }
 .appr-legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--s3); }
-.appr-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); min-height: 0; }
+.appr-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .appr-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 220px; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); align-items: center; }
 .appr-row:last-child { border-bottom: 0; }
 .appr-num { font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
@@ -274,8 +275,11 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 .appr-status { display: grid; justify-items: start; gap: 2px; }
 .appr-status small { font-size: 12px; color: var(--ink-3); }
 
+/* Список не ниже 300 px: если он не помещается, прокручивается экран целиком. */
+.reg-list, .results, .appr-list { min-height: 300px; }
+
 /* Экран «План» */
-.roadmap-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s5); height: 100%; align-content: start; }
+.roadmap-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s5); min-height: 100%; align-content: start; }
 .stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
 .stage { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
 .stage p { color: var(--ink-2); font-size: 14px; }
@@ -286,8 +290,9 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 .benefits li { padding: var(--s4); }
 .benefits p { margin-top: var(--s1); font-size: 14px; color: var(--ink-2); }
 
-@media (min-width: 1501px) { .demo-badge-short { display: none; } }
-@media (max-width: 1500px) {
+/* Порог измерен: полный вариант шапки помещается от 1762 px. */
+@media (min-width: 1801px) { .demo-badge-short { display: none; } }
+@media (max-width: 1800px) {
   .brand-product, .brand-sep { display: none; }
   .demo-badge-long { display: none; }
   .keyhint { display: none; }
@@ -295,6 +300,8 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 @media (max-width: 1180px) {
   .step-label { display: none; }
   .overview, .flow, .example, .registry, .approvals-screen, .stages, .benefits, .chain { grid-template-columns: 1fr; }
+  /* Список и карточка записи друг под другом делят высоту 3:2; список остаётся не ниже 300 px. */
+  .registry { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); min-height: calc(300px / 0.6 + var(--s4)); }
   .overview { align-content: start; }
   .kpis, .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flow-card:not(:last-child)::after { content: none; }
@@ -302,17 +309,7 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
   .res-row { grid-template-columns: 132px minmax(0, 1fr) auto; }
   .res-row .res-rule, .res-row .res-evidence { display: none; }
   .appr-row { grid-template-columns: 48px minmax(0, 1fr); }
-}
-@media (max-height: 820px) {
-  body { height: auto; min-height: 100%; }
-  main { overflow: visible; }
-  .screen.active { height: auto; }
-  .registry { min-height: 640px; }
-  .checks-screen { min-height: 700px; }
-  .trace-screen { min-height: 560px; }
-  .approvals-screen { min-height: 560px; }
-}
-</style>
+}</style>
 </head>
 <body>
 <header class="topbar">
