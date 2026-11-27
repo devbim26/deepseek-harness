@@ -2,17 +2,18 @@
 // Печатает содержательную часть ТЗ компактно: только колонку требований, с маркерами подразделов и страниц.
 // Фрагмент заголовка из левой колонки показывается в фигурных скобках: через такую строку цитату не переносить.
 // Использование: node tz-demo/tools/dump-body.mjs [от-строки] [до-строки]
-import { BODY, TEXT_PATH } from './lib.mjs';
-import { readFileSync } from 'node:fs';
+import { currentRevision, loadRevision, loadSource } from './lib.mjs';
 
-const [from, to] = [Number(process.argv[2] ?? BODY.first), Number(process.argv[3] ?? BODY.last)];
-const COLUMN = 19;
-const lines = readFileSync(TEXT_PATH, 'utf8').split(/\r?\n/);
+// Текст и границы тела — последней ревизии манифеста.
+const revision = loadRevision(currentRevision());
+const { body, column: COLUMN } = revision.config;
+const [from, to] = [Number(process.argv[2] ?? body.first), Number(process.argv[3] ?? body.last)];
+const lines = loadSource(revision).lines;
 const HEADING = /^(\d+(?:\.\d+){1,3})\s*(.*)$/;
 
 const rows = [];
 let section = null;
-let expected = 6;
+let expected = revision.firstPage;
 for (let n = from; n <= to; n += 1) {
   const line = lines[n - 1] ?? '';
   if (!line.trim()) continue;

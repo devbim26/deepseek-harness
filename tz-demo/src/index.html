@@ -67,6 +67,12 @@ button { font: inherit; color: inherit; }
 .step-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--line); color: var(--ink-2); font-size: 12px; font-weight: 700; }
 .step[aria-current="page"] .step-n { background: var(--accent); color: #fff; }
 .demo-badge { flex: none; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* Кнопка журнала прогонов: от 1320 px — «Журнал · N», уже 1320 px — значок со счётчиком. */
+.log-button { flex: none; }
+.log-long, .log-short { display: inline-flex; align-items: center; gap: 6px; }
+.log-button svg { width: 16px; height: 16px; }
+@media (max-width: 1319px) { .log-long { display: none; } }
+@media (min-width: 1320px) { .log-short { display: none; } }
 
 /* Каркас экранов */
 main { flex: 1; min-height: 0; overflow: hidden; }
@@ -80,6 +86,7 @@ main { flex: 1; min-height: 0; overflow: hidden; }
 .screen-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); }
 .screen-head .desc { margin-top: var(--s1); color: var(--ink-2); max-width: 84ch; }
 .keyhint { flex: none; padding: var(--s1) 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.head-actions { display: flex; flex: none; gap: var(--s2); }
 
 /* Кнопки, метки, вердикты */
 .btn { display: inline-flex; align-items: center; gap: var(--s2); padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -88,7 +95,9 @@ main { flex: 1; min-height: 0; overflow: hidden; }
 .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--accent-strong); }
 .btn-ghost:hover { border-color: transparent; text-decoration: underline; }
-.btn[disabled] { opacity: .65; cursor: progress; }
+/* Неактивная кнопка либо занята (идёт прогон, класс is-busy), либо недоступна (пустой пакет, пустой журнал). */
+.btn[disabled] { opacity: .65; cursor: default; }
+.btn.is-busy[disabled] { cursor: progress; }
 .btn-sm { padding: 4px 10px; font-size: 13px; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent-strong); cursor: pointer; font-size: inherit; text-decoration: underline; }
 .cls-badge { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 700; flex: none; }
@@ -98,6 +107,8 @@ main { flex: 1; min-height: 0; overflow: hidden; }
 .cls-d { background: var(--c-d-bg); color: var(--c-d-ink); }
 .cls-e { background: var(--c-e-bg); color: var(--c-e-ink); }
 .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* Метка ревизии у записи: нейтральная, меньше метки раздела проекта, — 38 × 16 px. */
+.rev-tag { display: inline-flex; align-items: center; padding: 0 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink-2); font-family: var(--font); font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap; }
 .verdict { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .verdict-symbol { font-weight: 700; }
 .verdict-pass, .status-done { background: var(--pass-bg); color: var(--pass-ink); }
@@ -215,23 +226,32 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .chip[aria-pressed="true"] small { color: #c9d2dd; }
+/* Контейнер чипа пакета при пустом пакете не участвует в раскладке: пустой элемент добавил бы зазор между «Сбросить» и соседними чипами. */
+.filter-group[hidden] { display: none; }
 .registry { display: grid; grid-template-columns: minmax(0, 1.55fr) var(--s4) var(--card-w, minmax(380px, 1fr)); min-height: 0; }
 .reg-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .reg-row { display: grid; grid-template-columns: 84px 26px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; width: 100%; padding: var(--s3) var(--s4); border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; }
-.reg-row:last-child { border-bottom: 0; }
+/* Нижняя граница последней строки прозрачная, а не нулевая: высота строк с меткой ревизии одинакова. */
+.reg-row:last-child { border-bottom: 1px solid transparent; }
 .reg-row:hover { background: var(--bg); }
 .reg-row[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
-.reg-id { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+/* Колонка идентификатора — две строки: идентификатор и под ним метка ревизии у левого края. */
+.reg-id { display: grid; justify-items: start; row-gap: 2px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.reg-id-line { display: flex; align-items: center; gap: 6px; }
+/* Маркер записи в пакете проверки — точка перед идентификатором; вместе они занимают 74 px из 84 px колонки. */
+.reg-mark { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
 .reg-main { display: grid; gap: 2px; min-width: 0; }
 .reg-short { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reg-rule { font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reg-meta { display: grid; justify-items: end; gap: var(--s1); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .reg-detail { padding: var(--s5); overflow: auto; display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
-.detail-id { font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
+.detail-id { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
 .detail-place { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
 .detail-title { font-size: 20px; line-height: 1.25; }
 .detail-quote-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+/* Кнопки карточки записи — действие с пакетом и «Посмотреть оригинал»; в узкой карточке переносятся. */
+.detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s1); }
 .empty-state { display: grid; place-content: center; gap: var(--s3); height: 100%; padding: var(--s6); text-align: center; color: var(--ink-2); }
 /* Открытый шаблон без данных реестра: подсказка, где собранная страница. */
 .template-note { display: grid; gap: var(--s3); max-width: 72ch; margin: var(--s6); padding: var(--s5); }
@@ -245,6 +265,25 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .orig-text { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .orig-text mark { padding: 1px 0; border-radius: 3px; background: var(--accent-tint); color: var(--accent-strong); box-shadow: inset 2px 0 0 var(--accent); }
 .orig-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s5); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
+
+/* Окно журнала прогонов собрано из классов окна «оригинала»: та же рамка, шапка и подвал; оно шире — в строке прогона три значения. */
+.log-modal { width: min(880px, calc(100vw - 48px)); }
+.log-list { flex: 1; min-height: 0; padding: var(--s3) var(--s5); overflow: auto; display: grid; gap: var(--s2); align-content: start; }
+.log-empty { display: grid; gap: var(--s3); padding: var(--s6); text-align: center; color: var(--ink-2); }
+.log-item { border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.log-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; padding: var(--s2) var(--s3); border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; cursor: pointer; }
+.log-head:hover, .log-head[aria-expanded="true"] { background: var(--bg); }
+.log-when, .log-what { display: block; }
+.log-when { font-weight: 600; }
+.log-what { font-size: 13px; color: var(--ink-2); }
+.log-total { flex: none; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Детали прогона: до 1063 строк, прокручиваются внутри окна. */
+.log-details { max-height: 280px; overflow: auto; border-top: 1px solid var(--line); }
+.log-row { display: grid; grid-template-columns: 150px 110px minmax(0, 1fr); gap: var(--s3); align-items: center; padding: var(--s1) var(--s3); border-bottom: 1px solid var(--line); font-size: 13px; }
+.log-row:last-child { border-bottom: 0; }
+.log-row .verdict { justify-self: start; }
+.log-id { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.log-short { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Экран «Проверки» */
 .checks-screen { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: var(--s4); height: 100%; }
@@ -267,11 +306,15 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .tab { padding: 6px 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; }
 .tab:hover { background: var(--surface); }
 .tab[aria-selected="true"] { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+/* Ряд над результатами: слева вкладки, справа полоса пакета. На 1536 px полоса встаёт в ряд с вкладками (786 + 497 из 1472 px), и экран после прогона не прокручивается. */
+.results-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); min-height: 34px; }
+.package-strip { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; white-space: nowrap; }
+.package-strip[hidden] { display: none; }
 .results { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .res-row { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
 .res-row:last-child { border-bottom: 0; }
 .res-verdict { display: grid; justify-items: start; gap: 2px; }
-.res-verdict small { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.res-verdict small { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
 .res-cell { min-width: 0; overflow-wrap: anywhere; }
 .res-cell small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); margin-bottom: 2px; }
 .res-main b { display: block; font-weight: 600; }
@@ -351,13 +394,16 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .benefits li { padding: var(--s4); }
 .benefits p { margin-top: var(--s1); font-size: 14px; color: var(--ink-2); }
 
-/* Порог измерен: полный вариант шапки помещается от 1762 px. */
+/* Пороги шапки — проект .agents/plans/2026-11-27-nw-tz-demo-package-runs-design.md, раздел 3. Полный вариант без кнопки журнала помещается от 1762 px;
+   с кнопкой «Журнал · N» подсказка клавиш скрыта уже 1900 px (иначе кнопка накладывается на шаги на окнах 1801–1878 px), значок со счётчиком — уже 1320 px. */
 @media (min-width: 1801px) { .demo-badge-short { display: none; } }
+@media (max-width: 1900px) { .keyhint { display: none; } }
 @media (max-width: 1800px) {
   .brand-product, .brand-sep { display: none; }
   .demo-badge-long { display: none; }
-  .keyhint { display: none; }
 }
+/* Подписи шагов скрыты уже 1259 px: иначе значок журнала накладывается на шаги на окнах 1181–1224 px. */
+@media (max-width: 1259px) { .step-label { display: none; } }
 @media (max-width: 1400px) {
   /* 288 px хватает подписи каждой части, кроме Главы 4. */
   .registry-body { grid-template-columns: var(--outline-w, 288px) var(--s4) minmax(0, 1fr); }
@@ -365,9 +411,10 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .reg-row { grid-template-columns: 84px 26px minmax(0, 1fr); }
   .reg-meta { display: none; }
   .chip { padding-inline: 10px; }
+  /* Уже 1400 px разбивка по классам уходит в подсказку метки: на 1280 px свободно 414 px, полоса с разбивкой — 497 px. */
+  .package-breakdown { display: none; }
 }
 @media (max-width: 1180px) {
-  .step-label { display: none; }
   .overview, .flow, .example, .registry, .approvals-screen, .stages, .benefits, .chain { grid-template-columns: 1fr; }
   /* Список и карточка записи друг под другом делят высоту 3:2; список остаётся не ниже 300 px. */
   .registry { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s4); min-height: calc(300px / 0.6 + var(--s4)); }
@@ -396,6 +443,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <span class="brand-product">Проверка проекта по ТЗ</span>
   </div>
   <nav class="stepper" id="stepper" aria-label="Экраны демо"></nav>
+  <button type="button" class="btn btn-sm log-button" id="log-button" data-action="show-log" aria-haspopup="dialog"></button>
   <span class="demo-badge" title="Требования приведены дословно из ТЗ; значения «факт» и вердикты прогона — демонстрационные">
     <span class="demo-badge-long">Демо · результаты прогона иллюстративны</span>
     <span class="demo-badge-short">Демо</span>
@@ -407,7 +455,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
   <section class="screen" data-screen="overview">
     <div class="overview">
       <div>
-        <p class="eyebrow">ТЗ по жилым домам · ревизия 5 от 06.08.2026</p>
+        <p class="eyebrow" id="overview-eyebrow"></p>
         <h1>От текста ТЗ — к&nbsp;автоматической проверке проекта</h1>
         <p class="lead">Каждое требование становится записью реестра с правилом проверки. Что можно проверить машиной — проверяется за один прогон, согласования ведутся до подписи, остальное уходит на экспертизу.</p>
         <div class="kpis" id="kpis"></div>
@@ -416,11 +464,12 @@ body.col-drag { cursor: col-resize; user-select: none; }
           <div class="object-picks">
             <label>Квартал <select id="quarter-select" aria-label="Квартал"></select></label>
             <label>Здание <select id="house-select" aria-label="Здание"></select></label>
+            <label>ТЗ <select id="tz-select" aria-label="ТЗ"></select></label>
             <span class="object-total" id="object-total"></span>
           </div>
           <div class="kits" id="kits"></div>
         </div>
-        <p class="source-line">Основной текст с требованиями — страницы 6–52, приложения 1–38 — страницы 53–292. Требования в реестре приведены дословно.</p>
+        <p class="source-line" id="source-line"></p>
       </div>
       <div class="panel dash-panel" id="dash-panel"></div>
     </div>
@@ -438,7 +487,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
         <div class="panel flow-card">
           <span class="flow-step">Шаг 1</span>
           <h3>ТЗ</h3>
-          <p>292 страницы текста, таблиц и 38 приложений. Вручную их читают выборочно, и следа проверки не остаётся.</p>
+          <p id="approach-tz"></p>
         </div>
         <div class="panel flow-card">
           <span class="flow-step">Шаг 2</span>
@@ -464,10 +513,11 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <div class="registry-screen">
       <div class="screen-head">
         <div>
-          <p class="eyebrow">Реестр требований</p>
+          <p class="eyebrow" id="registry-eyebrow"></p>
           <h2>Одно требование — одна запись с адресом в ТЗ</h2>
           <p class="desc">Нажмите на строку, чтобы увидеть дословную цитату, правило проверки и источник данных.</p>
         </div>
+        <button type="button" class="btn btn-primary" id="package-add" data-action="add-shown">Добавить показанные (0) для проверки</button>
       </div>
       <div class="registry-body">
         <aside class="outline panel" id="outline">
@@ -486,6 +536,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
             <div class="filter-group" id="filter-cls"></div>
             <span class="muted" id="reg-count"></span>
             <button type="button" class="btn btn-ghost btn-sm" data-action="reset-filters">Сбросить</button>
+            <div class="filter-group" id="filter-package" hidden></div>
             <div class="filter-group" id="filter-extra"></div>
             <div class="filter-group" id="filter-domain"></div>
           </div>
@@ -504,13 +555,19 @@ body.col-drag { cursor: col-resize; user-select: none; }
       <div class="screen-head">
         <div>
           <p class="eyebrow" id="checks-eyebrow">Автопроверки</p>
-          <h2>Один прогон по всему реестру</h2>
-          <p class="desc">Система сопоставляет каждое правило с данными проекта и разводит требования по маршрутам: вердикт машины, согласование, экспертиза.</p>
+          <h2>Прогон по всему реестру или по пакету</h2>
+          <p class="desc">Полный прогон идёт по всему реестру, пакетный — по записям, отмеченным в «Реестре». Список и сводка показывают последний прогон.</p>
         </div>
-        <button type="button" class="btn btn-primary" id="run-button" data-action="run">Запустить проверку</button>
+        <div class="head-actions">
+          <button type="button" class="btn" id="package-run-button" data-action="run-package">Проверить пакет (0)</button>
+          <button type="button" class="btn btn-primary" id="run-button" data-action="run">Проверить всё</button>
+        </div>
       </div>
       <div class="panel run-status" id="run-status"></div>
-      <div class="tabs" id="result-tabs" role="tablist" aria-label="Фильтр результатов"></div>
+      <div class="results-toolbar">
+        <div class="tabs" id="result-tabs" role="tablist" aria-label="Фильтр результатов"></div>
+        <div class="package-strip" id="package-strip" hidden></div>
+      </div>
       <div class="results" id="results"></div>
     </div>
   </section>
@@ -519,7 +576,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <div class="trace-screen">
       <div class="screen-head">
         <div>
-          <p class="eyebrow">Трассировка</p>
+          <p class="eyebrow" id="trace-eyebrow"></p>
           <h2>Ни одно требование не теряется</h2>
           <p class="desc">Разделы ТЗ по классам проверяемости: чем закрыто каждое требование. Нажмите на ячейку, чтобы открыть её записи в реестре.</p>
         </div>
@@ -550,7 +607,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <div class="approvals-screen">
       <div class="panel appr-summary">
         <div>
-          <p class="eyebrow">Согласования</p>
+          <p class="eyebrow" id="approvals-eyebrow"></p>
           <h2>Чек-лист Заказчика</h2>
         </div>
         <div class="appr-fraction" id="appr-fraction"></div>
@@ -627,6 +684,18 @@ body.col-drag { cursor: col-resize; user-select: none; }
   <div class="orig-foot"><span>Выделенное — дословная цитата записи реестра.</span><span>Esc — закрыть</span></div>
 </dialog>
 
+<dialog class="orig-modal log-modal" id="log-dialog" aria-labelledby="log-title">
+  <div class="orig-head">
+    <div>
+      <h3 id="log-title">Журнал прогонов</h3>
+      <div class="detail-place" id="log-place"></div>
+    </div>
+    <button type="button" class="btn btn-sm" data-action="close-log">Закрыть</button>
+  </div>
+  <div class="log-list" id="log-list"></div>
+  <div class="orig-foot"><span>Прогон — полный по реестру или по пакету из «Реестра». Клик по строке показывает записи прогона.</span><span>Esc — закрыть</span></div>
+</dialog>
+
 <script>
 // Ошибки выполнения собираются в window.__demoErrors: их видно в консоли на любом компьютере.
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
@@ -642,7 +711,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return;
   }
 
-  const { meta, parts, outline, records, approvals, orig, buildings } = DATA;
+  const { tzRevisions, revisions, buildings } = DATA;
   const CLASS_ORDER = ['A', 'B', 'C', 'D', 'E'];
   // short — имя класса в фильтре реестра и в шапке таблицы «Трассировки».
   const CLASSES = {
@@ -670,6 +739,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     E: 'Заключение эксперта',
   };
   const ROUTE_TEXT = { approval: 'Согласование с Заказчиком', manual: 'Заключение эксперта' };
+  const RUN_KIND = { full: 'Полный прогон', package: 'Пакет' };
   const SCREENS = [
     { id: 'overview', label: 'Обзор' },
     { id: 'approach', label: 'Подход' },
@@ -732,22 +802,72 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const clsBadge = (cls) => `<span class="cls-badge cls-${cls.toLowerCase()}" title="${esc(CLASSES[cls].name)}">${cls}</span>`;
   const verdictChip = (verdict) => `<span class="verdict verdict-${verdict}"><span class="verdict-symbol" aria-hidden="true">${SYMBOL[verdict]}</span>${VERDICTS[verdict].label}</span>`;
 
-  const stats = (() => {
+  // Записи выбранной ревизии ТЗ и всё, что из них вычислено. Функции страницы читают эти имена при вызове,
+  // поэтому смена ревизии — переприсваивание в applyRevision, без правки каждой функции.
+  let parts;
+  let records;
+  let orig;
+  let approvals;
+  let outline;
+  let stats;
+  let hero;
+  let runOrder;
+  let PARENT_KEY;
+  let RECORD_PATH;
+  let SEARCH_TEXT;
+
+  function applyRevision() {
+    ({ parts, records, orig, approvals, outline } = revisions[state.tz]);
+    // Оглавление ТЗ: RECORD_PATH — путь записи: узел пункта и его родители до части.
+    PARENT_KEY = new Map();
+    const indexNodes = (nodes, parentKey) => {
+      for (const node of nodes) {
+        PARENT_KEY.set(node.key, parentKey);
+        indexNodes(node.children, node.key);
+      }
+    };
+    indexNodes(outline, null);
+    RECORD_PATH = records.map((r) => {
+      const path = [];
+      for (let key = `${r.part}|${r.section}`; key; key = PARENT_KEY.get(key) ?? null) path.push(key);
+      return path;
+    });
+    // Поисковый текст записей считается один раз на ревизию: счётчики оглавления пересчитываются на каждое нажатие клавиши.
+    SEARCH_TEXT = records.map((r) => fold(`${r.id} ${r.section} ${r.title} ${r.short} ${r.rule} ${r.quote} ${r.domain}`));
     const byClass = countBy(records, (r) => r.cls);
-    return {
+    stats = {
       total: records.length,
       byClass,
       byPart: countBy(records, (r) => r.part),
       byDomain: countBy(records, (r) => r.domain),
       approvals: records.filter((r) => r.approval).length,
     };
-  })();
-
-  // Образец для экранов «Подход» и «Трассировка»: параметрическое требование с готовым результатом.
-  const hero = records.find((r) => r.cls === 'A' && r.demo && fold(r.quote).includes('не ниже 2.5м'))
-    ?? records.find((r) => r.cls === 'A' && r.demo?.verdict === 'pass')
-    ?? records[0];
-
+    // Образец для экранов «Подход» и «Трассировка»: параметрическое требование с готовым результатом.
+    hero = records.find((r) => r.cls === 'A' && r.demo && fold(r.quote).includes('не ниже 2.5м'))
+      ?? records.find((r) => r.cls === 'A' && r.demo?.verdict === 'pass')
+      ?? records[0];
+    // Порядок прогона перемешан, чтобы классы требований шли вперемешку; детерминирован между запусками.
+    runOrder = (() => {
+      const order = records.slice();
+      let seed = 7;
+      for (let i = order.length - 1; i > 0; i -= 1) {
+        seed = (seed * 9301 + 49297) % 233280;
+        const j = seed % (i + 1);
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      return order;
+    })();
+    // Выборка, фильтры и прогон относятся к записям прежней ревизии. Записи пакета, которых нет в выбранной
+    // ревизии, уходят из пакета; журнал прогонов не меняется.
+    state.filters = emptyFilters();
+    state.selectedId = null;
+    state.open = new Set();
+    $('#reg-search').value = '';
+    state.run.status = 'idle';
+    state.resultFilter = 'all';
+    state.assigned = new Set();
+    state.package = new Set([...state.package].filter((id) => records.some((r) => r.id === id)));
+  }
   const state = {
     screen: 'overview',
     filters: emptyFilters(),
@@ -755,26 +875,39 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     // Выбранное здание на «Обзоре»: индексы в DATA.buildings; по умолчанию первый дом первого квартала.
     quarter: 0,
     house: 0,
+    // Выбранная ревизия ТЗ: позиция в DATA.tzRevisions, по умолчанию последняя.
+    tz: tzRevisions.length - 1,
+    // Идентификаторы записей пакета проверок: пока пусто — пакет проверок часть проекта «пакет проверок».
+    package: new Set(),
     // Раскрытые узлы оглавления; outlineOpen — панель оглавления раскрыта в узком окне.
     open: new Set(),
     outlineOpen: false,
-    run: { status: 'idle', shown: 0, started: 0, feedRendered: 0 },
+    run: { status: 'idle', kind: null, order: [], ids: new Set(), shown: 0, started: 0, duration: 0, feedRendered: 0 },
+    // Журнал сеанса: завершённые прогоны, новые добавляются в конец.
+    runs: [],
+    // Номер раскрытого прогона в окне журнала; null — все свёрнуты.
+    logOpen: null,
     resultFilter: 'all',
     assigned: new Set(),
   };
+  applyRevision();
   applyHouse();
 
-  // Порядок прогона перемешан, чтобы классы требований шли вперемешку; детерминирован между запусками.
-  const runOrder = (() => {
-    const order = records.slice();
-    let seed = 7;
-    for (let i = order.length - 1; i > 0; i -= 1) {
-      seed = (seed * 9301 + 49297) % 233280;
-      const j = seed % (i + 1);
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    return order;
-  })();
+  // Выбранная ревизия ТЗ: позиция в DATA.tzRevisions.
+  const revision = () => tzRevisions[state.tz];
+  // Надпись ревизии над заголовком «Обзора»: «ТЗ по жилым домам · ревизия 5 от 06.08.2026».
+  const revisionLabel = (rev) => `${rev.name} · ревизия ${rev.n} от ${rev.date}`;
+  // Надпись варианта списка «ТЗ»: «Ревизия 5 от 06.08.2026».
+  const revisionOption = (rev) => `Ревизия ${rev.n} от ${rev.date}`;
+  // Надпись экрана: «ТЗ ревизия 5».
+  const tzLabel = () => `ТЗ ревизия ${revision().n}`;
+  // Ревизия последнего изменения формулировки записи; revTag — метка ревизии у идентификатора.
+  const revOf = (record) => tzRevisions.find((item) => item.n === record.rev);
+  const revTag = (record) => `<span class="rev-tag" title="${esc(revisionOption(revOf(record)))}: формулировка действует с этой ревизии">REV${record.rev}</span>`;
+  // Строка об источнике: страницы основного текста с требованиями, затем страницы приложений.
+  const sourceLine = (rev) => `Основной текст с требованиями — страницы ${rev.firstTextPage}–${rev.firstTextPage + rev.textPages - 1}, приложения 1–${rev.appendices} — страницы ${rev.firstTextPage + rev.textPages}–${rev.pages}. Требования в реестре приведены дословно.`;
+  // Объём документа выбранной ревизии: карточка «ТЗ» на «Подходе».
+  const approachTz = (rev) => `${rev.pages} страницы текста, таблиц и ${rev.appendices} приложений. Вручную их читают выборочно, и следа проверки не остаётся.`;
 
   /* ---------- Навигация ---------- */
 
@@ -804,12 +937,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   /* ---------- Обзор ---------- */
 
   function renderOverview() {
+    const rev = revision();
+    $('#overview-eyebrow').textContent = revisionLabel(rev);
+    $('#source-line').textContent = sourceLine(rev);
     $('#kpis').innerHTML = [
-      { value: meta.pages, label: 'страниц в ТЗ' },
-      { value: meta.textPages, label: 'страниц текста с требованиями' },
+      { value: rev.pages, label: 'страниц в ТЗ' },
+      { value: rev.textPages, label: 'страниц текста с требованиями' },
       { value: stats.total, label: 'требований в реестре', accent: true },
       { value: stats.approvals, label: 'из них требуют согласования' },
-      { value: meta.appendices, label: 'приложений с типовыми решениями' },
+      { value: rev.appendices, label: 'приложений с типовыми решениями' },
     ].map((kpi) => `<div class="panel kpi${kpi.accent ? ' accent' : ''}"><b>${kpi.value}</b><span>${kpi.label}</span></div>`).join('');
     renderObjectPanel();
     renderDashboard();
@@ -823,6 +959,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const house = houseOf();
     $('#quarter-select').innerHTML = buildings.map((quarter, i) => `<option value="${i}"${i === state.quarter ? ' selected' : ''}>${esc(quarter.name)}</option>`).join('');
     $('#house-select').innerHTML = buildings[state.quarter].houses.map((item, i) => `<option value="${i}"${i === state.house ? ' selected' : ''}>${esc(item.name)}</option>`).join('');
+    // Список «ТЗ»: варианты от ранней ревизии к поздней, значение — позиция ревизии.
+    $('#tz-select').innerHTML = tzRevisions.map((rev, i) => `<option value="${i}"${i === state.tz ? ' selected' : ''}>${esc(revisionOption(rev))}</option>`).join('');
     if (!house.sections.length) {
       $('#object-total').textContent = '';
       $('#kits').innerHTML = '<span class="note">Комплекты не загружены</span>';
@@ -844,9 +982,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const machineRecs = records.filter(isMachineRecord);
     const providedRecs = machineRecs.filter((record) => houseDomainSet.has(record.domain));
     const missingCount = machineRecs.length - providedRecs.length;
-    const passCount = providedRecs.filter((record) => record.demo?.verdict === 'pass').length;
-    const failCount = providedRecs.filter((record) => record.demo?.verdict === 'fail').length;
-    const naCount = providedRecs.filter((record) => record.demo?.verdict === 'na').length;
+    // Считаются записи последнего прогона: после пакетного — только записи пакета, до прогона и после полного — все.
+    const scoped = (record) => state.run.kind !== 'package' || state.run.ids.has(record.id);
+    const countedRecs = providedRecs.filter(scoped);
+    const passCount = countedRecs.filter((record) => record.demo?.verdict === 'pass').length;
+    const failCount = countedRecs.filter((record) => record.demo?.verdict === 'fail').length;
+    const naCount = countedRecs.filter((record) => record.demo?.verdict === 'na').length;
+    const readyCount = providedRecs.length - countedRecs.length;
     const dRecs = records.filter((record) => record.cls === 'D');
     const statusOfD = (record) => approvals.items.find((item) => `4.${item.n}` === record.section)?.status;
     const dDone = dRecs.filter((record) => statusOfD(record) === 'done').length;
@@ -854,10 +996,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const dPending = dRecs.filter((record) => statusOfD(record) === 'pending').length;
     const dOut = dRecs.length - dDone - dProgress - dPending;
     const eRecs = records.filter((record) => record.cls === 'E');
-    // Пока прогон идёт, числа те же, что до прогона.
-    const machineText = done
-      ? `выполнено ${providedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${missingCount} без комплектов`
-      : `выполнено 0; осталось ${machineRecs.length}: ${providedRecs.length} готовы к проверке, ${missingCount} без комплектов`;
+    const machineText = !done
+      ? `выполнено 0; осталось ${machineRecs.length}: ${providedRecs.length} готовы к проверке, ${missingCount} без комплектов`
+      : state.run.kind === 'package'
+        ? `выполнено ${countedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${machineRecs.length - countedRecs.length}: ${readyCount} готовы к проверке, ${missingCount} без комплектов`
+        : `выполнено ${providedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${missingCount} без комплектов`;
     const routes = [
       { label: 'Машина · классы A–C', total: machineRecs.length, text: machineText, attrs: 'data-go="checks"' },
       { label: 'Согласования · класс D', total: dRecs.length, text: `выполнено ${dDone}; осталось ${dRecs.length - dDone}: ${dProgress} в работе, ${dPending} ожидают, ${dOut} вне чек-листа`, attrs: 'data-go="approvals"' },
@@ -865,9 +1008,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     ];
     const byDomain = new Map();
     for (const record of machineRecs) {
-      const row = byDomain.get(record.domain) ?? { total: 0, pass: 0, fail: 0, na: 0 };
+      const row = byDomain.get(record.domain) ?? { total: 0, checked: 0, pass: 0, fail: 0, na: 0 };
       row.total += 1;
-      if (record.demo && houseDomainSet.has(record.domain)) row[record.demo.verdict] += 1;
+      if (record.demo && houseDomainSet.has(record.domain) && scoped(record)) {
+        row.checked += 1;
+        row[record.demo.verdict] += 1;
+      }
       byDomain.set(record.domain, row);
     }
     // Строки идут по убыванию числа проверок, при равенстве — по имени; название строки — значение из DOMAINS.
@@ -875,16 +1021,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const provided = houseDomainSet.has(domain);
       const bar = !provided
         ? '<i class="bar-hatch" style="width:100%"></i>'
-        : done
-          ? ['pass', 'fail', 'na'].map((verdict) => (row[verdict] ? `<i class="seg-${verdict}" style="width:${pct(row[verdict], row.total)}%"></i>` : '')).join('')
-          : '';
-      const checked = done && provided ? row.total : 0;
-      const note = !provided ? 'нет комплектов' : done ? `✓ ${row.pass} · ✗ ${row.fail} · – ${row.na}` : 'готова к проверке';
+        : ['pass', 'fail', 'na'].map((verdict) => (row[verdict] ? `<i class="seg-${verdict}" style="width:${pct(row[verdict], row.total)}%"></i>` : '')).join('');
+      const checked = done && provided ? row.checked : 0;
+      const note = !provided ? 'нет комплектов' : done ? (row.checked ? `✓ ${row.pass} · ✗ ${row.fail} · – ${row.na}` : 'готова к проверке') : 'готова к проверке';
       return `<button type="button" class="dash-row" data-action="open-domain" data-value="${esc(domain)}" title="Открыть раздел ${esc(domain)} в реестре">
         <b>${esc(domain)}</b><span class="bar">${bar}</span><span class="dash-num">${checked} / ${row.total}</span><span class="dash-note">${note}</span>
       </button>`;
     }).join('');
-    const runState = state.run.status === 'running' ? 'Идёт проверка…' : done ? 'Прогон завершён' : 'Прогон ещё не запускался';
+    const runState = state.run.status === 'running' ? 'Идёт проверка…'
+      : !done ? 'Прогон ещё не запускался'
+      : state.run.kind === 'package' ? `Прогон завершён · пакет из ${state.run.order.length} ${state.run.order.length === 1 ? 'записи' : 'записей'}`
+      : 'Прогон завершён · полный';
     $('#dash-panel').innerHTML = `
       <div class="dash-head">
         <div><h2>Проверки по дому ${esc(houseOf().name)}</h2><p class="dash-state">${runState}</p></div>
@@ -918,6 +1065,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   function renderApproach() {
     const r = hero;
+    $('#approach-tz').textContent = approachTz(revision());
     $('#example').innerHTML = `
       <div class="panel">
         <span class="example-label">Дословно в ТЗ</span>
@@ -927,7 +1075,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="example-arrow" aria-hidden="true">→</div>
       <div class="panel">
         <span class="example-label">Запись реестра</span>
-        <div class="example-head"><code>${esc(r.id)}</code>${clsBadge(r.cls)}<span class="tag">${esc(r.domain)}</span></div>
+        <div class="example-head"><code>${esc(r.id)}</code>${revTag(r)}${clsBadge(r.cls)}<span class="tag">${esc(r.domain)}</span></div>
         <p><b>${esc(r.short)}</b></p>
         <dl class="props">
           <div><dt>Правило</dt><dd><code>${esc(r.rule)}</code></dd></div>
@@ -944,37 +1092,22 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- Реестр ---------- */
 
-  // Оглавление ТЗ: ключ части — её идентификатор, ключ пункта — «часть|номер». RECORD_PATH — путь записи:
-  // узел пункта и его родители до части. ROOT_KEY — строка «Все требования» над частями.
+  // ROOT_KEY — строка «Все требования» над частями.
   const ROOT_KEY = 'all';
-  const PARENT_KEY = new Map();
-  const indexNodes = (nodes, parentKey) => {
-    for (const node of nodes) {
-      PARENT_KEY.set(node.key, parentKey);
-      indexNodes(node.children, node.key);
-    }
-  };
-  indexNodes(outline, null);
-  const RECORD_PATH = records.map((r) => {
-    const path = [];
-    for (let key = `${r.part}|${r.section}`; key; key = PARENT_KEY.get(key) ?? null) path.push(key);
-    return path;
-  });
-  // Поисковый текст записей считается один раз: счётчики оглавления пересчитываются на каждое нажатие клавиши.
-  const SEARCH_TEXT = records.map((r) => fold(`${r.id} ${r.section} ${r.title} ${r.short} ${r.rule} ${r.quote} ${r.domain}`));
 
   // nodes — выбранные узлы оглавления; пустой набор — все записи.
   function emptyFilters() {
-    return { nodes: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, query: '' };
+    return { nodes: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, packageOnly: false, query: '' };
   }
 
-  // Признак «запись проходит по поиску, классу, разделу проекта и согласованию», без учёта выделения в оглавлении.
+  // Признак «запись проходит по поиску, классу, разделу проекта, согласованию и пакету», без учёта выделения в оглавлении.
   function facetPredicate() {
-    const { cls, domain, approvalOnly, query } = state.filters;
+    const { cls, domain, approvalOnly, packageOnly, query } = state.filters;
     const needle = fold(query.trim());
     return (index) => (!cls.size || cls.has(records[index].cls))
       && (!domain.size || domain.has(records[index].domain))
       && (!approvalOnly || records[index].approval)
+      && (!packageOnly || state.package.has(records[index].id))
       && (!needle || SEARCH_TEXT[index].includes(needle));
   }
 
@@ -997,6 +1130,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     chipGroup('#filter-cls', 'Класс', 'cls', CLASS_ORDER.map((cls) => ({ value: cls, label: `${cls} · ${CLASSES[cls].short}`, count: stats.byClass[cls] ?? 0 })));
     chipGroup('#filter-domain', 'Раздел проекта', 'domain', Object.entries(stats.byDomain).sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count, label: value })));
     $('#filter-extra').innerHTML = `<button type="button" class="chip" aria-pressed="${state.filters.approvalOnly}" data-filter="approvalOnly" data-value="true">Требует согласования<small>${stats.approvals}</small></button>`;
+    // Чип пакета — фильтр списка по записям пакета; виден при непустом пакете.
+    const size = state.package.size;
+    const packageGroup = $('#filter-package');
+    packageGroup.hidden = !size;
+    packageGroup.innerHTML = size ? `<button type="button" class="chip" aria-pressed="${state.filters.packageOnly}" data-filter="packageOnly" data-value="true">В пакете<small>${size}</small></button>` : '';
   }
 
   // Счётчики оглавления после последнего расчёта: nodeCounts — число записей поддерева узла, проходящих
@@ -1006,6 +1144,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   // revealKey — узел, который после перерисовки остаётся в поле зрения.
   function renderRegistry(revealKey = null) {
+    $('#registry-eyebrow').textContent = `Реестр требований · ${tzLabel()}`;
     const matches = facetPredicate();
     const counts = new Map();
     let total = 0;
@@ -1091,10 +1230,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function renderRegistryList(view = registryView()) {
     if (!view.some((r) => r.id === state.selectedId)) state.selectedId = view[0]?.id ?? null;
     $('#reg-count').textContent = `Показано ${view.length} из ${stats.total}`;
+    // Кнопка шапки считает показанные записи, которых в пакете ещё нет.
+    const fresh = view.filter((r) => !state.package.has(r.id)).length;
+    const add = $('#package-add');
+    add.textContent = `Добавить показанные (${fresh}) для проверки`;
+    add.disabled = !fresh;
+    add.title = fresh ? 'Добавить в пакет все записи, показанные в списке' : view.length ? 'Все показанные записи уже в пакете' : 'Нет показанных записей';
     $('#reg-list').innerHTML = view.length
       ? view.map((r) => `
-        <button type="button" class="reg-row" role="option" aria-selected="${r.id === state.selectedId}" data-id="${r.id}">
-          <span class="reg-id">${esc(r.id)}</span>
+        <button type="button" class="reg-row${state.package.has(r.id) ? ' in-package' : ''}" role="option" aria-selected="${r.id === state.selectedId}" data-id="${r.id}">
+          <span class="reg-id"><span class="reg-id-line">${state.package.has(r.id) ? '<i class="reg-mark" title="В пакете проверки" aria-hidden="true"></i>' : ''}${esc(r.id)}</span>${revTag(r)}</span>
           ${clsBadge(r.cls)}
           <span class="reg-main"><span class="reg-short">${esc(r.short)}</span><span class="reg-rule">${esc(r.rule)}</span></span>
           <span class="reg-meta"><span>${placeLabel(r)}</span><span>${esc(r.domain)}${r.approval ? ' · согласование' : ''}</span></span>
@@ -1113,14 +1258,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const outcome = outcomeOf(r);
     node.innerHTML = `
       <div class="detail-head">
-        <div><div class="detail-id">${esc(r.id)}</div><div class="detail-place">${placeLabel(r)}</div></div>
+        <div><div class="detail-id">${esc(r.id)} ${revTag(r)}</div><div class="detail-place">${placeLabel(r)}</div></div>
         ${clsBadge(r.cls)}
       </div>
       ${r.title && !/^(4|5|Г4)\./.test(r.section) ? `<h3 class="detail-title">${esc(r.title)}</h3>` : ''}
       <div>
         <div class="detail-quote-head">
           <span class="example-label">Дословно в ТЗ</span>
-          <button type="button" class="btn btn-ghost btn-sm" data-action="show-original" data-id="${r.id}">Посмотреть оригинал</button>
+          <span class="detail-actions">
+            <button type="button" class="btn btn-sm" data-action="toggle-package" data-id="${r.id}">${state.package.has(r.id) ? 'Убрать из пакета' : 'Добавить в пакет'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="show-original" data-id="${r.id}">Посмотреть оригинал</button>
+          </span>
         </div>
         <div class="quote" style="margin-top: var(--s2)">«${esc(r.quote)}»</div>
       </div>
@@ -1131,11 +1279,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         <div><dt>Источник факта</dt><dd>${SOURCES[r.cls]}</dd></div>
         <div><dt>Критичность</dt><dd>${SEVERITY[r.severity]}</dd></div>
         <div><dt>Согласование</dt><dd>${r.approval ? 'Требуется' : 'Не требуется'}</dd></div>
-        <div><dt>Результат прогона</dt><dd>${outcomeOf(r) === 'nd'
+        <div><dt>Результат прогона</dt><dd>${outcome === 'nd'
           ? `${verdictChip(outcome)}<p class="note" style="margin-top: var(--s1)">Комплекты раздела ${esc(r.domain)} не загружены</p>`
-          : state.run.status === 'done'
+          : state.run.status === 'done' && state.run.ids.has(r.id)
             ? (r.demo ? `${verdictChip(outcome)}<p class="note" style="margin-top: var(--s1)"><b>${esc(r.demo.fact)}</b> · ${esc(r.demo.evidence)}${r.demo.note ? ` · ${esc(r.demo.note)}` : ''}</p>` : verdictChip(outcome))
-            : '<span class="note">Прогон ещё не запускался</span>'}</dd></div>
+            : `<span class="note">${state.run.status === 'done' ? 'В последнем прогоне не проверялась' : 'Прогон ещё не запускался'}</span>`}</dd></div>
+        <div><dt>Ревизия ТЗ</dt><dd>${revisionOption(revOf(r))}<br><span class="note">Формулировка действует с этой ревизии</span></dd></div>
       </dl>`;
   }
 
@@ -1173,7 +1322,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function openOriginal(id) {
     const record = records.find((item) => item.id === id);
     if (!record) return;
-    $('#orig-place').textContent = `${record.id} · ${placeLabel(record)}`;
+    $('#orig-place').textContent = `${record.id} · ${tzLabel()} · ${placeLabel(record)}`;
     $('#orig-text').innerHTML = originalHtml(record);
     $('#orig-dialog').showModal();
     $('#orig-text mark')?.scrollIntoView({ block: 'center' });
@@ -1183,6 +1332,39 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.filters = emptyFilters();
     $('#reg-search').value = '';
     renderRegistry();
+  }
+
+  // Пакет показан на «Реестре» и «Проверках»: после изменения перерисовываются активный экран «Реестра», кнопки запуска и полоса пакета.
+  function renderPackage() {
+    if (state.screen === 'registry') renderRegistry();
+    renderRunButtons();
+    renderPackageStrip();
+  }
+
+  // Фильтр чипа пакета снимается с опустевшим пакетом: иначе список «Реестра» остался бы пустым.
+  const syncPackageFilter = () => {
+    if (!state.package.size) state.filters.packageOnly = false;
+  };
+
+  // Кнопка шапки «Реестра»: в пакет идут записи текущего представления, которых в пакете ещё нет.
+  function addShown() {
+    for (const record of registryView()) state.package.add(record.id);
+    renderPackage();
+  }
+
+  // Кнопка карточки записи: запись входит в пакет или выходит из него.
+  function togglePackage(id) {
+    if (state.package.has(id)) state.package.delete(id);
+    else state.package.add(id);
+    syncPackageFilter();
+    renderPackage();
+  }
+
+  // «Очистить пакет» на «Проверках»: результаты и журнал прогона от пакета не зависят.
+  function clearPackage() {
+    state.package.clear();
+    syncPackageFilter();
+    renderPackage();
   }
 
   // Открывает реестр с заданными фильтрами; оглавление раскрывает путь к выбранным узлам и показывает первый из них.
@@ -1225,7 +1407,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
     return `
       <div class="res-row">
-        <span class="res-verdict">${verdictChip(outcome)}<small>${esc(r.id)}</small></span>
+        <span class="res-verdict">${verdictChip(outcome)}<small>${esc(r.id)} ${revTag(r)}</small></span>
         <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span>${esc(r.domain)}</span></span>
         <span class="res-cell res-rule"><small>Правило</small>${esc(r.rule)}</span>
         <span class="res-cell res-fact"><small>Факт</small>${isMachine ? esc(r.demo.fact) : '—'}</span>
@@ -1234,24 +1416,25 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       </div>`;
   }
 
+  // Результаты последнего прогона: полный прогон даёт все записи, пакетный — записи пакета.
   function resultView() {
-    return records
+    return state.run.order
       .filter((r) => state.resultFilter === 'all'
         || (state.resultFilter === 'route' ? outcomeOf(r) === 'approval' || outcomeOf(r) === 'manual' : outcomeOf(r) === state.resultFilter))
       .sort((a, b) => RESULT_ORDER[outcomeOf(a)] - RESULT_ORDER[outcomeOf(b)] || a.id.localeCompare(b.id));
   }
 
   function renderResults() {
-    const counts = runCounts();
+    const counts = runCounts(state.run.order);
     $('#result-tabs').innerHTML = TABS.map((tab) => {
-      const count = tab.id === 'all' ? records.length : tab.id === 'route' ? (counts.approval ?? 0) + (counts.manual ?? 0) : counts[tab.id] ?? 0;
+      const count = tab.id === 'all' ? state.run.order.length : tab.id === 'route' ? (counts.approval ?? 0) + (counts.manual ?? 0) : counts[tab.id] ?? 0;
       return `<button type="button" class="tab" role="tab" aria-selected="${state.resultFilter === tab.id}" data-tab="${tab.id}">${tab.label} · ${count}</button>`;
     }).join('');
     $('#results').innerHTML = resultView().map(resultRow).join('');
   }
 
   function summaryTiles() {
-    const counts = runCounts();
+    const counts = runCounts(state.run.order);
     const checked = (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0);
     return [
       { tone: '', value: checked, label: 'проверено машиной (A–C)' },
@@ -1263,11 +1446,37 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     ].map((tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`).join('');
   }
 
+  // Кнопки запуска: подписи постоянны; пока прогон идёт, обе неактивны и запустившая показывает «Идёт проверка…».
+  function renderRunButtons() {
+    const running = state.run.status === 'running';
+    const full = $('#run-button');
+    const packet = $('#package-run-button');
+    full.textContent = running && state.run.kind === 'full' ? 'Идёт проверка…' : 'Проверить всё';
+    full.disabled = running;
+    packet.textContent = running && state.run.kind === 'package' ? 'Идёт проверка…' : `Проверить пакет (${state.package.size})`;
+    packet.disabled = running || !state.package.size;
+    for (const button of [full, packet]) button.classList.toggle('is-busy', running);
+  }
+
+  // Полоса пакета в ряду вкладок: размер, разбивка по классам и действия с пакетом; скрыта при пустом пакете.
+  function renderPackageStrip() {
+    const size = state.package.size;
+    const strip = $('#package-strip');
+    strip.hidden = !size;
+    if (!size) return;
+    const byCls = countBy(records.filter((r) => state.package.has(r.id)), (r) => r.cls);
+    const breakdown = CLASS_ORDER.filter((cls) => byCls[cls]).map((cls) => `${cls} ${byCls[cls]}`).join(' · ');
+    strip.innerHTML = `
+      <span class="tag" title="${esc(breakdown)}">В пакете ${size}</span>
+      <span class="note package-breakdown">${esc(breakdown)}</span>
+      <button type="button" class="btn btn-sm" data-action="show-package">Показать в реестре</button>
+      <button type="button" class="btn btn-sm" data-action="clear-package">Очистить пакет</button>`;
+  }
+
   function renderChecks() {
-    const button = $('#run-button');
-    button.textContent = state.run.status === 'running' ? 'Идёт проверка…' : state.run.status === 'done' ? 'Запустить снова' : 'Запустить проверку';
-    button.disabled = state.run.status === 'running';
-    $('#checks-eyebrow').textContent = `Автопроверки · дом ${houseOf().name}`;
+    renderRunButtons();
+    renderPackageStrip();
+    $('#checks-eyebrow').textContent = `Автопроверки · дом ${houseOf().name} · ${tzLabel()}`;
 
     const status = $('#run-status');
     if (state.run.status === 'idle') {
@@ -1276,7 +1485,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       status.innerHTML = `
         <div class="run-idle">
           <div><b>Проверка дома ${esc(houseOf().name)} по ${providedCount} ${plural(providedCount, 'требованию', 'требованиям', 'требованиям')} из ${machineCount} машинных</b><p class="muted">Значения «факт» в этом прогоне демонстрационные: в рабочей системе их дают модель, ТЭП, ведомости и листы проекта.</p></div>
-          <button type="button" class="btn btn-primary" data-action="run">Запустить</button>
+          <button type="button" class="btn btn-primary" data-action="run">Запустить всё</button>
         </div>`;
       $('#result-tabs').innerHTML = '';
       $('#results').innerHTML = `<div class="empty-state"><b>Прогон ещё не запускался</b><span>После запуска здесь появятся вердикты по каждому требованию — с фактом и доказательством.</span></div>`;
@@ -1298,13 +1507,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   function updateRunLive() {
-    const shown = runOrder.slice(0, state.run.shown);
+    const shown = state.run.order.slice(0, state.run.shown);
     const counts = runCounts(shown);
     const counter = $('#run-live-counts');
     if (!counter) return;
-    counter.innerHTML = `<span>Проверено ${shown.length} из ${runOrder.length}</span>
+    counter.innerHTML = `<span>Проверено ${shown.length} из ${state.run.order.length}</span>
       ${verdictChip('pass')} ${counts.pass ?? 0} ${verdictChip('fail')} ${counts.fail ?? 0} ${verdictChip('na')} ${counts.na ?? 0} ${verdictChip('nd')} ${counts.nd ?? 0}`;
-    $('#run-progress').style.width = `${pct(state.run.shown, runOrder.length)}%`;
+    $('#run-progress').style.width = `${pct(state.run.shown, state.run.order.length)}%`;
     // Новые строки вставляются поверх существующих: пересоздание перезапускало бы анимацию каждой строки.
     const feed = $('#run-feed');
     if (feed) {
@@ -1316,21 +1525,29 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
   }
 
-  function startRun() {
+  // kind: 'full' — весь реестр, 'package' — записи пакета в том же перемешанном порядке.
+  function startRun(kind) {
     if (state.run.status === 'running') return;
+    const order = kind === 'package' ? runOrder.filter((r) => state.package.has(r.id)) : runOrder;
+    if (!order.length) return;
     show('checks');
-    state.run = { status: 'running', shown: 0, started: performance.now(), feedRendered: 0 };
+    // Полный прогон длится 6,5 с; пакетный — пропорционально числу записей и не короче 1,5 с; при reduced motion — 0,4 с.
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : kind === 'full' ? 6500 : Math.max(1500, Math.round((6500 * order.length) / runOrder.length));
+    state.run = { status: 'running', kind, order, ids: new Set(order.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), shown: 0, started: performance.now(), duration, feedRendered: 0 };
     state.resultFilter = 'all';
     state.assigned.clear();
     renderChecks();
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 6500;
     const frame = (now) => {
-      const t = Math.min(1, (now - state.run.started) / duration);
-      state.run.shown = Math.round(runOrder.length * (1 - (1 - t) ** 3));
+      if (state.run.status !== 'running') return;
+      const t = Math.min(1, (now - state.run.started) / state.run.duration);
+      state.run.shown = Math.round(state.run.order.length * (1 - (1 - t) ** 3));
       updateRunLive();
       if (t < 1) requestAnimationFrame(frame);
       else {
         state.run.status = 'done';
+        // Журнал: номер, время запуска, вид, дом и ревизия ТЗ на момент запуска, записи прогона и счётчики по ним.
+        state.runs.push({ n: state.runs.length + 1, at: state.run.startedAt, kind, house: state.run.house, tz: state.run.tz, ids: order.map((r) => r.id), counts: runCounts(order) });
+        renderLogButton();
         renderChecks();
         // Дашборд «Обзора» обновляется и тогда, когда пользователь открыл его во время прогона.
         if (state.screen === 'overview') renderOverview();
@@ -1339,9 +1556,58 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     requestAnimationFrame(frame);
   }
 
+  /* ---------- Журнал прогонов ---------- */
+
+  const LOG_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h10M3 8h10M3 12h6"/></svg>';
+
+  // Кнопка журнала в шапке: число прогонов сеанса; до первого прогона неактивна.
+  function renderLogButton() {
+    const n = state.runs.length;
+    const button = $('#log-button');
+    button.innerHTML = `<span class="log-long" aria-hidden="true">Журнал · ${n}</span><span class="log-short" aria-hidden="true">${LOG_ICON}${n}</span>`;
+    button.setAttribute('aria-label', `Журнал прогонов: ${n}`);
+    button.title = n ? 'Журнал прогонов' : 'Журнал прогонов — прогонов ещё не было';
+    button.disabled = !n;
+  }
+
+  const runTime = (ms) => {
+    const date = new Date(ms);
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  // Итог прогона ненулевыми сегментами; «!» — согласования и экспертиза вместе.
+  const runTotal = (counts) => {
+    const parts = ['pass', 'fail', 'na', 'nd'].filter((verdict) => counts[verdict]).map((verdict) => `${SYMBOL[verdict]} ${counts[verdict]}`);
+    const routed = (counts.approval ?? 0) + (counts.manual ?? 0);
+    if (routed) parts.push(`! ${routed}`);
+    return parts.join(' · ');
+  };
+
+  function renderLog() {
+    $('#log-place').textContent = `${state.runs.length} ${plural(state.runs.length, 'прогон', 'прогона', 'прогонов')} за сеанс`;
+    $('#log-list').innerHTML = state.runs.length
+      ? state.runs.slice().reverse().map((run) => {
+        // Детали рисуются только у раскрытого прогона: у полного прогона список занимает до 1063 строк.
+        const shown = state.logOpen === run.n ? new Set(run.ids) : null;
+        const rows = shown ? records.filter((r) => shown.has(r.id)).map((r) => `
+          <div class="log-row">${verdictChip(outcomeOf(r))}<span class="log-id">${esc(r.id)} ${revTag(r)}</span><span class="log-short" title="${esc(r.short)}">${esc(r.short)}</span></div>`).join('') : '';
+        return `
+        <div class="log-item">
+          <button type="button" class="log-head" aria-expanded="${Boolean(shown)}" data-action="toggle-log-run" data-value="${run.n}">
+            <span><span class="log-when">Прогон ${run.n} · ${runTime(run.at)}</span><span class="log-what">${RUN_KIND[run.kind]} — ${run.ids.length} ${plural(run.ids.length, 'запись', 'записи', 'записей')} · дом ${esc(run.house)} · ${esc(run.tz)}</span></span>
+            <span class="log-total">${runTotal(run.counts)}</span>
+          </button>
+          ${rows ? `<div class="log-details">${rows}</div>` : ''}
+        </div>`;
+      }).join('')
+      : '<div class="log-empty"><b>Прогонов ещё не было</b><span>Запустите полный прогон или пакет на экране «Проверки».</span></div>';
+  }
+
   /* ---------- Трассировка ---------- */
 
   function renderTrace() {
+    $('#trace-eyebrow').textContent = `Трассировка · ${tzLabel()}`;
     $('#trace-legend').innerHTML = ['pass', 'fail', 'na', 'nd', 'approval', 'manual'].map((verdict) => `<span><span class="dot seg-${verdict}"></span>${VERDICTS[verdict].label}</span>`).join('');
     $('#matrix-body').innerHTML = parts.map((part) => {
       const inPart = records.filter((r) => r.part === part.id);
@@ -1382,6 +1648,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   /* ---------- Согласования ---------- */
 
   function renderApprovals() {
+    $('#approvals-eyebrow').textContent = `Согласования · ${tzLabel()}`;
     const items = approvals.items;
     const byStatus = countBy(items, (item) => item.status);
     const done = byStatus.done ?? 0;
@@ -1535,7 +1802,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (action) {
       const { id, value } = action.dataset;
       const actions = {
-        run: startRun,
+        run: () => startRun('full'),
+        'run-package': () => startRun('package'),
+        'show-package': () => openInRegistry({ packageOnly: true }),
+        'clear-package': clearPackage,
         'reset-filters': resetFilters,
         'toggle-outline': () => setOutlineOpen(!state.outlineOpen),
         assign: () => { state.assigned.add(id); renderResults(); },
@@ -1544,6 +1814,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         'open-approval': () => openInRegistry({ nodes: new Set([`R4|4.${value}`]) }),
         'show-original': () => openOriginal(id),
         'close-original': () => $('#orig-dialog').close(),
+        'show-log': () => { renderLog(); $('#log-dialog').showModal(); },
+        'close-log': () => $('#log-dialog').close(),
+        'toggle-log-run': () => { state.logOpen = state.logOpen === Number(value) ? null : Number(value); renderLog(); },
+        'add-shown': addShown,
+        'toggle-package': () => togglePackage(id),
       };
       actions[action.dataset.action]?.();
       return;
@@ -1557,7 +1832,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const chip = event.target.closest('[data-filter]');
     if (chip) {
       const { filter, value } = chip.dataset;
-      if (filter === 'approvalOnly') state.filters.approvalOnly = !state.filters.approvalOnly;
+      if (filter === 'approvalOnly' || filter === 'packageOnly') state.filters[filter] = !state.filters[filter];
       else if (state.filters[filter].has(value)) state.filters[filter].delete(value);
       else state.filters[filter].add(value);
       renderRegistry();
@@ -1597,16 +1872,24 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderObjectPanel();
     renderDashboard();
   });
-
-  // Клик по подложке закрывает окно «оригинала»; Esc и кнопка «Закрыть» работают сами.
-  $('#orig-dialog').addEventListener('click', (event) => {
-    if (event.target === event.currentTarget) event.currentTarget.close();
+  // Смена ревизии ТЗ: значение списка — позиция ревизии в DATA.tzRevisions.
+  $('#tz-select').addEventListener('change', (event) => {
+    state.tz = Number(event.target.value);
+    applyRevision();
+    renderOverview();
   });
+
+  // Клик по подложке закрывает окна «оригинала» и журнала; Esc и кнопки «Закрыть» работают сами.
+  for (const dialog of document.querySelectorAll('dialog')) {
+    dialog.addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) event.currentTarget.close();
+    });
+  }
 
   document.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
-    // Пока открыт «оригинал», клавиши не управляют страницей: окно закрывается само по Esc.
-    if ($('#orig-dialog').open) return;
+    // Пока открыто окно «оригинала» или журнала, клавиши не управляют страницей: окно закрывается само по Esc.
+    if (document.querySelector('dialog[open]')) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
     // В оглавлении стрелки двигают фокус по дереву — их обрабатывает само дерево.
     const inTree = Boolean(event.target.closest?.('#outline-tree'));
@@ -1626,6 +1909,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
   });
 
+  renderLogButton();
   show(location.hash.slice(1));
 })();
 </script>

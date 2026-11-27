@@ -10,7 +10,7 @@
 // без него графы «Стр.» остаются пустыми.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { BODY, loadSource, normalize, ROOT } from './lib.mjs';
+import { loadRevision, loadSource, normalize, readRegistry } from './lib.mjs';
 
 const ASSUMPTIONS_HEADING = 'Допущения и не вошедшие материалы';
 
@@ -43,16 +43,20 @@ function table(header, rows, what) {
 
 const data = JSON.parse(readFileSync(join(runDir, 'checks.json'), 'utf8'));
 const cropIndex = JSON.parse(readFileSync(join(runDir, 'crops', '_index.json'), 'utf8'));
-const registry = new Map(
-  JSON.parse(readFileSync(resolve(ROOT, 'tz-demo', 'data', 'registry.json'), 'utf8')).map((r) => [r.id, r]),
-);
-const source = loadSource();
+// Реестр и текст ТЗ — ревизии прогона: run.rev связывает прогон с ревизией ТЗ, по которой он шёл.
+if (!Number.isInteger(data.run?.rev)) throw new Error('checks.json: в run нет rev — номера ревизии ТЗ прогона');
+const revision = loadRevision(data.run.rev);
+const records = readRegistry(revision);
+if (!records) throw new Error(`Нет реестра ревизии ${revision.n} — соберите его: node tz-demo/tools/build-registry.mjs ${revision.n}`);
+const registry = new Map(records.map((r) => [r.id, r]));
+const source = loadSource(revision);
+const { first, last } = revision.config.body;
 const { run, documents, checks, findings_summary: findings, assumptions, excluded } = data;
 const OUT = run.outputs;
 
 // ТЗ набрано с OCR: кириллические и латинские буквы-двойники в одном слове неразличимы.
 const fold = (text) => normalize(text).replace(/[авсенкмортху]/g, (ch) => 'abcehkmoptxy'['авсенкмортху'.indexOf(ch)]);
-const bodyFolded = source.lines.slice(BODY.first - 1, BODY.last).map(fold);
+const bodyFolded = source.lines.slice(first - 1, last).map(fold);
 const bodyJoined = bodyFolded.join('');
 const lineStarts = [0];
 for (const line of bodyFolded) lineStarts.push(lineStarts.at(-1) + line.length);
@@ -69,7 +73,7 @@ function tzPage(text, what) {
     from = at;
   }
   const line = lineStarts.findLastIndex((start) => start <= first);
-  return source.pageOf(BODY.first + line);
+  return source.pageOf(first + line);
 }
 
 // Страницы ТЗ для каждой проверки: по одной на запись реестра и (если есть) на полный абзац tz_text.

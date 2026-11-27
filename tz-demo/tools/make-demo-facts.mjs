@@ -2,14 +2,24 @@
 // Демонстрационные результаты прогона: правдоподобные «факт», вердикт и доказательство для записей классов A–C.
 // Ручные задания из data/demo-facts.manual.json привязываются по тексту правила и перекрывают автоматические —
 // так задают заметные на презентации отклонения и неприменимые условия. Остальным записям присваивается «соответствует».
-// Использование: node tz-demo/tools/make-demo-facts.mjs → tz-demo/data/demo-facts.json
+// Использование: node tz-demo/tools/make-demo-facts.mjs [номер ревизии] → data/revisions/<ревизия>/demo-facts.json; без номера — последняя ревизия манифеста
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROOT } from './lib.mjs';
+import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
 
 const DATA = resolve(ROOT, 'tz-demo', 'data');
 const readJson = (name) => JSON.parse(readFileSync(resolve(DATA, name), 'utf8'));
-const registry = readJson('registry.json');
+const arg = process.argv[2];
+if (arg !== undefined && !/^\d+$/.test(arg)) {
+  console.error('Использование: make-demo-facts.mjs [номер ревизии]');
+  process.exit(1);
+}
+const revision = loadRevision(arg === undefined ? currentRevision() : Number(arg));
+const registry = readRegistry(revision);
+if (!registry) {
+  console.error(`Нет реестра ревизии ${revision.n} — сначала соберите его: node tz-demo/tools/build-registry.mjs ${revision.n}`);
+  process.exit(1);
+}
 const MANUAL = resolve(DATA, 'demo-facts.manual.json');
 const manual = existsSync(MANUAL) ? readJson('demo-facts.manual.json') : [];
 
@@ -97,7 +107,7 @@ const facts = registry
       : `${EVIDENCE[record.domain] ?? '7.3'} · лист ${3 + idNumber(record.id) % 34}`;
     return { id: record.id, verdict: 'pass', fact: numeric ? passingFact(parsed) : TEXT_FACT[parsed.kind], evidence };
   });
-writeFileSync(resolve(DATA, 'demo-facts.json'), `${JSON.stringify(facts, null, 1)}\n`);
+writeFileSync(resolve(revision.dir, 'demo-facts.json'), `${JSON.stringify(facts, null, 1)}\n`);
 
 const count = (verdict) => facts.filter((fact) => fact.verdict === verdict).length;
 console.log(`Демо-результаты: ${facts.length} записей (A–C) · соответствует ${count('pass')} · отклонений ${count('fail')} · неприменимо ${count('na')}; ручных заданий применено ${manualByRule.size} из ${manual.length}`);

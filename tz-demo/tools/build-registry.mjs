@@ -1,70 +1,41 @@
 #!/usr/bin/env node
-// Собирает реестр из data/raw: проверяет цитаты по тексту ТЗ, отбраковывает ошибки, ставит страницы и ID.
-// Результат: tz-demo/data/registry.json и tz-demo/data/orig.json — фрагменты исходного текста для кнопки
-// «Посмотреть оригинал». Использование: node tz-demo/tools/build-registry.mjs
+// Собирает реестр ревизии ТЗ из data/revisions/<ревизия>/raw: проверяет цитаты по тексту ТЗ, отбраковывает
+// ошибки, ставит страницы и закрепляет идентификаторы. Результат — registry.json и orig.json (фрагменты
+// исходного текста для кнопки «Посмотреть оригинал») в папке ревизии.
+// Использование: node tz-demo/tools/build-registry.mjs [номер ревизии] — без номера собирается последняя в манифесте.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CLASSES, PARTS, ROOT, loadSource, loadTitles, normalize, validateFile } from './lib.mjs';
+import { CLASSES, assignIds, currentRevision, loadRevision, loadSource, normalize, placeQuote, previousRevision, readRegistry, revOf, titleOf, validateFile } from './lib.mjs';
 
-const DEMO = resolve(ROOT, 'tz-demo');
-const OUTPUT = resolve(DEMO, 'data', 'registry.json');
+const arg = process.argv[2];
+if (arg !== undefined && !/^\d+$/.test(arg)) {
+  console.error('Использование: build-registry.mjs [номер ревизии]');
+  process.exit(1);
+}
+const revision = loadRevision(arg === undefined ? currentRevision() : Number(arg));
+const source = loadSource(revision);
+const partById = new Map(revision.parts.map((part) => [part.id, part]));
 const METHOD = Object.freeze({ A: 'formula', B: 'model_query', C: 'doc_presence', D: 'process', E: 'manual' });
-const PART_SHORT = Object.freeze({ R1: 'Р1', R2: 'Р2', 'R3-1': 'Гл. 1', 'R3-2': 'Гл. 2', 'R3-3': 'Гл. 3', 'R3-4': 'Гл. 4', R4: 'Р4', R5: 'Р5' });
+const fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
 const countBy = (list, keyOf) => list.reduce((acc, item) => {
   const key = keyOf(item);
   acc[key] = (acc[key] ?? 0) + 1;
   return acc;
 }, {});
 
-const source = loadSource();
-const titles = loadTitles();
-
-// Названия пунктов Разделов 1 и 2: в оглавлении их нет, они есть только в теле ТЗ.
-const R1_TITLES = Object.freeze({
-  '1.1': 'Основания для проектирования',
-  '1.2': 'Стадийность проектирования с выделением этапов строительства',
-  '1.3': 'Класс сложности. Уровень ответственности',
-  '1.4': 'Категория комфортности по шуму',
-  '1.5': 'Дополнительные требования',
-});
-const R2_TITLES = Object.freeze({
-  '2.2': 'Площадь жилого здания',
-  '2.3': 'Тип и этажность объекта. Количество и типы секций',
-  '2.4': 'Требования к Госстройэкспертизе',
-  '2.5': 'Перечень работ и услуг, поручаемых заказчиком проектной организации-исполнителю',
-  '2.6': 'Требования к альбому архитектурно-планировочных решений и к ПД стадии «А»',
-  '2.7': 'Требования к проектной документации стадии «С»',
-  '2.8': 'Требования к оформлению внесения изменений в ПД',
-});
-// Номер пункта не уникален в ТЗ: 1.1 есть и в Разделе 1, и в Главе 1, а 2.3 — в Разделе 2 и в Главе 2.
-const pageRanges = (section) => {
-  const toc = titles.get(section);
-  if (R1_TITLES[section]) return [[6, 6], ...(toc ? [[toc.page, toc.page]] : [])];
-  if (R2_TITLES[section]) return [[7, 11], ...(toc ? [[toc.page, toc.page]] : [])];
-  if (toc) return [[toc.page, toc.page]];
-  if (/^(4\.|Г4\.)/.test(section)) return [[51, 52]];
-  if (/^5\./.test(section)) return [[52, 52]];
-  if (section === 'ГЛ2') return [[32, 32]];
-  if (section === 'ГЛ3') return [[33, 34]];
-  return [];
-};
-const distanceToRanges = (page, ranges) => Math.min(...ranges.map(([from, to]) => (page < from ? from - page : page > to ? page - to : 0)));
-const titleOf = (section, part) => {
-  if (part === 'R1') return R1_TITLES[section] ?? '';
-  if (part === 'R2') return R2_TITLES[section] ?? '';
-  if (section.startsWith('4.')) return 'Чек-лист согласований с Заказчиком';
-  if (section === 'ГЛ2') return 'Конструктивные решения. Общие требования';
-  if (section === 'ГЛ3') return 'Инженерные системы. Общие требования';
-  if (section.startsWith('5.')) return 'Частые ошибки';
-  if (section.startsWith('Г4.')) return 'Эксплуатационно-технический паспорт';
-  return titles.get(section)?.title ?? '';
-};
-
-// 1. Прочитать части, отбраковать записи с ошибками, убрать повторы.
-const rawDir = resolve(DEMO, 'data', 'raw');
+// 1. Прочитать части, отбраковать записи с ошибками, убрать повторы. Запись в виде объекта может нести id —
+// связь с прежней записью реестра (изменённая формулировка, перенесённая запись).
+const rawDir = resolve(revision.dir, 'raw');
+if (!readdirSync(revision.dir).includes('raw')) {
+  console.error(`В ${rawDir} нет разметки.`);
+  process.exit(1);
+}
 const files = readdirSync(rawDir).filter((name) => /^part-\d+[a-z]?\.json$/.test(name)).sort();
 if (!files.length) {
-  console.error('В tz-demo/data/raw нет файлов part-*.json.');
+  console.error(`В ${rawDir} нет файлов part-*.json.`);
   process.exit(1);
 }
 const candidates = [];
@@ -91,22 +62,38 @@ for (const name of files) {
 
 // 2. Порядок по документу. Повторяющуюся цитату относим к вхождению, ближайшему к ожидаемым страницам пункта.
 const placed = candidates
-  .map(({ rec }) => {
-    const found = source.locateAll(rec.quote);
-    const ranges = pageRanges(rec.section);
-    const place = found.length > 1 && ranges.length
-      ? found.reduce((best, candidate) => (distanceToRanges(candidate.page, ranges) < distanceToRanges(best.page, ranges) ? candidate : best))
-      : found[0];
-    return { rec, offset: place.offset, line: place.line, part: place.part, page: place.page };
+  .map(({ rec, file }) => {
+    const place = placeQuote(revision, source, rec.section, rec.quote);
+    return { rec, file, offset: place.offset, line: place.line, part: place.part, page: place.page };
   })
   .sort((a, b) => a.offset - b.offset || a.rec.section.localeCompare(b.rec.section, 'ru'));
 
+// 3. Идентификаторы: запись с прежним ключом сопоставления сохраняет id, новая получает следующий номер
+// ревизии. Явный id в raw должен называть запись прежнего реестра или прежней сборки этой ревизии.
+const ledger = readRegistry(revision) ?? [];
+const previous = previousRevision(revision.n);
+const prevRecords = previous ? readRegistry(previous) : null;
+if (previous && !prevRecords) fail(`Нет реестра предыдущей ревизии ${previous.n} — сначала соберите его: node tz-demo/tools/build-registry.mjs ${previous.n}`);
+const known = new Map([...(prevRecords ?? []), ...ledger].map((record) => [record.id, record]));
+const linked = placed.filter(({ rec }) => rec.id);
+const seenIds = new Map();
+for (const { rec, file } of linked) {
+  if (!known.has(rec.id)) fail(`${file}: связи с записью ${rec.id} нет — id в raw называет запись реестра ревизии ${previous?.n ?? revision.n}`);
+  if (seenIds.has(rec.id)) fail(`${file}: id ${rec.id} указан у двух записей (первая — ${seenIds.get(rec.id)})`);
+  seenIds.set(rec.id, file);
+}
+const { ids, fresh } = assignIds(revision.n, placed.map(({ rec }) => rec), ledger);
+const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+if (repeated.length) fail(`Идентификатор повторяется у двух записей: ${[...new Set(repeated)].join(', ')} — проверьте id в raw`);
+
+// 4. Записи: rev — ревизия последнего изменения формулировки, у записи с прежней цитатой она прежняя.
 const records = placed.map(({ rec, part, page }, i) => ({
-  id: `ТЗ5-${String(i + 1).padStart(4, '0')}`,
+  id: ids[i],
+  rev: revOf(rec, known.get(ids[i]), revision.n),
   section: rec.section,
-  title: titleOf(rec.section, part),
+  title: titleOf(revision, source, part, rec.section),
   part,
-  partName: PARTS.find((p) => p.id === part).name,
+  partName: partById.get(part).name,
   page,
   domain: rec.domain,
   cls: rec.cls,
@@ -138,20 +125,27 @@ const origKeys = placed.map(({ rec, line }) => {
   }
   return origByRange.get(range);
 });
-const origPath = resolve(DEMO, 'data', 'orig.json');
-writeFileSync(OUTPUT, `${JSON.stringify(records, null, 1)}\n`);
-writeFileSync(origPath, `${JSON.stringify({ blocks: origBlocks, keys: origKeys }, null, 1)}\n`);
+writeFileSync(resolve(revision.dir, 'registry.json'), `${JSON.stringify(records, null, 1)}\n`);
+writeFileSync(resolve(revision.dir, 'orig.json'), `${JSON.stringify({ blocks: origBlocks, keys: origKeys }, null, 1)}\n`);
 
-// 3. Отчёт.
+// 5. Отчёт.
 const byClass = countBy(records, (r) => r.cls);
 const byPart = countBy(records, (r) => r.part);
 const byDomain = countBy(records, (r) => r.domain);
-console.log(`Реестр: ${records.length} записей из ${files.length} файлов; отклонено ${dropped.length}; предупреждений по числам ${warnings.length}`);
+// Изменённая формулировка — у записи с прежним id цитата отличается от известной записи реестра.
+const reworded = records.filter((record, i) => {
+  const before = known.get(record.id);
+  return before && normalize(before.quote) !== normalize(placed[i].rec.quote);
+}).length;
+console.log(`Реестр: ${records.length} записей из ${files.length} файлов (ревизия ${revision.n}); отклонено ${dropped.length}; предупреждений по числам ${warnings.length}`);
+console.log(`Идентификаторы: сохранено ${records.length - fresh}; новых ${fresh}; изменённых формулировок ${reworded}`);
 console.log(`Файлы: ${files.map((name) => `${name} (${candidates.filter((c) => c.file === name).length})`).join(', ')}`);
 console.log(`Классы: ${CLASSES.map((cls) => `${cls} ${byClass[cls] ?? 0}`).join(' · ')}`);
-for (const part of PARTS) console.log(`  ${PART_SHORT[part.id]} (${part.id}): ${byPart[part.id] ?? 0}`);
+// Короткое имя части: «Р1» у разделов, «Гл. 1» у глав.
+const partShort = (id) => (id.startsWith('R3-') ? `Гл. ${id.slice(3)}` : `Р${id.slice(1)}`);
+for (const part of revision.parts) console.log(`  ${partShort(part.id)} (${part.id}): ${byPart[part.id] ?? 0}`);
 console.log(`Разделы проекта: ${Object.entries(byDomain).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 for (const item of dropped) console.log(`  ОТКЛОНЕНО ${item.file} №${item.n}: ${item.errors.join('; ')} | «${String(item.quote).slice(0, 70)}»`);
 for (const item of warnings) console.log(`  ЧИСЛО ${item.file} №${item.n} (${item.section}): ${item.text} | rule: ${item.rule} | цитата: «${item.quote.slice(0, 110)}»`);
-console.log(`Записано: ${OUTPUT}`);
-console.log(`Оригинал: блоков ${origBlocks.length} (${(origBlocks.join('').length / 1024).toFixed(0)} КБ) → ${origPath}`);
+console.log(`Записано: ${resolve(revision.dir, 'registry.json')}`);
+console.log(`Оригинал: блоков ${origBlocks.length} (${(origBlocks.join('').length / 1024).toFixed(0)} КБ) → ${resolve(revision.dir, 'orig.json')}`);

@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // Проверяет файлы реестра требований против исходного текста ТЗ.
-// Использование: node tz-demo/tools/verify-quotes.mjs tz-demo/data/raw/part-01.json [...]
+// Использование: node tz-demo/tools/verify-quotes.mjs [--rev <номер>] <файл.json> [...]; без --rev — последняя ревизия манифеста
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROOT, loadSource, validateFile } from './lib.mjs';
+import { currentRevision, loadRevision, loadSource, validateFile } from './lib.mjs';
 
-const files = process.argv.slice(2).map((path) => resolve(ROOT, path));
+const args = process.argv.slice(2);
+const revFlag = args.indexOf('--rev');
+if (!args.length || (revFlag !== -1 && !/^\d+$/.test(args[revFlag + 1] ?? ''))) {
+  console.error('Использование: node tz-demo/tools/verify-quotes.mjs [--rev <номер>] <файл.json> [...]');
+  process.exit(1);
+}
+const files = (revFlag === -1 ? args : [...args.slice(0, revFlag), ...args.slice(revFlag + 2)]).map((path) => resolve(path));
 if (!files.length) {
-  console.error('Использование: node tz-demo/tools/verify-quotes.mjs <файл.json> [...]');
+  console.error('Использование: node tz-demo/tools/verify-quotes.mjs [--rev <номер>] <файл.json> [...]');
   process.exit(1);
 }
 
-const source = loadSource();
+const source = loadSource(loadRevision(revFlag === -1 ? currentRevision() : Number(args[revFlag + 1])));
 let totalErrors = 0;
 for (const file of files) {
   if (!existsSync(file)) {
