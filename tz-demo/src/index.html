@@ -155,15 +155,45 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 .props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 /* Экран «Реестр» */
-.registry-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s4); height: 100%; }
-.filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s5); padding: var(--s3) var(--s4); }
-.search { position: relative; display: inline-flex; align-items: center; }
+.registry-screen { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s4); height: 100%; }
+/* Оглавление — колонкой слева на всю высоту под заголовком; справа фильтры, под ними список и карточка записи. */
+/* 320 px хватает подписи каждой части в одну строку, кроме «Глава 4 Эксплуатационно-технический паспорт» (309 px) — та занимает две. */
+.registry-body { position: relative; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--s4); min-height: 0; }
+.registry-main { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s4); min-width: 0; min-height: 0; }
+.outline { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s2); min-height: 0; }
+.outline-toggle { display: none; }
+.search { position: relative; display: flex; width: 100%; align-items: center; }
 .search svg { position: absolute; left: 10px; width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
-.search input { width: 280px; max-width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); font: inherit; color: var(--ink); }
+.search input { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); font: inherit; color: var(--ink); }
 .search input::placeholder { color: var(--ink-3); }
+.tree { flex: 1; min-height: 0; overflow: auto; }
+.tree-node:focus { outline: none; }
+.tree-node:focus-visible > .tree-row { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Длинное название занимает две строки: соседние пункты с общим началом остаются различимы. */
+.tree-row { display: flex; align-items: center; gap: var(--s1); min-height: 30px; padding: 3px 4px; border-radius: var(--radius-sm); color: var(--ink-2); font-size: 13px; cursor: pointer; }
+.tree-node[aria-level="3"] > .tree-row { padding-left: 20px; }
+.tree-node[aria-level="4"] > .tree-row { padding-left: 36px; }
+.tree-node[aria-level="5"] > .tree-row { padding-left: 52px; }
+/* Части ТЗ: номер («Глава 1») полужирный, тема обычным шрифтом. */
+.tree-node[aria-level="2"] > .tree-row { color: var(--ink-2); font-size: 14px; }
+.tree-node[aria-level="2"] > .tree-row > .tree-label > .tree-num { color: var(--ink); font-weight: 600; }
+.tree-node:hover > .tree-row { background: var(--bg); color: var(--ink); }
+.tree-node[aria-selected="true"] > .tree-row { background: var(--accent-tint); color: var(--accent-strong); box-shadow: inset 3px 0 0 var(--accent); }
+.tree-node[aria-selected="true"] > .tree-row > .tree-label > .tree-num { color: var(--accent-strong); }
+.tree-node.is-empty > .tree-row { opacity: .55; }
+.twisty { display: grid; place-items: center; flex: none; width: 16px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--ink-3); font-size: 11px; cursor: pointer; }
+.twisty:hover { background: var(--line); color: var(--ink); }
+.twisty-spacer { flex: none; width: 16px; }
+.tree-label { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+.tree-num { margin-right: 4px; color: var(--ink-3); }
+.tree-count { flex: none; min-width: 20px; color: var(--ink-3); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tree-node[aria-selected="true"] > .tree-row > .tree-count { color: var(--accent-strong); }
+.tree-hint { padding: 0 var(--s2); font-size: 12px; color: var(--ink-3); }
+#reg-count { font-size: 13px; white-space: nowrap; }
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s3) var(--s4); }
 .filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1); }
 .filter-group-label { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-right: var(--s1); }
-.chip { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; cursor: pointer; white-space: nowrap; }
+.chip { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 14px; cursor: pointer; white-space: nowrap; }
 .chip small { color: var(--ink-3); margin-left: 4px; }
 .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -297,11 +327,24 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
   .demo-badge-long { display: none; }
   .keyhint { display: none; }
 }
+@media (max-width: 1400px) {
+  /* 288 px хватает подписи каждой части, кроме Главы 4. */
+  .registry-body { grid-template-columns: 288px minmax(0, 1fr); }
+  /* В узком списке адрес записи виден в карточке записи. */
+  .reg-row { grid-template-columns: 84px 26px minmax(0, 1fr); }
+  .reg-meta { display: none; }
+  .chip { padding-inline: 10px; }
+}
 @media (max-width: 1180px) {
   .step-label { display: none; }
   .overview, .flow, .example, .registry, .approvals-screen, .stages, .benefits, .chain { grid-template-columns: 1fr; }
   /* Список и карточка записи друг под другом делят высоту 3:2; список остаётся не ниже 300 px. */
   .registry { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); min-height: calc(300px / 0.6 + var(--s4)); }
+  /* Оглавление — панель поверх списка на месте колонки оглавления: раскладка списка и карточки не меняется. */
+  .registry-body { grid-template-columns: minmax(0, 1fr); }
+  .outline { display: none; }
+  .outline-toggle { display: inline-flex; }
+  .outline.is-open { display: flex; position: absolute; z-index: 2; top: 0; left: 0; width: min(360px, 100%); max-height: 60vh; box-shadow: 0 8px 24px rgba(15, 27, 45, .18); }
   .overview { align-content: start; }
   .kpis, .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flow-card:not(:last-child)::after { content: none; }
@@ -396,22 +439,30 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
           <p class="desc">Нажмите на строку, чтобы увидеть дословную цитату, правило проверки и источник данных.</p>
         </div>
       </div>
-      <div class="filters panel">
-        <label class="search">
-          <span class="visually-hidden">Поиск по реестру</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
-          <input id="reg-search" type="search" placeholder="Поиск: текст, пункт, ID" autocomplete="off">
-        </label>
-        <div class="filter-group" id="filter-parts"></div>
-        <div class="filter-group" id="filter-cls"></div>
-        <div class="filter-group" id="filter-domain"></div>
-        <div class="filter-group" id="filter-extra"></div>
-        <span class="muted" id="reg-count"></span>
-        <button type="button" class="btn btn-ghost btn-sm" data-action="reset-filters">Сбросить</button>
-      </div>
-      <div class="registry">
-        <div class="reg-list" id="reg-list" role="listbox" aria-label="Требования ТЗ"></div>
-        <aside class="reg-detail panel" id="reg-detail" aria-live="polite"></aside>
+      <div class="registry-body">
+        <aside class="outline panel" id="outline">
+          <label class="search">
+            <span class="visually-hidden">Поиск по реестру</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+            <input id="reg-search" type="search" placeholder="Поиск: текст, пункт, ID" autocomplete="off">
+          </label>
+          <div class="tree" role="tree" id="outline-tree" aria-label="Оглавление ТЗ" aria-multiselectable="true" aria-describedby="tree-hint"></div>
+          <p class="tree-hint" id="tree-hint"></p>
+        </aside>
+        <div class="registry-main">
+          <div class="filters panel">
+            <button type="button" class="btn btn-sm outline-toggle" id="outline-toggle" data-action="toggle-outline" aria-expanded="false" aria-controls="outline">Оглавление ТЗ</button>
+            <div class="filter-group" id="filter-cls"></div>
+            <span class="muted" id="reg-count"></span>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="reset-filters">Сбросить</button>
+            <div class="filter-group" id="filter-extra"></div>
+            <div class="filter-group" id="filter-domain"></div>
+          </div>
+          <div class="registry">
+            <div class="reg-list" id="reg-list" role="listbox" aria-label="Требования ТЗ"></div>
+            <aside class="reg-detail panel" id="reg-detail" aria-live="polite"></aside>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -541,14 +592,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 (() => {
   'use strict';
 
-  const { meta, parts, records, approvals } = DATA;
+  const { meta, parts, outline, records, approvals } = DATA;
   const CLASS_ORDER = ['A', 'B', 'C', 'D', 'E'];
+  // short — имя класса в фильтре реестра и в шапке таблицы «Трассировки».
   const CLASSES = {
-    A: { name: 'Параметрические', who: 'Машина', hint: 'число, диапазон, формула или перечень значений', color: 'var(--c-a)' },
-    B: { name: 'Наличие и условия', who: 'Машина', hint: 'элемент есть или его нет; «если …, то …»', color: 'var(--c-b)' },
-    C: { name: 'Состав документации', who: 'Машина', hint: 'листы, ведомости и альбомы в составе проекта', color: 'var(--c-c)' },
-    D: { name: 'Согласования', who: 'Процесс', hint: 'согласовать, предоставить, утвердить', color: 'var(--c-d)' },
-    E: { name: 'Экспертные', who: 'Человек', hint: 'оценка без измеримого критерия', color: 'var(--c-e)' },
+    A: { name: 'Параметрические', short: 'параметры', who: 'Машина', hint: 'число, диапазон, формула или перечень значений', color: 'var(--c-a)' },
+    B: { name: 'Наличие и условия', short: 'наличие', who: 'Машина', hint: 'элемент есть или его нет; «если …, то …»', color: 'var(--c-b)' },
+    C: { name: 'Состав документации', short: 'документы', who: 'Машина', hint: 'листы, ведомости и альбомы в составе проекта', color: 'var(--c-c)' },
+    D: { name: 'Согласования', short: 'согласования', who: 'Процесс', hint: 'согласовать, предоставить, утвердить', color: 'var(--c-d)' },
+    E: { name: 'Экспертные', short: 'экспертиза', who: 'Человек', hint: 'оценка без измеримого критерия', color: 'var(--c-e)' },
   };
   const VERDICTS = {
     pass: { label: 'Соответствует' },
@@ -637,8 +689,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   const state = {
     screen: 'overview',
-    filters: { parts: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, section: null, query: '' },
+    filters: emptyFilters(),
     selectedId: null,
+    // Раскрытые узлы оглавления; outlineOpen — панель оглавления раскрыта в узком окне.
+    open: new Set(),
+    outlineOpen: false,
     run: { status: 'idle', shown: 0, started: 0, feedRendered: 0 },
     resultFilter: 'all',
     assigned: new Set(),
@@ -793,15 +848,45 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- Реестр ---------- */
 
-  function registryView() {
-    const { parts: partFilter, cls, domain, approvalOnly, section, query } = state.filters;
+  // Оглавление ТЗ: ключ части — её идентификатор, ключ пункта — «часть|номер». RECORD_PATH — путь записи:
+  // узел пункта и его родители до части. ROOT_KEY — строка «Все требования» над частями.
+  const ROOT_KEY = 'all';
+  const PARENT_KEY = new Map();
+  const indexNodes = (nodes, parentKey) => {
+    for (const node of nodes) {
+      PARENT_KEY.set(node.key, parentKey);
+      indexNodes(node.children, node.key);
+    }
+  };
+  indexNodes(outline, null);
+  const RECORD_PATH = records.map((r) => {
+    const path = [];
+    for (let key = `${r.part}|${r.section}`; key; key = PARENT_KEY.get(key) ?? null) path.push(key);
+    return path;
+  });
+  // Поисковый текст записей считается один раз: счётчики оглавления пересчитываются на каждое нажатие клавиши.
+  const SEARCH_TEXT = records.map((r) => fold(`${r.id} ${r.section} ${r.title} ${r.short} ${r.rule} ${r.quote} ${r.domain}`));
+
+  // nodes — выбранные узлы оглавления; пустой набор — все записи.
+  function emptyFilters() {
+    return { nodes: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, query: '' };
+  }
+
+  // Признак «запись проходит по поиску, классу, разделу проекта и согласованию», без учёта выделения в оглавлении.
+  function facetPredicate() {
+    const { cls, domain, approvalOnly, query } = state.filters;
     const needle = fold(query.trim());
-    return records.filter((r) => (!partFilter.size || partFilter.has(r.part))
-      && (!cls.size || cls.has(r.cls))
-      && (!domain.size || domain.has(r.domain))
-      && (!approvalOnly || r.approval)
-      && (!section || r.section === section)
-      && (!needle || fold(`${r.id} ${r.section} ${r.title} ${r.short} ${r.rule} ${r.quote} ${r.domain}`).includes(needle)));
+    return (index) => (!cls.size || cls.has(records[index].cls))
+      && (!domain.size || domain.has(records[index].domain))
+      && (!approvalOnly || records[index].approval)
+      && (!needle || SEARCH_TEXT[index].includes(needle));
+  }
+
+  const inSelection = (index) => !state.filters.nodes.size || RECORD_PATH[index].some((key) => state.filters.nodes.has(key));
+
+  function registryView() {
+    const matches = facetPredicate();
+    return records.filter((_, index) => matches(index) && inSelection(index));
   }
 
   function chipGroup(node, label, group, entries, extra = '') {
@@ -813,15 +898,101 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   function renderFilters() {
-    chipGroup('#filter-parts', 'Раздел ТЗ', 'parts', parts.map((part) => ({ value: part.id, label: part.short, count: stats.byPart[part.id] ?? 0 })));
-    chipGroup('#filter-cls', 'Класс', 'cls', CLASS_ORDER.map((cls) => ({ value: cls, label: cls, count: stats.byClass[cls] ?? 0 })));
+    chipGroup('#filter-cls', 'Класс', 'cls', CLASS_ORDER.map((cls) => ({ value: cls, label: `${cls} · ${CLASSES[cls].short}`, count: stats.byClass[cls] ?? 0 })));
     chipGroup('#filter-domain', 'Раздел проекта', 'domain', Object.entries(stats.byDomain).sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count, label: value })));
-    const extra = state.filters.section ? `<button type="button" class="chip" aria-pressed="true" data-filter="section" data-value="">Пункт 4.${state.filters.section.slice(2)}<small>${records.filter((r) => r.section === state.filters.section).length}</small></button>` : '';
-    $('#filter-extra').innerHTML = `<button type="button" class="chip" aria-pressed="${state.filters.approvalOnly}" data-filter="approvalOnly" data-value="true">Требует согласования<small>${records.filter((r) => r.approval).length}</small></button>${extra}`;
+    $('#filter-extra').innerHTML = `<button type="button" class="chip" aria-pressed="${state.filters.approvalOnly}" data-filter="approvalOnly" data-value="true">Требует согласования<small>${stats.approvals}</small></button>`;
   }
 
-  function renderRegistryList() {
-    const view = registryView();
+  // Счётчики оглавления после последнего расчёта: nodeCounts — число записей поддерева узла, проходящих
+  // по фильтрам, без учёта выделения; visibleTotal — число таких записей во всём реестре.
+  let nodeCounts = new Map();
+  let visibleTotal = records.length;
+
+  // revealKey — узел, который после перерисовки остаётся в поле зрения.
+  function renderRegistry(revealKey = null) {
+    const matches = facetPredicate();
+    const counts = new Map();
+    let total = 0;
+    records.forEach((_, index) => {
+      if (!matches(index)) return;
+      total += 1;
+      for (const key of RECORD_PATH[index]) counts.set(key, (counts.get(key) ?? 0) + 1);
+    });
+    nodeCounts = counts;
+    visibleTotal = total;
+    renderFilters();
+    renderTree(revealKey);
+    renderRegistryList(records.filter((_, index) => matches(index) && inSelection(index)));
+  }
+
+  // Дерево оглавления. Пока запрос не пуст, показаны только узлы с записями и выбранные узлы, и все они раскрыты.
+  function renderTree(revealKey = null) {
+    const tree = $('#outline-tree');
+    const { nodes, query } = state.filters;
+    const filtering = Boolean(query.trim());
+    const focusedKey = tree.contains(document.activeElement) ? document.activeElement.dataset.node : null;
+    const scrollTop = tree.scrollTop;
+    const tabStop = focusedKey ?? [...nodes][0] ?? ROOT_KEY;
+
+    // expanded: true или false у узла с подпунктами, null у листа и у корня.
+    const row = (key, level, num, title, count, selected, expanded, group) => {
+      const name = [num, title].filter(Boolean).join(' ');
+      const branch = expanded !== null;
+      const twisty = branch
+        ? `<button type="button" class="twisty" tabindex="-1" aria-label="${expanded ? 'Свернуть' : 'Развернуть'}: ${esc(name)}">${expanded ? '▾' : '▸'}</button>`
+        : '<span class="twisty-spacer" aria-hidden="true"></span>';
+      return `
+        <div class="tree-node${count ? '' : ' is-empty'}" role="treeitem" aria-level="${level}"${branch ? ` aria-expanded="${expanded}"` : ''} aria-selected="${selected}" tabindex="${key === tabStop ? 0 : -1}" data-node="${key}">
+          <div class="tree-row" title="${esc(name)}">${twisty}<span class="tree-label">${num ? `<span class="tree-num">${esc(num)}</span>` : ''}${esc(title)}</span><span class="tree-count">${count}</span></div>
+          ${group ? `<div class="tree-group" role="group">${group}</div>` : ''}
+        </div>`;
+    };
+
+    const visit = (node, level) => {
+      const count = nodeCounts.get(node.key) ?? 0;
+      const selected = nodes.has(node.key);
+      const expanded = filtering || state.open.has(node.key);
+      const group = expanded ? node.children.map((child) => visit(child, level + 1)).join('') : '';
+      return filtering && !count && !selected && !group ? '' : row(node.key, level, node.num, node.title, count, selected, node.children.length ? expanded : null, group);
+    };
+
+    tree.innerHTML = row(ROOT_KEY, 1, '', 'Все требования', visibleTotal, !nodes.size, null, outline.map((node) => visit(node, 2)).join(''));
+    // Остановка Tab остаётся на узле, где был фокус; если он не показан — на корне.
+    const stop = tree.querySelector('.tree-node[tabindex="0"]') ?? tree.firstElementChild;
+    stop.tabIndex = 0;
+    tree.scrollTop = scrollTop;
+    if (focusedKey !== null) (tree.querySelector(`.tree-node[data-node="${CSS.escape(focusedKey)}"]`) ?? stop).focus({ preventScroll: true });
+    if (revealKey !== null) tree.querySelector(`.tree-node[data-node="${CSS.escape(revealKey)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Клик выбирает узел — единственный выбор; Ctrl+клик (⌘ на macOS) добавляет узел или снимает его. Пустой выбор — все записи.
+  function selectNode(key, additive) {
+    const nodes = new Set(additive ? state.filters.nodes : []);
+    if (key === ROOT_KEY || (additive && nodes.has(key))) nodes.delete(key);
+    else nodes.add(key);
+    state.filters.nodes = nodes;
+    revealSelection();
+    if (key !== ROOT_KEY) state.open.add(key);
+    setOutlineOpen(false);
+    renderRegistry(key);
+  }
+
+  // Раскрывает путь к выбранным узлам оглавления.
+  function revealSelection() {
+    for (const key of state.filters.nodes) {
+      for (let parent = PARENT_KEY.get(key); parent; parent = PARENT_KEY.get(parent) ?? null) state.open.add(parent);
+    }
+  }
+
+  // Панель оглавления в узком окне: раскрыта поверх списка или скрыта.
+  function setOutlineOpen(open) {
+    state.outlineOpen = open;
+    $('#outline').classList.toggle('is-open', open);
+    $('#outline-toggle').setAttribute('aria-expanded', String(open));
+  }
+
+  // view — записи текущего представления; без аргумента считается заново.
+  function renderRegistryList(view = registryView()) {
     if (!view.some((r) => r.id === state.selectedId)) state.selectedId = view[0]?.id ?? null;
     $('#reg-count').textContent = `Показано ${view.length} из ${stats.total}`;
     $('#reg-list').innerHTML = view.length
@@ -868,16 +1039,18 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   function resetFilters() {
-    state.filters = { parts: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, section: null, query: '' };
+    state.filters = emptyFilters();
     $('#reg-search').value = '';
-    renderFilters();
-    renderRegistryList();
+    renderRegistry();
   }
 
+  // Открывает реестр с заданными фильтрами; оглавление раскрывает путь к выбранным узлам и показывает первый из них.
   function openInRegistry(filters) {
-    state.filters = { parts: new Set(), cls: new Set(), domain: new Set(), approvalOnly: false, section: null, query: '', ...filters };
+    state.filters = { ...emptyFilters(), ...filters };
     $('#reg-search').value = '';
+    revealSelection();
     show('registry');
+    $('#outline-tree .tree-node[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
   function moveSelection(delta) {
@@ -1035,7 +1208,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         return `<td><button type="button" class="cell-btn" data-part="${part.id}" data-cls="${cls}" title="Открыть в реестре: ${group.length} ${plural(group.length, 'запись', 'записи', 'записей')} класса ${cls}"><b>${group.length}</b><span class="bar">${segments}</span></button></td>`;
       }).join('');
       return `<tr>
-        <th scope="row" class="row-head"><b>${esc(part.short)}</b><span>${esc(part.name)}</span></th>
+        <th scope="row" class="row-head"><b>${esc(part.short)}</b><span>${esc(part.topic)}</span></th>
         ${cells}
         <td class="num"><b>${inPart.length}</b></td>
         <td class="num">${machine ? `${pct(machine, inPart.length)}%` : '—'}</td>
@@ -1089,7 +1262,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const RENDER = {
     overview: renderOverview,
     approach: renderApproach,
-    registry: () => { renderFilters(); renderRegistryList(); },
+    registry: renderRegistry,
     checks: renderChecks,
     trace: renderTrace,
     approvals: renderApprovals,
@@ -1098,16 +1271,64 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- События ---------- */
 
+  $('#tree-hint').textContent = `Клик — выбрать · ${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'}+клик — добавить`;
+
+  // Оглавление: значок сворачивает или раскрывает узел, строка выбирает его. Событие не идёт дальше:
+  // после перерисовки его цель уже вне документа, и общий обработчик кликов не должен его видеть.
+  $('#outline').addEventListener('click', (event) => {
+    event.stopPropagation();
+    const twisty = event.target.closest('button.twisty');
+    if (twisty) {
+      const key = twisty.closest('.tree-node').dataset.node;
+      if (state.open.has(key)) state.open.delete(key);
+      else state.open.add(key);
+      renderTree();
+      return;
+    }
+    const row = event.target.closest('.tree-row');
+    if (row) selectNode(row.parentElement.dataset.node, event.ctrlKey || event.metaKey);
+  });
+
+  // Клавиатура в дереве по ARIA: ↑ и ↓ — фокус по видимым узлам, → и ← — раскрытие и свёртывание, Home и End — края, Enter и Space — выбор.
+  $('#outline-tree').addEventListener('keydown', (event) => {
+    const item = event.target.closest('.tree-node');
+    if (!item) return;
+    const shown = [...$('#outline-tree').querySelectorAll('.tree-node')];
+    const index = shown.indexOf(item);
+    const key = item.dataset.node;
+    const level = Number(item.getAttribute('aria-level'));
+    const toggle = (open) => {
+      if (open) state.open.add(key);
+      else state.open.delete(key);
+      renderTree();
+    };
+    if (event.key === 'ArrowDown') shown[index + 1]?.focus();
+    else if (event.key === 'ArrowUp') shown[index - 1]?.focus();
+    else if (event.key === 'ArrowRight' && item.getAttribute('aria-expanded') === 'false') toggle(true);
+    else if (event.key === 'ArrowRight' && item.getAttribute('aria-expanded') === 'true') shown[index + 1]?.focus();
+    else if (event.key === 'ArrowLeft' && item.getAttribute('aria-expanded') === 'true') toggle(false);
+    else if (event.key === 'ArrowLeft') shown.slice(0, index).reverse().find((node) => Number(node.getAttribute('aria-level')) < level)?.focus();
+    else if (event.key === 'Home') shown[0].focus();
+    else if (event.key === 'End') shown.at(-1).focus();
+    else if (event.key === 'Enter' || event.key === ' ') selectNode(key, event.ctrlKey || event.metaKey);
+    else return;
+    // После перерисовки цель события уже вне документа; общий обработчик клавиш его не получит.
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
   document.addEventListener('click', (event) => {
+    if (state.outlineOpen && !event.target.closest('#outline, #outline-toggle')) setOutlineOpen(false);
     const action = event.target.closest('[data-action]');
     if (action) {
       const { id, value } = action.dataset;
       const actions = {
         run: startRun,
         'reset-filters': resetFilters,
+        'toggle-outline': () => setOutlineOpen(!state.outlineOpen),
         assign: () => { state.assigned.add(id); renderResults(); },
         'filter-class': () => openInRegistry({ cls: new Set([value]) }),
-        'open-approval': () => openInRegistry({ parts: new Set(['R4']), section: `4.${value}` }),
+        'open-approval': () => openInRegistry({ nodes: new Set([`R4|4.${value}`]) }),
       };
       actions[action.dataset.action]?.();
       return;
@@ -1122,16 +1343,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (chip) {
       const { filter, value } = chip.dataset;
       if (filter === 'approvalOnly') state.filters.approvalOnly = !state.filters.approvalOnly;
-      else if (filter === 'section') state.filters.section = null;
       else if (state.filters[filter].has(value)) state.filters[filter].delete(value);
       else state.filters[filter].add(value);
-      renderFilters();
-      renderRegistryList();
+      renderRegistry();
       return;
     }
     const cell = event.target.closest('[data-part]');
     if (cell) {
-      openInRegistry({ parts: new Set([cell.dataset.part]), cls: new Set([cell.dataset.cls]) });
+      openInRegistry({ nodes: new Set([cell.dataset.part]), cls: new Set([cell.dataset.cls]) });
       return;
     }
     const row = event.target.closest('.reg-row[data-id]');
@@ -1146,24 +1365,27 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   $('#reg-search').addEventListener('input', (event) => {
     state.filters.query = event.target.value;
-    renderRegistryList();
+    renderRegistry();
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
-    if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !typing) {
+    // В оглавлении стрелки двигают фокус по дереву — их обрабатывает само дерево.
+    const inTree = Boolean(event.target.closest?.('#outline-tree'));
+    if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !typing && !inTree) {
       event.preventDefault();
       stepScreen(event.key === 'ArrowRight' ? 1 : -1);
     }
-    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && state.screen === 'registry' && !typing) {
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && state.screen === 'registry' && !typing && !inTree) {
       event.preventDefault();
       moveSelection(event.key === 'ArrowDown' ? 1 : -1);
     }
+    if (event.key === 'Escape' && state.outlineOpen) setOutlineOpen(false);
     if (event.key === 'Escape' && typing) {
       event.target.value = '';
       state.filters.query = '';
-      renderRegistryList();
+      renderRegistry();
     }
   });
 
