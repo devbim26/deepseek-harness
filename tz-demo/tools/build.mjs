@@ -168,14 +168,47 @@ function buildRevision(revision) {
     });
   })();
 
+  // Картинки ТЗ: вырезки ревизии встраиваются data URL; перечень — sheet.json, привязки к записям —
+  // figures у orig.json. Пустой sheet.json означает ревизию без структуры листа (картинок нет).
+  const figuresInfo = (() => {
+    const sheetPath = resolve(dir, 'sheet.json');
+    if (!existsSync(sheetPath)) return { figures: [], withFigures: 0, sourceKb: 0, embeddedKb: 0 };
+    const sheet = readJson(sheetPath, label('sheet.json'));
+    if (!Array.isArray(sheet.figures)) fail(`Ревизия ${revision.n}: sheet.json — нет перечня figures`);
+    const figureById = new Map(sheet.figures.map((figure) => [figure.id, figure]));
+    let sourceBytes = 0;
+    const figures = sheet.figures.map((figure) => {
+      const path = resolve(dir, figure.file);
+      if (!existsSync(path)) fail(`Ревизия ${revision.n}: нет вырезки ${figure.file} (картинка ${figure.id})`);
+      const bytes = readFileSync(path);
+      sourceBytes += bytes.length;
+      return { id: figure.id, page: figure.page, share: figure.share, src: `data:image/webp;base64,${bytes.toString('base64')}` };
+    });
+    if (!Array.isArray(orig.figures) || orig.figures.length !== records.length) {
+      fail(`Ревизия ${revision.n}: figures в orig.json — ${orig.figures?.length ?? '?'} при ${records.length} записях — пересоберите реестр: node tz-demo/tools/build-registry.mjs ${revision.n}`);
+    }
+    const used = new Set();
+    for (const list of orig.figures) {
+      for (const entry of list) {
+        if (!figureById.has(entry.id)) fail(`Ревизия ${revision.n}: у записи названа картинка ${entry.id}, которой нет в перечне sheet.json`);
+        used.add(entry.id);
+      }
+    }
+    const unbound = sheet.figures.filter((figure) => !used.has(figure.id)).map((figure) => figure.id);
+    if (unbound.length) fail(`Ревизия ${revision.n}: картинки ${unbound.join(', ')} не привязаны ни к одной записи`);
+    const embeddedKb = figures.reduce((sum, figure) => sum + figure.src.length, 0) / 1024;
+    return { figures, withFigures: orig.figures.filter((list) => list.length).length, sourceKb: sourceBytes / 1024, embeddedKb };
+  })();
+
   return {
     n: revision.n,
     parts: revision.parts.map((part) => ({ id: part.id, name: part.name, ...splitPartName(part) })),
     outline,
     records,
-    orig: { blocks: orig.blocks, keys: orig.keys },
+    orig,
+    figures: figuresInfo.figures,
     approvals: { note: approvalsFile.note ?? '', items: approvalItems },
-    facts: { missing: missingFacts, unknown: unknownFacts, bad: badVerdicts },
+    facts: { missing: missingFacts, unknown: unknownFacts, bad: badVerdicts, figures: figuresInfo },
   };
 }
 
@@ -203,6 +236,8 @@ console.log(`Реестр: ${records.length} записей; демо-резул
 console.log(`Без результата из классов A–C: ${current.facts.missing}; лишних id в результатах: ${current.facts.unknown}; неверных вердиктов: ${current.facts.bad}`);
 console.log(`Оглавление: ${countNodes(outline)} узлов — ${outline.length} частей и ${countNodes(outline) - outline.length} пунктов`);
 console.log(`Согласования: ${approvals.items.length} пунктов; без записей в реестре: ${approvals.items.filter((item) => !item.count).map((item) => item.n).join(', ') || 'нет'}`);
+const figuresInfo = current.facts.figures;
+console.log(`Картинки ТЗ: ${figuresInfo.figures.length}, ${figuresInfo.sourceKb.toFixed(0)} КБ → в странице ${figuresInfo.embeddedKb.toFixed(0)} КБ; записи с картинками: ${figuresInfo.withFigures}`);
 const latest = manifest.at(-1);
 const withRev = records.filter((record) => record.rev === latest.n).length;
 console.log(`Ревизии ТЗ: ${manifest.length}; текущая — ревизия ${latest.n} от ${latest.date}, ${latest.pages} ${plural(latest.pages, 'страница', 'страницы', 'страниц')}; записи с rev ${latest.n}: ${withRev}`);

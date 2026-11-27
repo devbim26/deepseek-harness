@@ -3,9 +3,9 @@
 // ошибки, ставит страницы и закрепляет идентификаторы. Результат — registry.json и orig.json (фрагменты
 // исходного текста для кнопки «Посмотреть оригинал») в папке ревизии.
 // Использование: node tz-demo/tools/build-registry.mjs [номер ревизии] — без номера собирается последняя в манифесте.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CLASSES, assignIds, currentRevision, loadRevision, loadSource, normalize, placeQuote, previousRevision, readRegistry, revOf, titleOf, validateFile } from './lib.mjs';
+import { CLASSES, assignIds, bindFigures, currentRevision, figurePlace, headingTitle, loadRevision, loadSource, normalize, placeQuote, previousRevision, quoteInItems, readRegistry, revOf, titleOf, validateFile } from './lib.mjs';
 
 const arg = process.argv[2];
 if (arg !== undefined && !/^\d+$/.test(arg)) {
@@ -125,8 +125,118 @@ const origKeys = placed.map(({ rec, line }) => {
   }
   return origByRange.get(range);
 });
+
+// Картинки ТЗ и форматированные блоки: структура листа extract-sheet.py привязывает строки
+// текста к строкам листа, картинки — к записям (проект «картинки ТЗ», разделы 5–6).
+const sheetPath = resolve(revision.dir, 'sheet.json');
+let sheet = null;
+if (existsSync(sheetPath)) {
+  try {
+    sheet = JSON.parse(readFileSync(sheetPath, 'utf8'));
+  } catch (error) {
+    fail(`sheet.json: файл не читается как JSON — ${error.message}`);
+  }
+}
+if (!sheet || typeof sheet !== 'object' || !Array.isArray(sheet.blocks) || !Array.isArray(sheet.figures)
+  || !sheet.body || typeof sheet.body !== 'object') {
+  fail(`Картинки ТЗ: нет структуры листа ${sheetPath} — объекта с body, blocks и figures (python tz-demo/tools/extract-sheet.py "<PDF>" ${revision.n})`);
+}
+if (sheet.body.first !== revision.config.body.first || sheet.body.last !== revision.config.body.last) {
+  fail(`sheet.json: структура листа собрана для другого текста — body ${sheet.body.first}:${sheet.body.last} вместо ${revision.config.body.first}:${revision.config.body.last}`);
+}
+const manualPath = resolve(revision.dir, 'figures.manual.json');
+let manual = null;
+if (existsSync(manualPath)) {
+  try {
+    manual = JSON.parse(readFileSync(manualPath, 'utf8'));
+  } catch (error) {
+    fail(`figures.manual.json: файл не читается как JSON — ${error.message}`);
+  }
+}
+if (!manual || typeof manual !== 'object' || Array.isArray(manual)) {
+  fail(`Картинки ТЗ: нет ручных привязок ${manualPath} — объект «идентификатор картинки → массив идентификаторов записей»`);
+}
+const recordIds = new Set(records.map((record) => record.id));
+for (const [figureId, ids] of Object.entries(manual)) {
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
+    fail(`figures.manual.json: у картинки ${figureId} привязка — не массив идентификаторов записей`);
+  }
+  for (const id of ids) {
+    if (!recordIds.has(id)) fail(`figures.manual.json: у картинки ${figureId} названа запись ${id}, которой нет в реестре`);
+  }
+}
+
+// Перечень картинок: уникальный идентификатор, обязательные поля, страница основного текста.
+const firstTextPage = revision.entry.firstTextPage;
+const lastTextPage = firstTextPage + revision.entry.textPages - 1;
+const figureIds = new Set();
+for (const figure of sheet.figures) {
+  const at = `картинка ${figure?.id ?? '?'}`;
+  if (figureIds.has(figure?.id)) fail(`sheet.json: ${at} повторяется в перечне`);
+  figureIds.add(figure?.id);
+  for (const field of ['id', 'page', 'file', 'width', 'height', 'share', 'beside', 'above', 'below']) {
+    if (figure?.[field] === undefined) fail(`sheet.json: у картинки не заполнено поле ${field}`);
+  }
+  if (!Number.isInteger(figure.page) || figure.page < firstTextPage || figure.page > lastTextPage) {
+    fail(`sheet.json: ${at}: страница ${figure.page} вне основного текста ${firstTextPage}–${lastTextPage}`);
+  }
+}
+
+// Форматированные блоки по номеру блока оригинала: элементы с названиями пунктов; блок структуры
+// листа, в котором лежит строка цитаты записи, обязан совпадать границами с блоком текста ТЗ.
+const sheetByRange = new Map(sheet.blocks.map((block) => [`${block.first}:${block.last}`, block]));
+const origSheet = origBlocks.map((_, index) => {
+  const range = [...origByRange.entries()].find(([, at]) => at === index)?.[0];
+  const block = range ? sheetByRange.get(range) : undefined;
+  return block ? block.items.map((item) => item.type === 'heading' ? {
+    ...item,
+    title: headingTitle(item.section, revision.config.outlineTitles[`${source.partOf(block.first)}|${item.section}`], titleOf(revision, source, source.partOf(block.first), item.section), item.raw),
+  } : item) : [];
+});
+placed.forEach(({ line }, i) => {
+  const { first, last } = source.blockOf(line);
+  const block = sheet.blocks.find((item) => item.first <= line && line <= item.last);
+  if (!block || block.first !== first || block.last !== last) {
+    fail(`sheet.json: блок структуры листа строки ${line} (${block ? `${block.first}:${block.last}` : 'нет'}) не совпадает с блоком текста ТЗ ${first}:${last}`);
+  }
+  if (!quoteInItems(records[i].quote, origSheet[origKeys[i]])) {
+    // Цитата не находится в форматированном тексте — запись показывается обычным текстом блока.
+  }
+});
+
+// Привязка картинок: автоматическая по строкам рядом, ручная заменяет; у каждой привязанной
+// картинки есть место в блоке каждой её записи.
+let bindings;
+try {
+  bindings = bindFigures(sheet.figures, records.map((record, i) => ({ id: record.id, line: placed[i].line })), manual);
+} catch (error) {
+  fail(`Картинки ТЗ: ${error.message}`);
+}
+for (const figure of sheet.figures) {
+  if (!bindings.get(figure.id).size) {
+    fail(`Картинки ТЗ: ${figure.id} на стр. ${figure.page} не привязана ни к одной записи `
+      + `(строки текста над ней ${figure.above ?? '—'}, под ней ${figure.below ?? '—'}) — добавьте привязку в figures.manual.json`);
+  }
+}
+const origFigures = records.map(() => []);
+for (const figure of sheet.figures) {
+  for (const id of bindings.get(figure.id)) {
+    const index = records.findIndex((record) => record.id === id);
+    const place = figurePlace(figure, origSheet[origKeys[index]]);
+    if (!place) fail(`Картинки ТЗ: у картинки ${figure.id} нет места в блоке записи ${id} — ни рядом со строками, ни над ними, ни под ними`);
+    origFigures[index].push({ id: figure.id, place: place.place, line: place.line });
+  }
+}
+const plainRecords = records.filter((record, i) => !quoteInItems(record.quote, origSheet[origKeys[i]])).map((record) => record.id);
+
 writeFileSync(resolve(revision.dir, 'registry.json'), `${JSON.stringify(records, null, 1)}\n`);
-writeFileSync(resolve(revision.dir, 'orig.json'), `${JSON.stringify({ blocks: origBlocks, keys: origKeys }, null, 1)}\n`);
+writeFileSync(resolve(revision.dir, 'orig.json'), `${JSON.stringify({
+  blocks: origBlocks,
+  keys: origKeys,
+  sheet: origSheet,
+  plain: plainRecords,
+  figures: origFigures,
+}, null, 1)}\n`);
 
 // 5. Отчёт.
 const byClass = countBy(records, (r) => r.cls);
@@ -149,3 +259,10 @@ for (const item of dropped) console.log(`  ОТКЛОНЕНО ${item.file} №${
 for (const item of warnings) console.log(`  ЧИСЛО ${item.file} №${item.n} (${item.section}): ${item.text} | rule: ${item.rule} | цитата: «${item.quote.slice(0, 110)}»`);
 console.log(`Записано: ${resolve(revision.dir, 'registry.json')}`);
 console.log(`Оригинал: блоков ${origBlocks.length} (${(origBlocks.join('').length / 1024).toFixed(0)} КБ) → ${resolve(revision.dir, 'orig.json')}`);
+const withFigures = origFigures.filter((list) => list.length).length;
+const manualCount = Object.keys(manual).length;
+console.log(`Картинки ТЗ: ${sheet.figures.length}; записи с картинками: ${withFigures}; ручных привязок: ${manualCount}; обычный текст оригинала: ${plainRecords.length}${plainRecords.length ? ` (${plainRecords.join(', ')})` : ''}`);
+for (const figure of sheet.figures) {
+  const ids = [...bindings.get(figure.id)];
+  console.log(`  ${figure.id} стр. ${figure.page} → ${ids.length} ${ids.length === 1 ? 'запись' : 'записей'}: ${ids.join(', ')}`);
+}

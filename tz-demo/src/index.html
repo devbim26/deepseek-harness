@@ -261,10 +261,44 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .orig-modal[open] { display: flex; flex-direction: column; }
 .orig-modal::backdrop { background: rgba(15, 27, 45, .45); }
 .orig-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line); }
-/* pre наследует шрифт страницы: оригинал ТЗ читается обычным шрифтом, моноширинный здесь чужой. */
-.orig-text { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Текст оригинала наследует шрифт страницы: оригинал ТЗ читается обычным шрифтом, моноширинный здесь чужой. */
+.orig-text { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: inherit; font-size: 13px; line-height: 1.55; }
+.orig-text.is-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
 .orig-text mark { padding: 1px 0; border-radius: 3px; background: var(--accent-tint); color: var(--accent-strong); box-shadow: inset 2px 0 0 var(--accent); }
 .orig-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s5); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
+
+/* Полоса картинок в карточке записи: надпись со страницами и миниатюры высотой 88 px в ряд. */
+.fig-strip { display: grid; gap: var(--s2); }
+.fig-strip-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.fig-thumbs { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.fig-thumb { flex: none; height: 88px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: zoom-in; }
+.fig-thumb img { display: block; height: 88px; border-radius: inherit; }
+.fig-thumb:hover, .fig-thumb:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px var(--accent-tint); }
+
+/* Форматированный блок окна «Оригинал в ТЗ»: заголовки пунктов, подписи, абзацы и списки. */
+.orig-format { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: inherit; font-size: 13px; line-height: 1.55; }
+.orig-format .is-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.orig-heading { margin: var(--s4) 0 var(--s1); font-size: 14px; font-weight: 700; color: var(--ink); }
+.orig-heading:first-child { margin-top: 0; }
+.orig-label { margin: var(--s2) 0 var(--s1); font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.orig-format p { margin: 0 0 var(--s2); }
+.orig-format ul { margin: 0 0 var(--s2); padding-left: 20px; }
+.orig-format li { margin: 0 0 var(--s1); }
+.orig-format mark { padding: 1px 0; border-radius: 3px; background: var(--accent-tint); color: var(--accent-strong); box-shadow: inset 2px 0 0 var(--accent); }
+/* Обтекаемая картинка — справа от абзаца; ширина — доля листа, не уже 22 % и не шире 48 %. */
+.orig-fig-float { float: right; margin: 0 0 var(--s2) var(--s3); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: zoom-in; }
+.orig-fig-float img { display: block; max-width: 100%; border-radius: inherit; }
+/* Картинки между абзацами — рядом друг с другом. */
+.orig-fig-row { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s2); }
+.orig-fig-row button { padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: zoom-in; }
+.orig-fig-row img { display: block; max-height: 200px; border-radius: inherit; }
+
+/* Окно просмотра картинки: на весь экран с затемнением, картинка в исходном размере, вписанная в окно. */
+.figure-modal { width: calc(100vw - 32px); height: calc(100vh - 32px); max-width: none; max-height: none; padding: 0; border: 0; background: transparent; }
+.figure-modal::backdrop { background: rgba(15, 27, 45, .82); }
+.figure-modal .figure-box { display: grid; place-items: center; gap: var(--s3); width: 100%; height: 100%; padding: var(--s4); background: none; border: 0; cursor: zoom-out; }
+.figure-modal img { max-width: calc(100vw - 64px); max-height: calc(100vh - 140px); border-radius: var(--radius-sm); }
+.figure-modal figcaption { color: #d7e0ea; font-size: 13px; text-align: center; }
 
 /* Окно журнала прогонов собрано из классов окна «оригинала»: та же рамка, шапка и подвал; оно шире — в строке прогона три значения. */
 .log-modal { width: min(880px, calc(100vw - 48px)); }
@@ -680,8 +714,15 @@ body.col-drag { cursor: col-resize; user-select: none; }
     </div>
     <button type="button" class="btn btn-sm" data-action="close-original">Закрыть</button>
   </div>
-  <pre class="orig-text" id="orig-text"></pre>
+  <div class="orig-text" id="orig-text"></div>
   <div class="orig-foot"><span>Выделенное — дословная цитата записи реестра.</span><span>Esc — закрыть</span></div>
+</dialog>
+
+<dialog class="figure-modal" id="figure-dialog" aria-label="Картинка из ТЗ">
+  <figure class="figure-box" id="figure-box">
+    <img id="figure-img" alt="">
+    <figcaption id="figure-caption"></figcaption>
+  </figure>
 </dialog>
 
 <dialog class="orig-modal log-modal" id="log-dialog" aria-labelledby="log-title">
@@ -809,6 +850,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   let orig;
   let approvals;
   let outline;
+  let figures;
   let stats;
   let hero;
   let runOrder;
@@ -817,7 +859,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   let SEARCH_TEXT;
 
   function applyRevision() {
-    ({ parts, records, orig, approvals, outline } = revisions[state.tz]);
+    ({ parts, records, orig, approvals, outline, figures } = revisions[state.tz]);
     // Оглавление ТЗ: RECORD_PATH — путь записи: узел пункта и его родители до части.
     PARENT_KEY = new Map();
     const indexNodes = (nodes, parentKey) => {
@@ -1271,6 +1313,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
           </span>
         </div>
         <div class="quote" style="margin-top: var(--s2)">«${esc(r.quote)}»</div>
+        ${figureStripHtml(r)}
       </div>
       <dl class="props">
         <div><dt>Формулировка</dt><dd><b>${esc(r.short)}</b></dd></div>
@@ -1323,9 +1366,159 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const record = records.find((item) => item.id === id);
     if (!record) return;
     $('#orig-place').textContent = `${record.id} · ${tzLabel()} · ${placeLabel(record)}`;
-    $('#orig-text').innerHTML = originalHtml(record);
+    const text = $('#orig-text');
+    if (orig.plain.includes(record.id)) {
+      text.className = 'orig-text is-plain';
+      text.innerHTML = originalHtml(record);
+    } else {
+      text.className = 'orig-text';
+      text.innerHTML = formattedOriginalHtml(record);
+    }
     $('#orig-dialog').showModal();
-    $('#orig-text mark')?.scrollIntoView({ block: 'center' });
+    text.querySelector('mark')?.scrollIntoView({ block: 'center' });
+  }
+
+  // Картинка из перечня ревизии: { id, page, src }.
+  const figureInfo = (id) => figures.find((figure) => figure.id === id);
+
+  // Кнопка-картинка: в полосе карточки, в форматированном оригинале (обтекаемая — с долей листа).
+  function figureButton(entry, cls) {
+    const info = figureInfo(entry.id);
+    const width = cls === 'orig-fig-float'
+      ? ` style="width:${Math.min(48, Math.max(22, Math.round((info.share ?? 0.35) * 100)))}%"`
+      : '';
+    return `<button type="button" class="${cls}"${width} data-action="show-figure" data-id="${entry.id}" aria-label="Картинка из ТЗ, стр. ${info.page}. Открыть крупно"><img src="${info.src}" alt=""></button>`;
+  }
+
+  // Полоса картинок в карточке записи: страницы картинок по возрастанию и миниатюры высотой 88 px.
+  function figureStripHtml(record) {
+    const entries = orig.figures[records.indexOf(record)] ?? [];
+    if (!entries.length) return '';
+    const pages = [...new Set(entries.map((entry) => figureInfo(entry.id).page))].sort((a, b) => a - b);
+    return `
+      <div class="fig-strip">
+        <span class="fig-strip-label">Картинки в ТЗ · стр. ${pages.join(', ')}</span>
+        <div class="fig-thumbs">${entries.map((entry) => figureButton(entry, 'fig-thumb')).join('')}</div>
+      </div>`;
+  }
+
+  // Форматированный блок окна «Оригинал в ТЗ»: заголовки пунктов, подписи, абзацы и списки —
+  // элементы sheet.json; картинки записи на местах с листа; цитата выделена по всему тексту,
+  // в том числе переходящей из абзаца в абзац.
+  function formattedOriginalHtml(record) {
+    const items = orig.sheet[orig.keys[records.indexOf(record)]];
+    const recordFigures = orig.figures[records.indexOf(record)] ?? [];
+    // Пометки выделения: нормализованный текст элементов с картой позиций.
+    const markFrom = new Map();
+    const quote = normMap(record.quote).text;
+    if (quote) {
+      let at = 0;
+      const positions = [];
+      for (const [index, item] of items.entries()) {
+        if (item.type === 'heading') continue;   // у заголовка нет текста требования
+        const map = normMap(item.text);
+        positions.push({ index, map, at });
+        at += map.text.length;
+      }
+      const full = positions.map(({ map }) => map.text).join('');
+      const start = full.indexOf(quote);
+      if (start >= 0) {
+        for (const { index, map, at: base } of positions) {
+          const from = Math.max(start - base, 0);
+          const to = Math.min(start + quote.length - base, map.text.length);
+          if (from < to) markFrom.set(index, [from, to]);
+        }
+      }
+    }
+    const marked = (index, text) => {
+      const map = normMap(text);
+      const range = markFrom.get(index);
+      if (!range) return esc(text);
+      const from = map.at[range[0]] ?? text.length;
+      const to = (map.at[range[1] - 1] ?? text.length - 1) + 1;
+      return `${esc(text.slice(0, from))}<mark>${esc(text.slice(from, to))}</mark>${esc(text.slice(to))}`;
+    };
+    const html = [];
+    let listOpen = false;
+    // Ряды картинок не разрывают список: отложенный ряд выходит после закрытия списка.
+    const pendingRows = [];
+    const flushRows = () => {
+      for (const row of pendingRows.splice(0)) html.push(row);
+    };
+    const closeList = () => {
+      if (listOpen) {
+        html.push('</ul>');
+        listOpen = false;
+      }
+      flushRows();
+    };
+    const addRow = (rowHtml) => {
+      if (listOpen) pendingRows.push(rowHtml);
+      else html.push(rowHtml);
+    };
+    for (const [index, item] of items.entries()) {
+      if (item.type === 'heading') {
+        closeList();
+        html.push(`<h4 class="orig-heading">${item.title ? `${esc(item.section)} · ${esc(item.title)}` : esc(item.section)}</h4>`);
+        continue;
+      }
+      if (item.type === 'label') {
+        closeList();
+        html.push(`<div class="orig-label">${marked(index, item.text)}</div>`);
+        continue;
+      }
+      const before = recordFigures.filter((entry) => entry.place === 'before' && entry.line === item.lines[0]);
+      if (before.length) {
+        addRow(`<div class="orig-fig-row">${before.map((entry) => figureButton(entry, '')).join('')}</div>`);
+      }
+      const float = recordFigures.find((entry) => entry.place === 'float' && entry.line === item.lines[0]);
+      const bullet = item.bullet && /^[-•·](?!\d)/.test(item.text);
+      const text = bullet ? item.text.replace(/^[-•·]\s*/, '') : item.text;
+      let mark;
+      if (bullet) {
+        // Пометка считается по полному тексту элемента; у элемента списка маркер не показывается.
+        const fullMap = normMap(item.text);
+        const range = markFrom.get(index);
+        const prefix = item.text.length - text.length;
+        if (range) {
+          const from = Math.max((fullMap.at[range[0]] ?? 0) - prefix, 0);
+          const to = Math.max((fullMap.at[range[1] - 1] ?? item.text.length - 1) + 1 - prefix, from);
+          mark = `${esc(text.slice(0, from))}<mark>${esc(text.slice(from, to))}</mark>${esc(text.slice(to))}`;
+        } else {
+          mark = esc(text);
+        }
+      } else {
+        mark = marked(index, text);
+      }
+      if (bullet) {
+        if (!listOpen) {
+          html.push('<ul>');
+          listOpen = true;
+        }
+        html.push(`<li>${mark}</li>`);
+      } else {
+        closeList();
+        html.push(`<p>${float ? figureButton(float, 'orig-fig-float') : ''}${mark}</p>`);
+      }
+      const after = recordFigures.filter((entry) => entry.place === 'after' && entry.line === item.lines[0]);
+      if (after.length) {
+        addRow(`<div class="orig-fig-row">${after.map((entry) => figureButton(entry, '')).join('')}</div>`);
+      }
+    }
+    closeList();
+    return html.join('');
+  }
+
+  // Окно просмотра картинки: открывается из карточки и из окна «Оригинал в ТЗ»; фокус возвращается
+  // на открывшую кнопку.
+  let figureOpener = null;
+  function showFigure(id, opener) {
+    const info = figureInfo(id);
+    if (!info) return;
+    figureOpener = opener ?? document.activeElement;
+    $('#figure-img').src = info.src;
+    $('#figure-caption').textContent = `Картинка из ТЗ · стр. ${info.page}`;
+    $('#figure-dialog').showModal();
   }
 
   function resetFilters() {
@@ -1817,6 +2010,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         'show-log': () => { renderLog(); $('#log-dialog').showModal(); },
         'close-log': () => $('#log-dialog').close(),
         'toggle-log-run': () => { state.logOpen = state.logOpen === Number(value) ? null : Number(value); renderLog(); },
+        'show-figure': () => showFigure(id, action),
+        'close-figure': () => $('#figure-dialog').close(),
         'add-shown': addShown,
         'toggle-package': () => togglePackage(id),
       };
@@ -1885,6 +2080,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       if (event.target === event.currentTarget) event.currentTarget.close();
     });
   }
+
+  // Окно просмотра картинки: клик в любом месте закрывает, фокус возвращается на открывшую кнопку.
+  $('#figure-box').addEventListener('click', () => $('#figure-dialog').close());
+  $('#figure-dialog').addEventListener('close', () => {
+    figureOpener?.focus();
+    figureOpener = null;
+  });
 
   document.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;

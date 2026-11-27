@@ -541,3 +541,58 @@ export function suggestLines(quote, rows) {
     .sort((a, b) => b.score - a.score || a.line - b.line)
     .slice(0, 3);
 }
+
+/**
+ * Привязка картинок ТЗ к записям реестра — правило проекта «картинки ТЗ», раздел 5.1: картинка,
+ * стоящая рядом с текстом требований, привязывается к записям, у которых цитата начинается на
+ * одной из этих строк; ручная запись из figures.manual.json заменяет автоматическую привязку.
+ * records — [{ id, line }], line — строка начала цитаты; manual — { id картинки: [id записей] }.
+ * Возвращает Map: идентификатор картинки → множество идентификаторов записей.
+ */
+export function bindFigures(figures, records, manual = {}) {
+  const bindings = new Map(figures.map((figure) => [figure.id, new Set()]));
+  for (const { id, line } of records) {
+    for (const figure of figures) {
+      if (figure.beside.includes(line)) bindings.get(figure.id).add(id);
+    }
+  }
+  for (const [figureId, ids] of Object.entries(manual)) {
+    if (!bindings.has(figureId)) {
+      throw new Error(`figures.manual.json: картинки ${figureId} нет в перечне sheet.json`);
+    }
+    bindings.set(figureId, new Set(ids));
+  }
+  return bindings;
+}
+
+/**
+ * Место картинки в блоке записи — раздел 4 проекта «картинки ТЗ»: обтекаемая текстом стоит
+ * справа от абзаца (float), остальные — после абзаца над ними (after) или до абзаца под ними
+ * (before); line — первая строка абзаца, к которому картинка относится. items — элементы блока;
+ * null — места в этом блоке нет.
+ */
+export function figurePlace(figure, items) {
+  const paragraphs = items.filter((item) => item.type === 'p');
+  const floated = paragraphs.find((item) => item.lines.some((line) => figure.beside.includes(line)));
+  if (floated) return { place: 'float', line: floated.lines[0] };
+  const after = paragraphs.find((item) => figure.above !== null && item.lines.includes(figure.above));
+  if (after) return { place: 'after', line: after.lines[0] };
+  const before = paragraphs.find((item) => figure.below !== null && item.lines.includes(figure.below));
+  if (before) return { place: 'before', line: before.lines[0] };
+  return null;
+}
+
+/**
+ * Находится ли цитата в форматированном тексте блока — по абзацам (вместе с пунктами списка),
+ * той же нормализацией, что проверяет дословность цитат в реестре. Подписи строк таблицы и
+ * заголовки пунктов не ищутся: цитата записи — текст требования, а запись, чья цитата склеена
+ * из левой колонки и текста (подпись со значением), показывается обычным текстом блока.
+ */
+export function quoteInItems(quote, items) {
+  const text = normalize(items.filter((item) => item.type === 'p').map((item) => item.text).join(' '));
+  return text.includes(normalize(quote));
+}
+
+/** Название пункта заголовка блока: оглавление реестра, затем название по записи, затем обрывки левой колонки. */
+export const headingTitle = (section, outlineTitle, recordTitle, raw) =>
+  [outlineTitle, recordTitle, raw].find((value) => typeof value === 'string' && value.trim()) ?? '';
