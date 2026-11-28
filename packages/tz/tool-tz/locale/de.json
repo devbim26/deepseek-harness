@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "TZ-Anforderungssuche",
+    "description": "Durchsucht das Revisionsregister technischer Anforderungen (TZ), damit der Agent Anforderungs-IDs, Adressen und wörtliche Zitate nennt."
+  }
+}

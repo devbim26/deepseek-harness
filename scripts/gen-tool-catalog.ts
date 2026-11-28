@@ -80,6 +80,7 @@ import * as StagehandBrowserTools from '@deepseek-ai/dsh-experimental-browser-us
 import TeamService from '@deepseek-ai/dsh-agent-team'
 import * as ToolTeam from '@deepseek-ai/dsh-tool-agent-team'
 import * as ToolTodo from '@deepseek-ai/dsh-tool-todo'
+import * as ToolTz from '@deepseek-ai/dsh-tool-tz'
 import type PluginManager from '@deepseek-ai/dsh-plugin-manager'
 import * as PluginManagerTools from '@deepseek-ai/dsh-plugin-manager/tools'
 import type PluginMarket from '@deepseek-ai/dsh-plugin-market'
@@ -754,6 +755,20 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-tz',
+    dir: 'tool-tz',
+    source: 'packages/tz/tool-tz/src/index.ts',
+    requires: ['ctx.tools'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      // Schema harvest never reads the registry: the load is lazy at the first
+      // call, so a nonexistent harvest path registers the schema unchanged.
+      await ctx.plugin(ToolTz, { registryPath: '.tmp/tool-catalog/tz-registry/registry.json' })
+    },
+    note:
+      'tz_search reads one revision registry file named by config. `registryPath` is required with no default, so the catalog states its choice: a harvest placeholder path; a deployment names its own file (the client site takes TZ_REGISTRY_PATH with a repository default).',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-working-directory',

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "TZ requirement search",
+    "description": "Searches the technical requirements (TZ) revision registry so the agent cites requirement IDs, addresses, and verbatim quotes."
+  }
+}

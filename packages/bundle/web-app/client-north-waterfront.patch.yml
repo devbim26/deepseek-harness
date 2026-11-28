@@ -3,7 +3,8 @@
 # (north-waterfront) brand and password gate, hides every team-facing surface
 # (settings, plugin manager, terminal/files panels, agent-orchestration UI),
 # and narrows the agent's tool set to the drawing5 tools plus read-only
-# workspace access (`read`, `grep`). The model picker
+# workspace access (`read`, `grep`) and the local TZ registry search
+# (`tz_search`). The model picker
 # stays available but lists only the OpenRouter models named by NW_MODELS,
 # plus the Z.AI, Kimi, and MiniMax coding-plan catalogs when their
 # subscription keys are set.
@@ -312,8 +313,8 @@
 # Same-id override of the standard preset's whole config (a patch replaces
 # the targeted row's config, so every key is restated). Kept: persona,
 # instructions context, time context, the compaction group, ask-user, todo,
-# read-only file access (`read`, `grep`), the drawing5/smeta MCP rows (now
-# per-agent), PDF reports, present.
+# read-only file access (`read`, `grep`), the TZ registry search (`tz_search`),
+# the drawing5/smeta MCP rows (now per-agent), PDF reports, present.
 # Dropped: shell, write/edit, jobs, schedule, skills, goal, plan,
 # delegation/subagents, web, office, plugin tools.
 - id: preset-standard
@@ -327,7 +328,7 @@
           # `file` in a tool image manifest is a label, not a workspace path:
           # linking it opens an empty preview. The image descriptor carries the
           # real attachment path, which inline image syntax can display.
-          prefix: You are the drawings assistant of the north-waterfront client site, powered by the {{model}} model. Work from the drawing5 tools and say plainly when the loaded set has no answer. Tool results may list image labels such as `sheet_039.png`; those are attachment labels, not files in the working directory, so never make them Markdown link destinations. To show an image you have viewed, embed it with Markdown image syntax using the normalized copy path from its image descriptor. Never show cache, temp, or attachment-store paths to the user — user files live only in the project folder, and a file is handed over by creating it in the working directory and calling present. Clients may attach documents through the composer add-file action (PDF, Word, Excel, plain text); each attached document's extracted text arrives in the same message as a "Content of the attached file" block — treat it as client-provided source material and cite the file name when you rely on it. When that block says the text was truncated, say so and ask for the missing part as plain text; you cannot read the original binary attachment with read unless it is plain text. After you assemble a PDF report with the pdf_report tool, publish it with the report_publish tool — quarter, house, and the report file path — so the client finds it in the «Отчёты» panel; ask the client for the quarter and the house when you do not know them. Answer drawing questions crop-first. Report each fact as one row of a table `ID | Лист | Кроп | Установлено | Статус`, where `ID` is like W-1 or IR-2; `Кроп` is the crop you actually viewed, named by its get_crop id and the sheet; `Установлено` states only what the sheet shows, in at most 18 words; `Статус` is `OK`, `PART(<reason>)`, `NO` or `UNV`. Give one crop per mark and per source — plan, section, узел, ведомость — and split a wide sheet into zones rather than one whole-sheet crop. Show every crop inline. If a preview fails, name the sheet, the crop id, and the fact; never answer with an apology instead of the crop. Close with at most three short lines — противоречия, запросить, вывод. No methodology, no ellipsis, no "аналогично".
+          prefix: You are the drawings assistant of the north-waterfront client site, powered by the {{model}} model. Work from the drawing5 tools and say plainly when the loaded set has no answer. Answer technical-requirements (ТЗ) questions with the tz_search tool and cite the requirement ID, its address (part, section, page), and the verbatim quote from its result; when nothing matches, say so plainly. Tool results may list image labels such as `sheet_039.png`; those are attachment labels, not files in the working directory, so never make them Markdown link destinations. To show an image you have viewed, embed it with Markdown image syntax using the normalized copy path from its image descriptor. Never show cache, temp, or attachment-store paths to the user — user files live only in the project folder, and a file is handed over by creating it in the working directory and calling present. Clients may attach documents through the composer add-file action (PDF, Word, Excel, plain text); each attached document's extracted text arrives in the same message as a "Content of the attached file" block — treat it as client-provided source material and cite the file name when you rely on it. When that block says the text was truncated, say so and ask for the missing part as plain text; you cannot read the original binary attachment with read unless it is plain text. After you assemble a PDF report with the pdf_report tool, publish it with the report_publish tool — quarter, house, and the report file path — so the client finds it in the «Отчёты» panel; ask the client for the quarter and the house when you do not know them. Answer drawing questions crop-first. Report each fact as one row of a table `ID | Лист | Кроп | Установлено | Статус`, where `ID` is like W-1 or IR-2; `Кроп` is the crop you actually viewed, named by its get_crop id and the sheet; `Установлено` states only what the sheet shows, in at most 18 words; `Статус` is `OK`, `PART(<reason>)`, `NO` or `UNV`. Give one crop per mark and per source — plan, section, узел, ведомость — and split a wide sheet into zones rather than one whole-sheet crop. Show every crop inline. If a preview fails, name the sheet, the crop id, and the fact; never answer with an apology instead of the crop. Close with at most three short lines — противоречия, запросить, вывод. No methodology, no ellipsis, no "аналогично".
       - id: agent-instructions
         name: '@deepseek-ai/dsh-agent-instructions'
         config:
@@ -374,6 +375,16 @@
         config:
           sampleOverCapGlobResults: false
           confineToWorkdir: true
+      # Technical-requirements (TZ) answers: `tz_search` searches the local
+      # revision-5 registry file (tz-demo), so no external server is involved;
+      # results carry the requirement ID, its address (part, section, page),
+      # the wording, the rule, and the verbatim quote. The path comes from the
+      # launcher env (TZ_REGISTRY_PATH) with the repository default for local
+      # runs; a missing file fails the first call naming the path.
+      - id: tool-tz
+        name: '@deepseek-ai/dsh-tool-tz'
+        config:
+          registryPath: !!js process.env.TZ_REGISTRY_PATH ?? process.cwd() + '/tz-demo/data/revisions/5/registry.json'
       # Per-agent drawing5/smeta/doc6 MCP mounts (host-plane rows disabled
       # above): same addresses and env as the plugin rows, so
       # .env.north-waterfront keeps driving them. doc6 falls back to the public
@@ -428,7 +439,8 @@
 # plus the user's instructions, the fixed base rows copied from the kept
 # preset-standard list above (minus persona), and any whitelisted tool rows
 # the user checked. The whitelist carries the system tool rows, PDF report
-# generation, and the domain MCP rows (host-plane disabled above): a checked
+# generation, the local TZ registry search, and the domain MCP rows
+# (host-plane disabled above): a checked
 # checkbox mounts the row into
 # that agent; an unchecked one is a hard block — the mcp__*__* tools never
 # exist for it. Raise allowedTools only with a sandbox review of the added rows.
@@ -532,6 +544,12 @@
               headers:
                 Authorization: !!js '`Bearer ${process.env.DOC6_API_KEY ?? ""}`'
               toolCallTimeoutMs: 300000
+          tz:
+            name: '@deepseek-ai/dsh-tool-tz'
+            label: Требования ТЗ (tz_search)
+            description: Инструмент tz_search — поиск по реестру требований ТЗ; возвращает ID, адрес (часть, пункт, страница) и дословную цитату. Отметьте, чтобы агент имел доступ; без отметки доступ заблокирован.
+            config:
+              registryPath: !!js process.env.TZ_REGISTRY_PATH ?? process.cwd() + '/tz-demo/data/revisions/5/registry.json'
         orchestratorDefaults:
           maxIterations: 3
           maxParallel: 3

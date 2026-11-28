@@ -527,6 +527,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-typert-loader` | yes | Loader integration for generated Typert package contributions |
 
+## tz
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-tool-tz` | yes | Model-facing tz_search tool over a technical-requirements (TZ) revision registry file: substring search returning ID, address, wording, rule, and verbatim quote |
+
 ## web
 
 | Package | Config | Description |

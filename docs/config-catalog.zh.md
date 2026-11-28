@@ -4953,6 +4953,23 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-todo -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-tz -->
+<a id="deepseek-aidsh-tool-tz"></a>
+
+## `@deepseek-ai/dsh-tool-tz`
+
+- `inject`: `tools`
+- `source`: [`packages/tz/tool-tz/src/index.ts:27`](../packages/tz/tool-tz/src/index.ts)
+
+```ts config-catalog
+/** Plugin config: путь к файлу реестра ревизии ТЗ, задаётся композицией деплоя. */
+export interface Config {
+  /** Абсолютный или относительный путь к `registry.json` реестра одной ревизии; манифест `tz-revisions.json` ищется рядом. */
+  registryPath: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-tz -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-web -->
 <a id="deepseek-aidsh-tool-web"></a>
 

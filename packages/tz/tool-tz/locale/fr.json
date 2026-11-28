@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Recherche d'exigences TZ",
+    "description": "Interroge le registre des révisions d'exigences techniques (TZ) pour que l'agent cite les ID, les adresses et les citations verbatim."
+  }
+}
