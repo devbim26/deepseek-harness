@@ -10,7 +10,7 @@ import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
-const OUTPUT = resolve(DEMO, 'NW-ТЗ-автопроверка.html');
+const OUTPUT = resolve(DEMO, 'TZ-control.html');
 const MARKER = '/*__DATA__*/';
 const VERDICTS = Object.freeze(['pass', 'fail', 'na']);
 const fail = (message) => {

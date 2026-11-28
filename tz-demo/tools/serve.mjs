@@ -8,7 +8,7 @@ import { ROOT } from './lib.mjs';
 
 const PORT = Number(process.env.PORT ?? 8765);
 const DEMO = resolve(ROOT, 'tz-demo');
-const INDEX = resolve(DEMO, 'NW-ТЗ-автопроверка.html');
+const INDEX = resolve(DEMO, 'TZ-control.html');
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',

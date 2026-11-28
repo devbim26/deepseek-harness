@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NW · От ТЗ к автопроверке — демо</title>
+<title>NW · TZ control — демо</title>
 <link rel="icon" href="data:,">
 <style>
 :root {
@@ -474,7 +474,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <span class="brand-mark" aria-hidden="true">NW</span>
     <span class="brand-name">Северный берег</span>
     <span class="brand-sep" aria-hidden="true"></span>
-    <span class="brand-product">Проверка проекта по ТЗ</span>
+    <span class="brand-product">TZ control</span>
   </div>
   <nav class="stepper" id="stepper" aria-label="Экраны демо"></nav>
   <button type="button" class="btn btn-sm log-button" id="log-button" data-action="show-log" aria-haspopup="dialog"></button>
@@ -748,7 +748,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
 
   // Открытый шаблон: данных реестра в нём нет, показываем, где собранная страница.
   if (typeof DATA === 'undefined') {
-    document.body.innerHTML = '<main><div class="panel template-note"><p><b>Это шаблон демо — данных реестра в нём нет.</b></p><p class="note">Рабочая страница собирается в <code>tz-demo/NW-ТЗ-автопроверка.html</code> командой <code>node tz-demo/tools/build.mjs</code>. Её и нужно открывать.</p></div></main>';
+    document.body.innerHTML = '<main><div class="panel template-note"><p><b>Это шаблон демо — данных реестра в нём нет.</b></p><p class="note">Рабочая страница собирается в <code>tz-demo/TZ-control.html</code> командой <code>node tz-demo/tools/build.mjs</code>. Её и нужно открывать.</p></div></main>';
     return;
   }
 
