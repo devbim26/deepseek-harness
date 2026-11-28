@@ -320,7 +320,8 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .log-short { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Экран «Проверки» */
-.checks-screen { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: var(--s4); height: 100%; }
+/* Колонка на flex, а не на grid: у скрытой панели пакета не остаётся пустой строки с двойным зазором. */
+.checks-screen { display: flex; flex-direction: column; gap: var(--s4); height: 100%; }
 .run-status { padding: var(--s4) var(--s5); }
 .run-idle { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
 .run-live { display: grid; gap: var(--s3); }
@@ -340,11 +341,71 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .tab { padding: 6px 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; }
 .tab:hover { background: var(--surface); }
 .tab[aria-selected="true"] { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
-/* Ряд над результатами: слева вкладки, справа полоса пакета. На 1536 px полоса встаёт в ряд с вкладками (786 + 497 из 1472 px), и экран после прогона не прокручивается. */
+/* Ряд вкладок-фильтров последнего прогона; высота стабильна и без вкладок — до первого прогона. */
 .results-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); min-height: 34px; }
-.package-strip { display: inline-flex; align-items: center; gap: var(--s2); margin-left: auto; white-space: nowrap; }
-.package-strip[hidden] { display: none; }
-.results { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+/* Состав пакета: записи видны сразу после отметки в «Реестре», без прогона; кнопка в строке убирает запись. */
+.package-panel[hidden] { display: none; }
+.package-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.package-head h3 { margin: 0; font-size: 14px; }
+.package-actions { display: flex; gap: var(--s2); margin-left: auto; }
+.package-list { max-height: min(40vh, 480px); overflow: auto; }
+.pkg-row { border-bottom: 1px solid var(--line); }
+.pkg-row:last-child { border-bottom: 0; }
+/* Верхняя линия строки: запись, правило, статус, действия. */
+.pkg-line { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) 210px auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); }
+.pkg-actions { display: flex; gap: var(--s2); justify-content: flex-end; }
+/* Метки записи в названии: домен и согласование. */
+.pkg-tags { display: inline-flex; gap: 6px; margin-top: 4px; }
+/* Статус записи в строке пакета: вердикт с временем в одну линию и полоса статуса; полоса пульсирует, пока идёт проверка. */
+.pkg-status { display: grid; gap: 4px; }
+.pkg-status-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pkg-time { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pkg-bar { width: 100%; }
+.pkg-bar .seg-run { background: var(--accent); animation: pkg-run .9s ease-in-out infinite alternate; }
+@keyframes pkg-run { from { opacity: .35; } to { opacity: 1; } }
+/* Блок доказательства под строкой: факт, доказательство и отчёт по записи; появляется после прогона. */
+.pkg-proof { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); padding: var(--s2) var(--s4) var(--s3); background: var(--bg); border-top: 1px dashed var(--line); }
+.pkg-proof-main { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); flex: 1; min-width: 0; }
+.pkg-fact { min-width: 0; overflow-wrap: anywhere; }
+.pkg-fact small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); margin-bottom: 2px; }
+.pkg-fact b { font-weight: 600; }
+.pkg-fact.is-evidence { flex: 1 1 300px; font-size: 13px; color: var(--ink-2); }
+.pkg-proof-actions { display: flex; gap: var(--s2); margin-left: auto; }
+/* Отчёт о проверке записи: таблица «метка — значение» и печать — в PDF уходит только отчёт. */
+.report-body { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-size: 13px; line-height: 1.5; }
+.report-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.report-row:last-child { border-bottom: 0; }
+.report-row small { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); padding-top: 2px; }
+.report-row > div { min-width: 0; overflow-wrap: anywhere; }
+.report-row .is-mono { font-family: var(--mono); font-size: 12px; }
+/* Сводка по прогону: плитки статусов и таблица записей прогона. */
+.summary-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.summary-tiles .summary-tile b { font-size: 24px; }
+.summary-table { width: 100%; margin-top: var(--s4); border-collapse: collapse; }
+.summary-table th, .summary-table td { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: top; }
+.summary-table thead th { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.summary-table td.id { font-family: var(--mono); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.summary-table td.time { font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-3); white-space: nowrap; }
+.summary-table td.place { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.summary-table .verdict { justify-self: start; }
+.summary-heading { margin: var(--s4) 0 var(--s2); font-size: 14px; font-weight: 700; }
+/* Печать: в PDF уходит только одно окно — отчёт или сводка; body отмечает, что печатается. */
+@media print {
+  body[data-print="report"] > *:not(#report-dialog),
+  body[data-print="summary"] > *:not(#summary-dialog) { display: none !important; }
+  body[data-print="report"] #report-dialog,
+  body[data-print="summary"] #summary-dialog { display: block !important; position: static; inset: auto; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
+  body[data-print="report"] #report-dialog .orig-foot,
+  body[data-print="summary"] #summary-dialog .orig-foot { display: none; }
+  /* Кнопки шапки — действия на экране; в PDF им не место. */
+  body[data-print="report"] #report-dialog .head-actions,
+  body[data-print="summary"] #summary-dialog .head-actions { display: none; }
+  /* Без фона плитки в PDF не читаются: рамка вместо заливки. */
+  body[data-print="summary"] .summary-tile { border: 1px solid var(--line-strong); }
+}
+.pkg-id { display: grid; justify-items: start; gap: 2px; }
+.pkg-id small { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.results { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .res-row { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
 .res-row:last-child { border-bottom: 0; }
 .res-verdict { display: grid; justify-items: start; gap: 2px; }
@@ -445,7 +506,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .reg-row { grid-template-columns: 84px 26px minmax(0, 1fr); }
   .reg-meta { display: none; }
   .chip { padding-inline: 10px; }
-  /* Уже 1400 px разбивка по классам уходит в подсказку метки: на 1280 px свободно 414 px, полоса с разбивкой — 497 px. */
+  /* Уже 1400 px разбивка по классам скрывается: шапка панели пакета и без неё занимает строку. */
   .package-breakdown { display: none; }
 }
 @media (max-width: 1180px) {
@@ -465,6 +526,9 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .example-arrow { display: none; }
   .res-row { grid-template-columns: 132px minmax(0, 1fr) auto; }
   .res-row .res-rule, .res-row .res-evidence { display: none; }
+  .pkg-line { grid-template-columns: 132px minmax(0, 1fr) 170px auto; }
+  .pkg-line .pkg-rule { display: none; }
+  .pkg-proof-actions { margin-left: 0; }
   .appr-row { grid-template-columns: 48px minmax(0, 1fr); }
 }</style>
 </head>
@@ -589,18 +653,18 @@ body.col-drag { cursor: col-resize; user-select: none; }
       <div class="screen-head">
         <div>
           <p class="eyebrow" id="checks-eyebrow">Автопроверки</p>
-          <h2>Прогон по всему реестру или по пакету</h2>
-          <p class="desc">Полный прогон идёт по всему реестру, пакетный — по записям, отмеченным в «Реестре». Список и сводка показывают последний прогон.</p>
+          <h2>Прогон по пакету или по одной записи</h2>
+          <p class="desc">Пакетный прогон идёт по записям, отмеченным в «Реестре», единичный — по одной записи пакета: состав пакета виден и правится здесь сразу. Список и сводка показывают последний прогон.</p>
         </div>
         <div class="head-actions">
-          <button type="button" class="btn" id="package-run-button" data-action="run-package">Проверить пакет (0)</button>
-          <button type="button" class="btn btn-primary" id="run-button" data-action="run">Проверить всё</button>
+          <button type="button" class="btn" id="run-summary-button" data-action="show-summary" disabled>Сводка по прогону</button>
+          <button type="button" class="btn btn-primary" id="package-run-button" data-action="run-package">Проверить пакет (0)</button>
         </div>
       </div>
       <div class="panel run-status" id="run-status"></div>
+      <div class="panel package-panel" id="package-panel" hidden></div>
       <div class="results-toolbar">
         <div class="tabs" id="result-tabs" role="tablist" aria-label="Фильтр результатов"></div>
-        <div class="package-strip" id="package-strip" hidden></div>
       </div>
       <div class="results" id="results"></div>
     </div>
@@ -734,7 +798,37 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <button type="button" class="btn btn-sm" data-action="close-log">Закрыть</button>
   </div>
   <div class="log-list" id="log-list"></div>
-  <div class="orig-foot"><span>Прогон — полный по реестру или по пакету из «Реестра». Клик по строке показывает записи прогона.</span><span>Esc — закрыть</span></div>
+  <div class="orig-foot"><span>Прогон идёт по пакету из «Реестра» или по одной его записи. Клик по строке показывает записи прогона.</span><span>Esc — закрыть</span></div>
+</dialog>
+
+<dialog class="orig-modal" id="report-dialog" aria-labelledby="report-title">
+  <div class="orig-head">
+    <div>
+      <h3 id="report-title">Отчёт о проверке</h3>
+      <div class="detail-place" id="report-place"></div>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-sm btn-primary" data-action="print-report" data-id="">Скачать PDF</button>
+      <button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button>
+    </div>
+  </div>
+  <div class="report-body" id="report-body"></div>
+  <div class="orig-foot"><span>Отчёт можно распечатать или сохранить в PDF — печать разворачивает отчёт на весь лист.</span><span>Esc — закрыть</span></div>
+</dialog>
+
+<dialog class="orig-modal" id="summary-dialog" aria-labelledby="summary-title">
+  <div class="orig-head">
+    <div>
+      <h3 id="summary-title">Сводка по прогону</h3>
+      <div class="detail-place" id="summary-place"></div>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-sm btn-primary" data-action="print-summary">Скачать PDF</button>
+      <button type="button" class="btn btn-sm" data-action="close-summary">Закрыть</button>
+    </div>
+  </div>
+  <div class="report-body" id="summary-body"></div>
+  <div class="orig-foot"><span>Сводка показывает последний прогон — пакетный или единичную проверку.</span><span>Esc — закрыть</span></div>
 </dialog>
 
 <script>
@@ -780,7 +874,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     E: 'Заключение эксперта',
   };
   const ROUTE_TEXT = { approval: 'Согласование с Заказчиком', manual: 'Заключение эксперта' };
-  const RUN_KIND = { full: 'Полный прогон', package: 'Пакет' };
+  const RUN_KIND = { package: 'Пакет', single: 'Единичная проверка' };
   const SCREENS = [
     { id: 'overview', label: 'Обзор' },
     { id: 'approach', label: 'Подход' },
@@ -1024,8 +1118,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     const machineRecs = records.filter(isMachineRecord);
     const providedRecs = machineRecs.filter((record) => houseDomainSet.has(record.domain));
     const missingCount = machineRecs.length - providedRecs.length;
-    // Считаются записи последнего прогона: после пакетного — только записи пакета, до прогона и после полного — все.
-    const scoped = (record) => state.run.kind !== 'package' || state.run.ids.has(record.id);
+    // Считаются записи последнего прогона: пакетного — записи пакета, единичного — одна запись.
+    const scoped = (record) => state.run.ids.has(record.id);
     const countedRecs = providedRecs.filter(scoped);
     const passCount = countedRecs.filter((record) => record.demo?.verdict === 'pass').length;
     const failCount = countedRecs.filter((record) => record.demo?.verdict === 'fail').length;
@@ -1040,9 +1134,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     const eRecs = records.filter((record) => record.cls === 'E');
     const machineText = !done
       ? `выполнено 0; осталось ${machineRecs.length}: ${providedRecs.length} готовы к проверке, ${missingCount} без комплектов`
-      : state.run.kind === 'package'
-        ? `выполнено ${countedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${machineRecs.length - countedRecs.length}: ${readyCount} готовы к проверке, ${missingCount} без комплектов`
-        : `выполнено ${providedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${missingCount} без комплектов`;
+      : `выполнено ${countedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${machineRecs.length - countedRecs.length}: ${readyCount} готовы к проверке, ${missingCount} без комплектов`;
     const routes = [
       { label: 'Машина · классы A–C', total: machineRecs.length, text: machineText, attrs: 'data-go="checks"' },
       { label: 'Согласования · класс D', total: dRecs.length, text: `выполнено ${dDone}; осталось ${dRecs.length - dDone}: ${dProgress} в работе, ${dPending} ожидают, ${dOut} вне чек-листа`, attrs: 'data-go="approvals"' },
@@ -1072,8 +1164,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     }).join('');
     const runState = state.run.status === 'running' ? 'Идёт проверка…'
       : !done ? 'Прогон ещё не запускался'
-      : state.run.kind === 'package' ? `Прогон завершён · пакет из ${state.run.order.length} ${state.run.order.length === 1 ? 'записи' : 'записей'}`
-      : 'Прогон завершён · полный';
+      : state.run.kind === 'single' ? 'Прогон завершён · одна запись'
+      : `Прогон завершён · пакет из ${state.run.order.length} ${state.run.order.length === 1 ? 'записи' : 'записей'}`;
     $('#dash-panel').innerHTML = `
       <div class="dash-head">
         <div><h2>Проверки по дому ${esc(houseOf().name)}</h2><p class="dash-state">${runState}</p></div>
@@ -1527,11 +1619,11 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     renderRegistry();
   }
 
-  // Пакет показан на «Реестре» и «Проверках»: после изменения перерисовываются активный экран «Реестра», кнопки запуска и полоса пакета.
+  // Пакет показан на «Реестре» и «Проверках»: после изменения перерисовываются активный экран «Реестра», кнопки запуска и состав пакета.
   function renderPackage() {
     if (state.screen === 'registry') renderRegistry();
     renderRunButtons();
-    renderPackageStrip();
+    renderPackagePanel();
   }
 
   // Фильтр чипа пакета снимается с опустевшим пакетом: иначе список «Реестра» остался бы пустым.
@@ -1556,6 +1648,13 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   // «Очистить пакет» на «Проверках»: результаты и журнал прогона от пакета не зависят.
   function clearPackage() {
     state.package.clear();
+    syncPackageFilter();
+    renderPackage();
+  }
+
+  // Кнопка «Убрать» в строке пакета: запись выходит из пакета, результаты и журнал прогона не меняются.
+  function removeFromPackage(id) {
+    state.package.delete(id);
     syncPackageFilter();
     renderPackage();
   }
@@ -1639,36 +1738,164 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     ].map((tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`).join('');
   }
 
-  // Кнопки запуска: подписи постоянны; пока прогон идёт, обе неактивны и запустившая показывает «Идёт проверка…».
+  // Кнопки запуска: пакет запускает прогон, сводка открывается после него.
   function renderRunButtons() {
     const running = state.run.status === 'running';
-    const full = $('#run-button');
     const packet = $('#package-run-button');
-    full.textContent = running && state.run.kind === 'full' ? 'Идёт проверка…' : 'Проверить всё';
-    full.disabled = running;
-    packet.textContent = running && state.run.kind === 'package' ? 'Идёт проверка…' : `Проверить пакет (${state.package.size})`;
+    packet.textContent = running ? 'Идёт проверка…' : `Проверить пакет (${state.package.size})`;
     packet.disabled = running || !state.package.size;
-    for (const button of [full, packet]) button.classList.toggle('is-busy', running);
+    packet.classList.toggle('is-busy', running);
+    const summary = $('#run-summary-button');
+    const done = state.run.status === 'done';
+    summary.textContent = done ? `Сводка по прогону (${state.run.order.length})` : 'Сводка по прогону';
+    summary.disabled = !done;
   }
 
-  // Полоса пакета в ряду вкладок: размер, разбивка по классам и действия с пакетом; скрыта при пустом пакете.
-  function renderPackageStrip() {
+  // Состав пакета на «Проверках»: запись, отмеченная в «Реестре», появляется здесь сразу и до прогона.
+  // Шапка — размер, разбивка по классам и действия с пакетом; панель скрыта при пустом пакете.
+  function renderPackagePanel() {
     const size = state.package.size;
-    const strip = $('#package-strip');
-    strip.hidden = !size;
+    const panel = $('#package-panel');
+    panel.hidden = !size;
     if (!size) return;
-    const byCls = countBy(records.filter((r) => state.package.has(r.id)), (r) => r.cls);
+    const items = records.filter((r) => state.package.has(r.id));
+    const byCls = countBy(items, (r) => r.cls);
     const breakdown = CLASS_ORDER.filter((cls) => byCls[cls]).map((cls) => `${cls} ${byCls[cls]}`).join(' · ');
-    strip.innerHTML = `
-      <span class="tag" title="${esc(breakdown)}">В пакете ${size}</span>
-      <span class="note package-breakdown">${esc(breakdown)}</span>
-      <button type="button" class="btn btn-sm" data-action="show-package">Показать в реестре</button>
-      <button type="button" class="btn btn-sm" data-action="clear-package">Очистить пакет</button>`;
+    panel.innerHTML = `
+      <div class="package-head">
+        <h3>Состав пакета · ${size} ${plural(size, 'запись', 'записи', 'записей')}</h3>
+        <span class="note package-breakdown">${esc(breakdown)}</span>
+        <div class="package-actions">
+          <button type="button" class="btn btn-sm" data-action="show-package">Показать в реестре</button>
+          <button type="button" class="btn btn-sm" data-action="clear-package">Очистить пакет</button>
+        </div>
+      </div>
+      <div class="package-list">${items.map(packageRow).join('')}</div>`;
+  }
+
+  // Строка состава пакета: верхняя линия — запись, правило, статус и действия; после прогона
+  // под ней появляется блок доказательства с фактом, доказательством и отчётом.
+  function packageRow(r) {
+    const seconds = state.run.checked?.get(r.id);
+    const outcome = outcomeOf(r);
+    const status = seconds != null
+      ? `<span class="pkg-status-top">${verdictChip(outcome)}<span class="pkg-time">${runSeconds(seconds)}</span></span><span class="bar pkg-bar"><i class="seg-${outcome}" style="width:100%"></i></span>`
+      : state.run.status === 'running' && state.run.ids.has(r.id)
+        ? '<span class="pkg-status-top"><span class="pkg-time">Идёт проверка…</span></span><span class="bar pkg-bar"><i class="seg-run" style="width:100%"></i></span>'
+        : '<span class="pkg-status-top"><span class="pkg-time">Не проверялась</span></span><span class="bar pkg-bar"></span>';
+    return `
+      <div class="pkg-row">
+        <div class="pkg-line">
+          <span class="pkg-id">${clsBadge(r.cls)}<small>${esc(r.id)} ${revTag(r)}</small></span>
+          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}</span></span>
+          <span class="res-cell res-rule pkg-rule"><small>Правило</small>${esc(r.rule)}</span>
+          <span class="res-cell pkg-status"><small>Статус</small>${status}</span>
+          <span class="pkg-actions">
+            <button type="button" class="btn btn-sm" data-action="run-single" data-id="${r.id}" title="Проверить одну запись">Проверить</button>
+            <button type="button" class="btn btn-sm" data-action="package-remove" data-id="${r.id}" title="Убрать из пакета">Убрать</button>
+          </span>
+        </div>
+        ${seconds != null ? pkgProof(r, outcome) : ''}
+      </div>`;
+  }
+
+  // Блок доказательства: чем подтверждён вердикт и отчёт по записи — показать или сохранить в PDF.
+  function pkgProof(r, outcome) {
+    const machine = Boolean(r.demo) && outcome !== 'nd';
+    const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
+    const evidenceLabel = outcome === 'nd' ? 'Причина' : machine ? 'Доказательство' : 'Маршрут';
+    const evidence = outcome === 'nd' ? `Комплекты раздела ${esc(r.domain)} не загружены`
+      : machine ? esc(r.demo.evidence)
+      : approvalItem ? `${APPROVAL_STATUS[approvalItem.status]}: ${esc(approvalItem.note)}` : ROUTE_TEXT[outcome];
+    return `
+      <div class="pkg-proof">
+        <div class="pkg-proof-main">
+          <span class="pkg-fact"><small>Факт</small><b>${machine ? esc(r.demo.fact) : '—'}</b></span>
+          <span class="pkg-fact is-evidence"><small>${evidenceLabel}</small>${evidence}</span>
+        </div>
+        <div class="pkg-proof-actions">
+          <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="print-report" data-id="${r.id}">Скачать PDF</button>
+        </div>
+      </div>`;
+  }
+
+  // Печать окна в PDF: body отмечает печатаемое окно, печать браузера сохраняет страницу в PDF.
+  function printDialog(targetId) {
+    document.body.dataset.print = targetId;
+    window.addEventListener('afterprint', () => { delete document.body.dataset.print; }, { once: true });
+    setTimeout(() => window.print(), 150);
+  }
+
+  // Сводка по прогону: статусы последнего прогона и список записей с вердиктами и временем.
+  function openSummary() {
+    if (state.run.status !== 'done') return;
+    const counts = runCounts(state.run.order);
+    const total = state.run.order.length;
+    const checked = (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0);
+    const elapsed = state.run.elapsed ?? state.run.duration / 1000;
+    const tiles = [
+      { value: total, label: 'записей в прогоне' },
+      { value: checked, label: 'проверено машиной (A–C)' },
+      { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
+      { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
+      { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
+      { value: counts.nd ?? 0, label: 'нет данных' },
+      { tone: 'route', value: (counts.approval ?? 0) + (counts.manual ?? 0), label: `согласований ${counts.approval ?? 0} · экспертиза ${counts.manual ?? 0}` },
+      { value: runSeconds(elapsed), label: 'время прогона' },
+    ].map((tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`).join('');
+    const rows = state.run.order.map((r) => {
+      const seconds = state.run.checked?.get(r.id);
+      return `<tr>
+        <td class="id">${esc(r.id)}</td>
+        <td class="place">${esc(`${partShort(r.part)} · п. ${r.section}`)}</td>
+        <td>${esc(r.short)}</td>
+        <td>${verdictChip(outcomeOf(r))}</td>
+        <td class="time">${seconds != null ? runSeconds(seconds) : '—'}</td>
+      </tr>`;
+    }).join('');
+    $('#summary-place').textContent = `${RUN_KIND[state.run.kind]} · дом ${houseOf().name} · ${tzLabel()} · ${runTime(state.run.startedAt)}`;
+    $('#summary-body').innerHTML = `
+      <div class="summary-tiles">${tiles}</div>
+      <h4 class="summary-heading">Записи прогона</h4>
+      <table class="summary-table">
+        <thead><tr><th>Запись</th><th>Место</th><th>Требование</th><th>Вердикт</th><th class="time">Время</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+    $('#summary-dialog').showModal();
+  }
+
+  // Строка отчёта «метка — значение».
+  const reportRow = (label, value) => `<div class="report-row"><small>${label}</small><div>${value}</div></div>`;
+
+  // Отчёт по проверенной записи: место, требование, правило, вердикт, факт и доказательство.
+  // «Скачать PDF» печатает окно отчёта — печать браузера сохраняет его в PDF.
+  function openReport(id) {
+    const r = records.find((item) => item.id === id);
+    if (!r) return;
+    const seconds = state.run.checked?.get(id);
+    const outcome = outcomeOf(r);
+    const machine = Boolean(r.demo) && outcome !== 'nd';
+    const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
+    $('#report-title').textContent = `Отчёт о проверке · ${r.id}`;
+    $('#report-place').textContent = `дом ${houseOf().name} · ${tzLabel()} · ${RUN_KIND[state.run.kind] ?? 'прогон'} ${runTime(state.run.startedAt)}`;
+    $('#report-body').innerHTML = [
+      reportRow('Запись', `${esc(r.id)} ${revTag(r)} · класс ${r.cls} — ${esc(CLASSES[r.cls].name)}`),
+      reportRow('Место в ТЗ', esc(`${r.partName} · п. ${r.section} · стр. ${r.page}`)),
+      reportRow('Требование', esc(r.short)),
+      reportRow('Правило', `<div class="is-mono">${esc(r.rule)}</div>`),
+      reportRow('Цитата ТЗ', `«${esc(r.quote)}»`),
+      reportRow('Вердикт', `${verdictChip(outcome)}${seconds != null ? ` <span class="pkg-time">время проверки ${runSeconds(seconds)}</span>` : ''}`),
+      reportRow('Прогон', `${RUN_KIND[state.run.kind]} · дом ${esc(state.run.house)} · ${esc(state.run.tz)}`),
+      reportRow('Факт', machine ? esc(r.demo.fact) : '—'),
+      reportRow(outcome === 'nd' ? 'Причина' : machine ? 'Доказательство' : 'Маршрут', outcome === 'nd' ? `Комплекты раздела ${esc(r.domain)} не загружены` : machine ? esc(r.demo.evidence) : (approvalItem ? `${APPROVAL_STATUS[approvalItem.status]}: ${esc(approvalItem.note)}` : ROUTE_TEXT[outcome])),
+    ].join('');
+    $('#report-dialog').showModal();
   }
 
   function renderChecks() {
     renderRunButtons();
-    renderPackageStrip();
+    renderPackagePanel();
     $('#checks-eyebrow').textContent = `Автопроверки · дом ${houseOf().name} · ${tzLabel()}`;
 
     const status = $('#run-status');
@@ -1678,7 +1905,6 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       status.innerHTML = `
         <div class="run-idle">
           <div><b>Проверка дома ${esc(houseOf().name)} по ${providedCount} ${plural(providedCount, 'требованию', 'требованиям', 'требованиям')} из ${machineCount} машинных</b><p class="muted">Значения «факт» в этом прогоне демонстрационные: в рабочей системе их дают модель, ТЭП, ведомости и листы проекта.</p></div>
-          <button type="button" class="btn btn-primary" data-action="run">Запустить всё</button>
         </div>`;
       $('#result-tabs').innerHTML = '';
       $('#results').innerHTML = `<div class="empty-state"><b>Прогон ещё не запускался</b><span>После запуска здесь появятся вердикты по каждому требованию — с фактом и доказательством.</span></div>`;
@@ -1708,25 +1934,25 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       ${verdictChip('pass')} ${counts.pass ?? 0} ${verdictChip('fail')} ${counts.fail ?? 0} ${verdictChip('na')} ${counts.na ?? 0} ${verdictChip('nd')} ${counts.nd ?? 0}`;
     $('#run-progress').style.width = `${pct(state.run.shown, state.run.order.length)}%`;
     // Новые строки вставляются поверх существующих: пересоздание перезапускало бы анимацию каждой строки.
+    // Момент появления записи — её время проверки: его показывает строка пакета после прогона.
     const feed = $('#run-feed');
-    if (feed) {
-      for (const r of shown.slice(state.run.feedRendered)) {
-        feed.insertAdjacentHTML('afterbegin', `<div class="feed-row">${verdictChip(outcomeOf(r))}<span>${esc(r.short)}</span><span class="muted">${esc(r.id)}</span></div>`);
-      }
-      state.run.feedRendered = shown.length;
-      while (feed.children.length > 10) feed.lastElementChild.remove();
+    for (const r of shown.slice(state.run.feedRendered)) {
+      state.run.checked.set(r.id, (performance.now() - state.run.started) / 1000);
+      feed?.insertAdjacentHTML('afterbegin', `<div class="feed-row">${verdictChip(outcomeOf(r))}<span>${esc(r.short)}</span><span class="muted">${esc(r.id)}</span></div>`);
     }
+    state.run.feedRendered = shown.length;
+    if (feed) while (feed.children.length > 10) feed.lastElementChild.remove();
   }
 
-  // kind: 'full' — весь реестр, 'package' — записи пакета в том же перемешанном порядке.
-  function startRun(kind) {
+  // kind: 'package' — записи пакета, 'single' — одна запись по id; порядок — как в полном прогоне.
+  function startRun(kind, id) {
     if (state.run.status === 'running') return;
-    const order = kind === 'package' ? runOrder.filter((r) => state.package.has(r.id)) : runOrder;
+    const order = kind === 'single' ? runOrder.filter((r) => r.id === id) : runOrder.filter((r) => state.package.has(r.id));
     if (!order.length) return;
     show('checks');
-    // Полный прогон длится 6,5 с; пакетный — пропорционально числу записей и не короче 1,5 с; при reduced motion — 0,4 с.
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : kind === 'full' ? 6500 : Math.max(1500, Math.round((6500 * order.length) / runOrder.length));
-    state.run = { status: 'running', kind, order, ids: new Set(order.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), shown: 0, started: performance.now(), duration, feedRendered: 0 };
+    // Прогон длится пропорционально числу записей и не короче 1,5 с; при reduced motion — 0,4 с.
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : Math.max(1500, Math.round((6500 * order.length) / runOrder.length));
+    state.run = { status: 'running', kind, order, ids: new Set(order.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), shown: 0, started: performance.now(), duration, feedRendered: 0, checked: new Map() };
     state.resultFilter = 'all';
     state.assigned.clear();
     renderChecks();
@@ -1738,6 +1964,9 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       if (t < 1) requestAnimationFrame(frame);
       else {
         state.run.status = 'done';
+        state.run.elapsed = (performance.now() - state.run.started) / 1000;
+        // Округление могло оставить записи без штампа времени: им — полная длительность прогона.
+        for (const r of state.run.order) if (!state.run.checked.has(r.id)) state.run.checked.set(r.id, state.run.duration / 1000);
         // Журнал: номер, время запуска, вид, дом и ревизия ТЗ на момент запуска, записи прогона и счётчики по ним.
         state.runs.push({ n: state.runs.length + 1, at: state.run.startedAt, kind, house: state.run.house, tz: state.run.tz, ids: order.map((r) => r.id), counts: runCounts(order) });
         renderLogButton();
@@ -1768,6 +1997,9 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     const pad = (value) => String(value).padStart(2, '0');
     return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
+
+  // Время проверки записи: секунды с одним знаком и запятой в русской записи.
+  const runSeconds = (sec) => `${sec.toFixed(1).replace('.', ',')} с`;
 
   // Итог прогона ненулевыми сегментами; «!» — согласования и экспертиза вместе.
   const runTotal = (counts) => {
@@ -1995,10 +2227,11 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     if (action) {
       const { id, value } = action.dataset;
       const actions = {
-        run: () => startRun('full'),
         'run-package': () => startRun('package'),
+        'run-single': () => startRun('single', id),
         'show-package': () => openInRegistry({ packageOnly: true }),
         'clear-package': clearPackage,
+        'package-remove': () => removeFromPackage(id),
         'reset-filters': resetFilters,
         'toggle-outline': () => setOutlineOpen(!state.outlineOpen),
         assign: () => { state.assigned.add(id); renderResults(); },
@@ -2009,6 +2242,16 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         'close-original': () => $('#orig-dialog').close(),
         'show-log': () => { renderLog(); $('#log-dialog').showModal(); },
         'close-log': () => $('#log-dialog').close(),
+        'show-report': () => openReport(id),
+        'print-report': () => {
+          // Из строки пакета отчёт сначала открывается; из самого окна — сразу печать (браузер сохраняет в PDF).
+          if (!$('#report-dialog').open) openReport(id);
+          printDialog('report');
+        },
+        'close-report': () => $('#report-dialog').close(),
+        'show-summary': () => openSummary(),
+        'print-summary': () => printDialog('summary'),
+        'close-summary': () => $('#summary-dialog').close(),
         'toggle-log-run': () => { state.logOpen = state.logOpen === Number(value) ? null : Number(value); renderLog(); },
         'show-figure': () => showFigure(id, action),
         'close-figure': () => $('#figure-dialog').close(),
