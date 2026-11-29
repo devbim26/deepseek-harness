@@ -99,6 +99,8 @@ main { flex: 1; min-height: 0; overflow: hidden; }
 .btn[disabled] { opacity: .65; cursor: default; }
 .btn.is-busy[disabled] { cursor: progress; }
 .btn-sm { padding: 4px 10px; font-size: 13px; }
+/* display кнопки сильнее браузерного скрытия: атрибут hidden скрывается явным правилом. */
+.btn[hidden] { display: none; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent-strong); cursor: pointer; font-size: inherit; text-decoration: underline; }
 .cls-badge { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 700; flex: none; }
 .cls-a { background: var(--c-a-bg); color: var(--c-a-ink); }
@@ -389,6 +391,51 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .summary-table td.place { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
 .summary-table .verdict { justify-self: start; }
 .summary-heading { margin: var(--s4) 0 var(--s2); font-size: 14px; font-weight: 700; }
+/* Задачи агенту: окно шире остальных — список записей и редактор рядом; каждая колонка прокручивается отдельно. */
+.tasks-modal { width: min(1080px, calc(100vw - 48px)); max-height: min(720px, calc(100vh - 96px)); }
+.tasks-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tasks-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.tasks-toolbar .search { flex: 1 1 240px; width: auto; }
+.tasks-filter { display: inline-flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.tasks-filter select { padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); font: inherit; color: var(--ink); }
+.tasks-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
+/* Список: закреплённая строка общей инструкции, затем записи; справа метка «своя» или «нет задачи» и точка несохранённой правки. */
+.tasks-list { overflow: auto; border-right: 1px solid var(--line); }
+.task-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: var(--s2); align-items: center; width: 100%; padding: var(--s2) var(--s3); border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.task-row:hover { background: var(--bg); }
+.task-row[aria-selected="true"] { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.task-row .cls-badge svg { width: 14px; height: 14px; }
+.task-row-common .cls-badge { background: var(--manual-bg); color: var(--manual-ink); }
+.task-row-main { display: grid; gap: 2px; min-width: 0; }
+.task-row-main small { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.task-row-main > span { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-row-common .task-row-main > span { color: var(--accent-strong); }
+.task-mark { display: inline-flex; align-items: center; gap: 4px; }
+.task-mark.is-missing .tag { color: var(--manual-ink); border-color: var(--manual-bg); background: var(--manual-bg); }
+.task-draft { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.tasks-empty { padding: var(--s4); font-size: 13px; color: var(--ink-3); }
+.tasks-note { display: grid; justify-items: start; gap: var(--s3); padding: var(--s5); font-size: 14px; color: var(--ink-2); }
+/* Редактор: адрес записи, цитата и правило, поле текста, счётчик промпта, просмотр и кнопки. */
+.task-editor { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s4) var(--s5); overflow: auto; }
+.task-context { display: grid; gap: var(--s1); }
+.task-context h4 { margin: 0; font-size: 15px; }
+.task-context p { font-size: 13px; color: var(--ink-2); }
+.task-context small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.task-rule { font-family: var(--mono); font-size: 12px; }
+.task-field { display: grid; gap: var(--s1); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.task-field textarea { min-height: 120px; padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 400 14px/1.5 var(--font); letter-spacing: normal; text-transform: none; resize: vertical; }
+.task-count { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.task-count.is-over { color: var(--fail-ink); font-weight: 600; }
+.task-preview { max-height: 220px; margin: 0; padding: var(--s3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.task-actions-end { display: inline-flex; gap: var(--s2); margin-left: auto; }
+.task-status { min-height: 20px; font-size: 13px; color: var(--ink-2); }
+/* Кнопка-значок в строке пакета — шестерёнка задачи без подписи; ответ агента в доказательстве занимает свою строку. */
+.btn-icon { padding: 4px 8px; }
+.btn-icon svg { width: 16px; height: 16px; }
+.pkg-fact.pkg-answer { flex: 1 1 100%; }
+/* Промпт агенту: текст моноширинным шрифтом, переносится по словам. */
+.prompt-text { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Печать: в PDF уходит только одно окно — отчёт или сводка; body отмечает, что печатается. */
 @media print {
   body[data-print="report"] > *:not(#report-dialog),
@@ -530,7 +577,13 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .pkg-line .pkg-rule { display: none; }
   .pkg-proof-actions { margin-left: 0; }
   .appr-row { grid-template-columns: 48px minmax(0, 1fr); }
-}</style>
+}
+/* Уже 900 px окно задач складывается в столбец: список над редактором и занимает до 40 % высоты окна. */
+@media (max-width: 900px) {
+  .tasks-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
+  .tasks-list { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -657,6 +710,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
           <p class="desc">Пакетный прогон идёт по записям, отмеченным в «Реестре», единичный — по одной записи пакета: состав пакета виден и правится здесь сразу. Список и сводка показывают последний прогон.</p>
         </div>
         <div class="head-actions">
+          <button type="button" class="btn" id="tasks-button" data-action="show-tasks" title="Задачи агенту по записям реестра: что сделать, куда идти и что смотреть">Задачи</button>
           <button type="button" class="btn" id="run-summary-button" data-action="show-summary" disabled>Сводка по прогону</button>
           <button type="button" class="btn btn-primary" id="package-run-button" data-action="run-package">Проверить пакет (0)</button>
         </div>
@@ -831,6 +885,33 @@ body.col-drag { cursor: col-resize; user-select: none; }
   <div class="orig-foot"><span>Сводка показывает последний прогон — пакетный или единичную проверку.</span><span>Esc — закрыть</span></div>
 </dialog>
 
+<dialog class="orig-modal tasks-modal" id="tasks-dialog" aria-labelledby="tasks-title">
+  <div class="orig-head">
+    <div>
+      <h3 id="tasks-title">Задачи агенту</h3>
+      <div class="detail-place" id="tasks-count"></div>
+    </div>
+    <button type="button" class="btn btn-sm" data-action="close-tasks">Закрыть</button>
+  </div>
+  <div class="tasks-body" id="tasks-body"></div>
+  <div class="orig-foot"><span id="tasks-file"></span><span>Esc — закрыть</span></div>
+</dialog>
+
+<dialog class="orig-modal" id="prompt-dialog" aria-labelledby="prompt-title">
+  <div class="orig-head">
+    <div>
+      <h3 id="prompt-title">Промпт агенту</h3>
+      <div class="detail-place" id="prompt-place"></div>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-sm btn-primary" data-action="copy-prompt" data-id="">Скопировать промпт</button>
+      <button type="button" class="btn btn-sm" data-action="close-prompt">Закрыть</button>
+    </div>
+  </div>
+  <pre class="prompt-text" id="prompt-text"></pre>
+  <div class="orig-foot"><span id="prompt-size"></span><span>Esc — закрыть</span></div>
+</dialog>
+
 <script>
 // Ошибки выполнения собираются в window.__demoErrors: их видно в консоли на любом компьютере.
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
@@ -1003,6 +1084,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.resultFilter = 'all';
     state.assigned = new Set();
     state.package = new Set([...state.package].filter((id) => records.some((r) => r.id === id)));
+    // Строка окна задач относится к записи прежней ревизии: записи с таким идентификатором нет — открывается общая инструкция.
+    if (state.tasksUi.key !== 'common' && !records.some((r) => r.id === state.tasksUi.key)) state.tasksUi.key = 'common';
   }
   const state = {
     screen: 'overview',
@@ -1025,6 +1108,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     logOpen: null,
     resultFilter: 'all',
     assigned: new Set(),
+    // Задачи агенту из data/agent-tasks.md: status — 'loading' | 'ready' | 'error'; data — ответ сервера демо
+    // (версия файла, пределы длины, общая инструкция и разделы записей).
+    tasks: { status: 'loading', message: '', data: null },
+    // Окно задач: выбранная строка (идентификатор записи или 'common' — общая инструкция) и фильтры списка.
+    tasksUi: { key: 'common', query: '', cls: '', domain: '', own: false },
+    // Несохранённый текст по ключу строки окна задач; живёт в памяти страницы до сохранения или отмены.
+    taskDrafts: new Map(),
   };
   applyRevision();
   applyHouse();
@@ -1787,10 +1877,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="pkg-row">
         <div class="pkg-line">
           <span class="pkg-id">${clsBadge(r.cls)}<small>${esc(r.id)} ${revTag(r)}</small></span>
-          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}</span></span>
+          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}${taskTags(r)}</span></span>
           <span class="res-cell res-rule pkg-rule"><small>Правило</small>${esc(r.rule)}</span>
           <span class="res-cell pkg-status"><small>Статус</small>${status}</span>
           <span class="pkg-actions">
+            <button type="button" class="btn btn-sm btn-icon" data-action="edit-task" data-id="${r.id}" title="${taskTitle(r.id)}" aria-label="Задача агенту">${GEAR_ICON}</button>
             <button type="button" class="btn btn-sm" data-action="run-single" data-id="${r.id}" title="Проверить одну запись">Проверить</button>
             <button type="button" class="btn btn-sm" data-action="package-remove" data-id="${r.id}" title="Убрать из пакета">Убрать</button>
           </span>
@@ -1799,7 +1890,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       </div>`;
   }
 
-  // Блок доказательства: чем подтверждён вердикт и отчёт по записи — показать или сохранить в PDF.
+  // Блок доказательства: чем подтверждён вердикт, короткий ответ агента и отчёт по записи — показать или сохранить в PDF;
+  // «Промпт» показывает текст, который уходит агенту основного сервиса.
   function pkgProof(r, outcome) {
     const machine = Boolean(r.demo) && outcome !== 'nd';
     const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
@@ -1812,8 +1904,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         <div class="pkg-proof-main">
           <span class="pkg-fact"><small>Факт</small><b>${machine ? esc(r.demo.fact) : '—'}</b></span>
           <span class="pkg-fact is-evidence"><small>${evidenceLabel}</small>${evidence}</span>
+          <span class="pkg-fact is-evidence pkg-answer"><small>Ответ агента</small>${esc(agentAnswer(r, outcome))}</span>
         </div>
         <div class="pkg-proof-actions">
+          ${promptButton(r)}
           <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
           <button type="button" class="btn btn-sm btn-primary" data-action="print-report" data-id="${r.id}">Скачать PDF</button>
         </div>
@@ -1868,7 +1962,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   // Строка отчёта «метка — значение».
   const reportRow = (label, value) => `<div class="report-row"><small>${label}</small><div>${value}</div></div>`;
 
-  // Отчёт по проверенной записи: место, требование, правило, вердикт, факт и доказательство.
+  // Отчёт по проверенной записи: место, требование, правило, задача агенту, ответ агента, вердикт, факт и доказательство.
   // «Скачать PDF» печатает окно отчёта — печать браузера сохраняет его в PDF.
   function openReport(id) {
     const r = records.find((item) => item.id === id);
@@ -1885,6 +1979,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       reportRow('Требование', esc(r.short)),
       reportRow('Правило', `<div class="is-mono">${esc(r.rule)}</div>`),
       reportRow('Цитата ТЗ', `«${esc(r.quote)}»`),
+      reportRow('Задача агенту', taskReport(r)),
+      reportRow('Ответ агента', esc(agentAnswer(r, outcome))),
       reportRow('Вердикт', `${verdictChip(outcome)}${seconds != null ? ` <span class="pkg-time">время проверки ${runSeconds(seconds)}</span>` : ''}`),
       reportRow('Прогон', `${RUN_KIND[state.run.kind]} · дом ${esc(state.run.house)} · ${esc(state.run.tz)}`),
       reportRow('Факт', machine ? esc(r.demo.fact) : '—'),
@@ -1976,6 +2072,327 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       }
     };
     requestAnimationFrame(frame);
+  }
+
+  /* ---------- Задачи агенту ---------- */
+
+  const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
+  const SEARCH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>';
+  const INSTRUCTION_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5h9M3.5 6.5h9M3.5 9.5h6M3.5 12.5h4"/></svg>';
+  // Ключ строки окна задач: идентификатор записи или 'common' — общая инструкция.
+  const COMMON_KEY = 'common';
+  const fmtCount = (n) => n.toLocaleString('ru-RU');
+  const taskOf = (id) => state.tasks.data?.tasks[id] ?? null;
+  // Своя задача — текст раздела в файле отличается от типового текста записи.
+  const isOwnTask = (id) => Boolean(taskOf(id)) && !taskOf(id).typical;
+  // Сохранённый текст строки окна: раздел записи или общая инструкция.
+  const savedTaskText = (key) => (key === COMMON_KEY ? state.tasks.data.common : taskOf(key)?.text ?? '');
+  let taskStatus = '';
+  let taskPreviewOpen = false;
+  let taskSaving = false;
+
+  // JSON из ответа сервера; тело не JSON (пустое или страница ошибки) даёт null — пользователю показывается код ответа.
+  const readJson = async (response) => {
+    try {
+      return await response.json();
+    } catch (error) {
+      return null; // ошибка разбора тела (error.message) не показывается: причина отказа — в коде ответа
+    }
+  };
+
+  // Метка задачи в названии записи пакета: своя задача или её отсутствие; у типовой задачи метки нет.
+  const taskTags = (r) => (state.tasks.status !== 'ready' ? '' : isOwnTask(r.id) ? '<span class="tag">своя задача</span>' : taskOf(r.id) ? '' : '<span class="tag">нет задачи</span>');
+  // Подсказка шестерёнки — состояние задачи записи.
+  const taskTitle = (id) => (state.tasks.status !== 'ready' ? 'Задачи агенту недоступны' : isOwnTask(id) ? 'Задача агенту: своя' : taskOf(id) ? 'Задача агенту: типовая' : 'Задача агенту не составлена');
+  // Кнопка промпта в доказательстве: без задач — надпись; без задачи у записи — выключенная кнопка с подсказкой.
+  const promptButton = (r) => (state.tasks.status !== 'ready'
+    ? '<span class="pkg-time">Задача агенту недоступна</span>'
+    : `<button type="button" class="btn btn-sm" data-action="show-prompt" data-id="${r.id}"${taskOf(r.id) ? '' : ' disabled title="Задача агенту не составлена"'}>Промпт</button>`);
+  // Строка отчёта «Задача агенту»: текст задачи записи с пометкой «своя» или «типовая», либо причина отсутствия.
+  const taskReport = (r) => {
+    if (state.tasks.status !== 'ready') return `Задачи агенту недоступны: ${esc(state.tasks.message)}`;
+    const task = taskOf(r.id);
+    return task ? `<div>${esc(task.text)}</div><div class="muted">${task.typical ? 'типовая' : 'своя'}</div>` : 'Задача агенту не составлена';
+  };
+
+  // Задачи читаются с сервера демо один раз при открытии и действием «Повторить»; ответ или сообщение ошибки целиком занимает state.tasks.
+  async function loadTasks() {
+    state.tasks = { status: 'loading', message: '', data: null };
+    renderTasksFrame();
+    try {
+      const response = await fetch('/api/agent-tasks', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !body?.tasks) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      state.tasks = { status: 'ready', message: '', data: body };
+    } catch (error) {
+      // Неудавшийся запрос (страница открыта мимо сервера демо) сообщения не даёт — причина ставится своя; сообщение сервера проходит как есть.
+      state.tasks = { status: 'error', message: error instanceof TypeError ? 'сервер демо не отвечает — откройте демо через TZ.bat' : error.message, data: null };
+    }
+    renderTasksFrame();
+    renderPackagePanel();
+  }
+
+  // Окно задач целиком по состоянию загрузки: сообщение, либо панель фильтров с пустыми контейнерами списка и редактора.
+  function renderTasksFrame() {
+    const { status, message, data } = state.tasks;
+    const own = records.filter((r) => isOwnTask(r.id)).length;
+    $('#tasks-count').textContent = status === 'ready' ? `${records.length} ${plural(records.length, 'запись', 'записи', 'записей')} · своих ${own}` : '';
+    $('#tasks-file').textContent = status === 'ready' ? `Файл: ${data.file}` : '';
+    if (status !== 'ready') {
+      $('#tasks-body').innerHTML = status === 'loading'
+        ? '<p class="tasks-note">Задачи загружаются…</p>'
+        : `<div class="tasks-note"><b>Задачи недоступны: ${esc(message)}</b><button type="button" class="btn btn-sm" data-action="retry-tasks">Повторить</button></div>`;
+      return;
+    }
+    const ui = state.tasksUi;
+    const domains = [...new Set(records.map((r) => r.domain))];
+    $('#tasks-body').innerHTML = `
+      <div class="tasks-toolbar">
+        <label class="search">${SEARCH_ICON}<span class="visually-hidden">Поиск по задачам</span><input id="tasks-search" type="search" placeholder="Поиск: текст, пункт, ID" autocomplete="off" value="${esc(ui.query)}"></label>
+        <label class="tasks-filter">Класс <select id="tasks-class"><option value="">Все</option>${CLASS_ORDER.map((cls) => `<option value="${cls}"${ui.cls === cls ? ' selected' : ''}>${cls} · ${CLASSES[cls].short}</option>`).join('')}</select></label>
+        <label class="tasks-filter">Раздел <select id="tasks-domain"><option value="">Все</option>${domains.map((domain) => `<option value="${esc(domain)}"${ui.domain === domain ? ' selected' : ''}>${esc(domain)}</option>`).join('')}</select></label>
+        <label class="tasks-filter"><input type="checkbox" id="tasks-own"${ui.own ? ' checked' : ''}> Только свои</label>
+      </div>
+      <div class="tasks-columns">
+        <div class="tasks-list" id="tasks-list" role="listbox" aria-label="Записи реестра"></div>
+        <div class="task-editor" id="task-editor"></div>
+      </div>`;
+    renderTasksList();
+    renderTaskEditor();
+  }
+
+  // Строки списка: закреплённая общая инструкция, затем записи текущей ревизии по фильтрам и поиску в порядке реестра.
+  function renderTasksList() {
+    const ui = state.tasksUi;
+    const query = fold(ui.query.trim());
+    const row = (key, badge, id, title, mark, draft) => `
+      <button type="button" class="task-row${key === COMMON_KEY ? ' task-row-common' : ''}" role="option" aria-selected="${key === ui.key}" data-key="${key}">
+        ${badge}<span class="task-row-main"><small>${esc(id)}</small><span>${esc(title)}</span></span>
+        <span class="task-mark${mark === 'нет задачи' ? ' is-missing' : ''}">${mark ? `<span class="tag">${mark}</span>` : ''}${draft ? '<i class="task-draft" title="Есть несохранённая правка"></i>' : ''}</span>
+      </button>`;
+    const rows = records
+      .filter((r) => (!ui.cls || r.cls === ui.cls) && (!ui.domain || r.domain === ui.domain)
+        && (!ui.own || !taskOf(r.id)?.typical)
+        && (!query || fold(`${r.id} ${r.section} ${r.short} ${taskOf(r.id)?.text ?? ''}`).includes(query)))
+      .map((r) => row(r.id, clsBadge(r.cls), r.id, r.short, isOwnTask(r.id) ? 'своя' : taskOf(r.id) ? '' : 'нет задачи', state.taskDrafts.has(r.id)));
+    $('#tasks-list').innerHTML = [
+      row(COMMON_KEY, `<span class="cls-badge">${INSTRUCTION_ICON}</span>`, 'для всех задач', 'Общая инструкция', '', state.taskDrafts.has(COMMON_KEY)),
+      ...rows,
+      ...(rows.length ? [] : ['<p class="tasks-empty">По условию нет ни одной записи</p>']),
+    ].join('');
+  }
+
+  // Редактор выбранной строки: адрес записи, поле текста, счётчик промпта и кнопки; для общей инструкции — поле и счётчик самого длинного промпта.
+  function renderTaskEditor() {
+    const key = state.tasksUi.key;
+    const common = key === COMMON_KEY;
+    const r = common ? null : records.find((item) => item.id === key);
+    const editor = $('#task-editor');
+    if (!common && !r) {
+      editor.innerHTML = '<p class="tasks-empty">Запись не входит в текущую ревизию ТЗ</p>';
+      return;
+    }
+    const text = state.taskDrafts.has(key) ? state.taskDrafts.get(key) : savedTaskText(key);
+    editor.innerHTML = `
+      ${common ? `
+        <div class="task-context">
+          <h4>Общая инструкция</h4>
+          <p>Действует для всех задач и попадает в конец каждого промпта.</p>
+        </div>` : `
+        <div class="task-context">
+          <h4>${esc(r.id)} · ${r.cls} · ${esc(r.domain)}</h4>
+          <p>${esc(placeLabel(r))}</p>
+          <p><small>Требование</small>«${esc(r.quote)}»</p>
+          <p class="task-rule"><small>Правило</small>${esc(r.rule)}</p>
+        </div>`}
+      <label class="task-field">${common ? 'Текст общей инструкции' : 'Текст задачи'}<textarea id="task-text" rows="6">${esc(text)}</textarea></label>
+      <p class="task-count" id="task-count"></p>
+      <pre class="task-preview" id="task-preview" hidden></pre>
+      <div class="task-actions">
+        ${common ? '' : `<button type="button" class="btn btn-sm" data-action="task-typical" data-id="${key}">Типовая</button>`}
+        <button type="button" class="btn btn-sm" data-action="task-preview" data-id="${key}" aria-pressed="${taskPreviewOpen}">Что уйдёт агенту</button>
+        <button type="button" class="btn btn-sm" data-action="copy-prompt" data-id="${key}">Скопировать промпт</button>
+        <span class="task-actions-end">
+          <button type="button" class="btn btn-sm" data-action="task-revert" data-id="${key}" id="task-revert" hidden>Отменить правки</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="save-task" data-id="${key}" id="task-save">Сохранить</button>
+        </span>
+      </div>
+      <p class="task-status" id="task-status" aria-live="polite">${esc(taskStatus)}</p>`;
+    updateTaskEditorState();
+  }
+
+  // Состояние редактора по тексту в поле: длина промпта, кнопки сохранения и отмены, открытый просмотр.
+  function updateTaskEditorState() {
+    const field = $('#task-text');
+    if (!field) return;
+    const key = state.tasksUi.key;
+    const text = field.value;
+    const dirty = text !== savedTaskText(key);
+    const { limits } = state.tasks.data;
+    const longest = key === COMMON_KEY ? longestPrompt(text) : null;
+    const prompt = longest ? longest.prompt : promptOf(records.find((item) => item.id === key), text);
+    const over = prompt.length > limits.prompt || text.trim().length > (key === COMMON_KEY ? limits.common : limits.task);
+    const count = $('#task-count');
+    count.textContent = longest
+      ? `Самый длинный собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`
+      : `Собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`;
+    // Запись, задающая самый длинный промпт, — в подсказке счётчика.
+    count.title = longest?.id ? `Самый длинный промпт — у записи ${longest.id}` : '';
+    count.classList.toggle('is-over', over);
+    $('#task-save').disabled = !dirty || !text.trim() || over;
+    $('#task-revert').hidden = !dirty;
+    const preview = $('#task-preview');
+    if (!preview.hidden) preview.textContent = prompt;
+  }
+
+  // Текст в поле — правка строки: живёт в памяти до сохранения или отмены; точка в списке следует за правкой.
+  function setTaskText(text) {
+    const key = state.tasksUi.key;
+    $('#task-text').value = text;
+    const had = state.taskDrafts.has(key);
+    if (text === savedTaskText(key)) state.taskDrafts.delete(key);
+    else state.taskDrafts.set(key, text);
+    if (taskStatus) setTaskStatus('');
+    updateTaskEditorState();
+    if (had !== state.taskDrafts.has(key)) renderTasksList();
+  }
+
+  // Строка состояния редактора: результат сохранения, копирования или отказа.
+  function setTaskStatus(message) {
+    taskStatus = message;
+    $('#task-status').textContent = message;
+  }
+
+  // Открывает окно задач; с идентификатором записи — на этой записи с чистыми фильтрами.
+  function openTasks(id) {
+    if (id) state.tasksUi = { key: id, query: '', cls: '', domain: '', own: false };
+    taskStatus = '';
+    taskPreviewOpen = false;
+    renderTasksFrame();
+    $('#tasks-dialog').showModal();
+  }
+
+  // «Типовая»: заменяет текст в поле типовым текстом записи с сервера; правка остаётся несохранённой.
+  async function insertTypicalTask(id) {
+    try {
+      const response = await fetch(`/api/agent-tasks/typical/${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      // Пока шёл запрос, выбрана другая запись — ответ её не касается.
+      if (state.tasksUi.key === id) setTaskText(body.text);
+    } catch (error) {
+      setTaskStatus(`Типовая задача не получена: ${error.message}`);
+    }
+  }
+
+  // Сохранение строки: текст с версией файла уходит на сервер, ответ сервера целиком заменяет задачи страницы.
+  // Пока идёт запрос, правки строки заблокированы: «Типовая» и «Отменить правки» не действуют.
+  async function saveTask(key) {
+    const field = $('#task-text');
+    const sent = field.value;
+    taskSaving = true;
+    field.disabled = true;
+    $('#task-save').disabled = true;
+    let status = 0;
+    try {
+      const response = await fetch(key === COMMON_KEY ? '/api/agent-tasks/common' : `/api/agent-tasks/${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: sent, version: state.tasks.data.version }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      state.tasks.data = body;
+      // Черновик снят, только если с момента отправки он не менялся.
+      if (state.taskDrafts.get(key) === sent) state.taskDrafts.delete(key);
+      taskStatus = 'Сохранено в agent-tasks.md';
+      taskPreviewOpen = false;
+      renderTasksFrame();
+      renderPackagePanel();
+    } catch (error) {
+      const reason = status === 409 ? 'Файл изменён вне окна — перезагрузите страницу' : `Не сохранено: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`;
+      // Пока шёл запрос, выбрана другая строка — сообщение отказа её не касается.
+      if (state.tasksUi.key !== key) return;
+      const current = $('#task-text');
+      if (current) current.disabled = false;
+      updateTaskEditorState();
+      setTaskStatus(reason);
+    } finally {
+      taskSaving = false;
+    }
+  }
+
+  // Копирует собранный промпт в буфер обмена; при отказе браузера предлагает выделить текст вручную.
+  async function copyPrompt(key) {
+    const inEditor = $('#tasks-dialog').open && state.tasksUi.key === key;
+    const text = inEditor ? $('#task-text').value : savedTaskText(key);
+    const prompt = key === COMMON_KEY ? longestPrompt(text).prompt : promptOf(records.find((item) => item.id === key), text);
+    let note = 'Скопировано';
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch (error) {
+      // Буфер отказа не дал (нет разрешения или защищённого контекста) — текст копируется вручную.
+      note = `Не удалось скопировать (${error.message}) — выделите текст и скопируйте вручную`;
+    }
+    if ($('#prompt-dialog').open) $('#prompt-size').textContent = note;
+    else setTaskStatus(note);
+  }
+
+  // Окно промпта: собранный текст записи — что уходит агенту; копирование — кнопкой окна.
+  function openPrompt(id) {
+    const r = records.find((item) => item.id === id);
+    const prompt = promptOf(r);
+    $('#prompt-title').textContent = `Промпт агенту · ${id}`;
+    $('#prompt-place').textContent = `дом ${houseOf().name} · ${tzLabel()}`;
+    $('#prompt-text').textContent = prompt;
+    $('#prompt-size').textContent = `${fmtCount(prompt.length)} / ${fmtCount(state.tasks.data.limits.prompt)} знаков`;
+    $('#prompt-dialog [data-action="copy-prompt"]').dataset.id = id;
+    $('#prompt-dialog').showModal();
+  }
+
+  // Промпт, который уходит агенту основного сервиса: адрес записи, объект, требование, материалы, текст задачи и общая инструкция.
+  function promptOf(r, taskText = taskOf(r.id)?.text ?? '', common = state.tasks.data?.common ?? '') {
+    if (!taskText.trim()) return '';
+    const house = houseOf();
+    const sections = house.sections.filter((section) => section.domain === r.domain);
+    const files = sections.map((section) => `${sections.length > 1 ? `${section.mark}: ` : ''}${section.files.map((file) => `${file.label} (${file.sheets} л.)`).join(', ')}`);
+    return [
+      `Задача: ${r.id} · ${r.short}`,
+      `Объект: ${buildings[state.quarter].name}, дом ${house.name}`,
+      `Требование ТЗ (${partShort(r.part)} · п. ${r.section} · стр. ${r.page}): «${r.quote}»`,
+      `Правило: ${r.rule}`,
+      `Материалы: ${r.domain} — ${files.length ? files.join('; ') : `комплекты раздела ${r.domain} не загружены`}`,
+      '',
+      taskText.trim(),
+      '',
+      'Общая инструкция:',
+      common,
+    ].join('\n');
+  }
+
+  // Запись с самым длинным промптом при заданной общей инструкции — предел для счётчика общей инструкции.
+  function longestPrompt(common) {
+    let best = { id: null, prompt: '' };
+    for (const r of records) {
+      const prompt = promptOf(r, state.taskDrafts.get(r.id) ?? taskOf(r.id)?.text ?? '', common);
+      if (prompt.length > best.prompt.length) best = { id: r.id, prompt };
+    }
+    return best;
+  }
+
+  // Короткий ответ агента по результату записи: вердикт, найденный факт и адрес доказательства.
+  function agentAnswer(r, outcome) {
+    const line = (text) => String(text ?? '').replace(/\.\s*$/, '');
+    if (['pass', 'fail', 'na'].includes(outcome)) {
+      return `${VERDICTS[outcome].label}: ${line(r.demo.fact)} — ${line(r.demo.evidence)}.${r.demo.note ? ` ${line(r.demo.note)}.` : ''}`;
+    }
+    if (outcome === 'nd') return `Не проверено: комплекты раздела ${r.domain} не загружены.`;
+    if (outcome === 'approval') {
+      const item = r.section.startsWith('4.') ? approvals.items.find((entry) => `4.${entry.n}` === r.section) : null;
+      return `Не проверено по документации: требует согласования с Заказчиком${item ? ` (${APPROVAL_STATUS[item.status]})` : ''}.`;
+    }
+    return 'Не проверено по документации: требует экспертной оценки.';
   }
 
   /* ---------- Журнал прогонов ---------- */
@@ -2255,6 +2672,28 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         'toggle-log-run': () => { state.logOpen = state.logOpen === Number(value) ? null : Number(value); renderLog(); },
         'show-figure': () => showFigure(id, action),
         'close-figure': () => $('#figure-dialog').close(),
+        'show-tasks': () => openTasks(),
+        'close-tasks': () => $('#tasks-dialog').close(),
+        'retry-tasks': () => loadTasks(),
+        'edit-task': () => openTasks(id),
+        'task-typical': () => { if (!taskSaving) insertTypicalTask(id); },
+        'task-preview': () => {
+          taskPreviewOpen = !taskPreviewOpen;
+          $('#task-preview').hidden = !taskPreviewOpen;
+          action.setAttribute('aria-pressed', String(taskPreviewOpen));
+          updateTaskEditorState();
+        },
+        'task-revert': () => {
+          if (taskSaving) return;
+          state.taskDrafts.delete(id);
+          taskStatus = '';
+          renderTasksList();
+          renderTaskEditor();
+        },
+        'save-task': () => saveTask(id),
+        'copy-prompt': () => copyPrompt(id),
+        'show-prompt': () => openPrompt(id),
+        'close-prompt': () => $('#prompt-dialog').close(),
         'add-shown': addShown,
         'toggle-package': () => togglePackage(id),
       };
@@ -2317,6 +2756,33 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderOverview();
   });
 
+  // Окно задач: поиск и фильтры перерисовывают список, ввод в поле — правка строки, клик по строке выбирает её.
+  $('#tasks-dialog').addEventListener('input', (event) => {
+    if (event.target.id === 'tasks-search') {
+      state.tasksUi.query = event.target.value;
+      renderTasksList();
+    } else if (event.target.id === 'task-text') {
+      setTaskText(event.target.value);
+    }
+  });
+  $('#tasks-dialog').addEventListener('change', (event) => {
+    const { id } = event.target;
+    if (id === 'tasks-class') state.tasksUi.cls = event.target.value;
+    else if (id === 'tasks-domain') state.tasksUi.domain = event.target.value;
+    else if (id === 'tasks-own') state.tasksUi.own = event.target.checked;
+    else return;
+    renderTasksList();
+  });
+  $('#tasks-dialog').addEventListener('click', (event) => {
+    const row = event.target.closest('.task-row[data-key]');
+    if (!row || row.dataset.key === state.tasksUi.key) return;
+    state.tasksUi.key = row.dataset.key;
+    taskStatus = '';
+    taskPreviewOpen = false;
+    renderTasksList();
+    renderTaskEditor();
+  });
+
   // Клик по подложке закрывает окна «оригинала» и журнала; Esc и кнопки «Закрыть» работают сами.
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('click', (event) => {
@@ -2355,6 +2821,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
 
   renderLogButton();
+  // Задачи агенту читаются после первой отрисовки: до ответа окно задач показывает загрузку, пакет — шестерёнки с подсказкой «недоступны».
+  loadTasks();
   show(location.hash.slice(1));
 })();
 </script>
