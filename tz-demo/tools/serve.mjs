@@ -5,8 +5,12 @@
 // запуск и опрос прогона «Автоматизированных проверок» и файл отчёта (адрес сайта — TZ_DEMO_NW_URL, по умолчанию
 // петля с портом сайта); /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает
 // разметка ответа агента; /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
-// Запросы всех маршрутов принимаются только под именем хоста петли и с тем же origin.
+// Запросы маршрутов принимаются под именем хоста петли или публичного хоста и с тем же origin.
+// Под публичным именем хоста (TZ_DEMO_PUBLIC_HOST, по умолчанию nw-tz.dev-bim.com — вход через
+// туннель Cloudflare) вся страница закрыта паролем: путь /login, пароль берётся из окружения
+// (TZ_DEMO_PASSWORD, TZ.bat читает его из .env); петля работает без замка.
 // Использование: node tz-demo/tools/serve.mjs (порт можно задать в PORT).
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -25,6 +29,19 @@ const SETTINGS_API = '/api/agent-settings';
 // Настройка агента проверки и адрес сайта NW: параметр сервера, затем переменная окружения, затем петль с портом сайта.
 const SETTINGS_PATH = join(DEMO, 'data', 'agent-settings.json');
 const NW_URL_DEFAULT = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
+// Публичное имя хоста демо (туннель nw-tz.dev-bim.com → этот порт) и пароль входа под ним.
+// Пароль задаётся в окружении (TZ.bat читает его из .env): пустой — публичный хост отвечает
+// отказом с подсказкой, петля работает без замка.
+const PUBLIC_HOST = (process.env.TZ_DEMO_PUBLIC_HOST ?? 'nw-tz.dev-bim.com').toLowerCase();
+const PUBLIC_PASSWORD = process.env.TZ_DEMO_PASSWORD ?? '';
+// Путь страницы входа и пауза после неверного пароля: подбор по странице стоит времени.
+const LOGIN_PATH = '/login';
+const WRONG_PASSWORD_DELAY_MS = 400;
+// Сессия входа: cookie на 30 дней; значение — хэш пароля с фиксированной солью,
+// чтобы cookie не несла сам пароль.
+const SESSION_COOKIE = 'tz_demo_session';
+const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
+const HTML_TYPE = 'text/html; charset=utf-8';
 // Таймауты запросов к сайту: JSON-маршруты плагина проверок и файл отчёта.
 const NW_TIMEOUT_MS = { json: 15_000, report: 60_000 };
 // Пауза перед единственным повтором чтения сайта после сброса соединения.
@@ -174,15 +191,88 @@ function hostOf(origin) {
   }
 }
 
-// Host запроса — петля с портом сервера: страница, открытая под чужим именем (DNS rebinding), не проходит
-// по одному совпадению Origin и Host.
+// Host запроса — петля с портом сервера или публичное имя хоста: страница, открытая под чужим
+// именем (DNS rebinding), не проходит ни по одному совпадению Origin и Host.
 const isLocalHost = (req) => [`127.0.0.1:${req.socket.localPort}`, `localhost:${req.socket.localPort}`].includes(req.headers.host);
+const isPublicHost = (req) => req.headers.host === PUBLIC_HOST;
 
-// Забор маршрутов: имя хоста — петля с портом сервера, origin (когда задан) — тот же хост.
+// Забор маршрутов: имя хоста — петля с портом сервера или публичное имя, origin (когда задан) — тот же хост.
 function assertSameHost(req) {
-  if (!isLocalHost(req)) throw new Reply(403, 'запрос под чужим именем хоста запрещён');
+  if (!isLocalHost(req) && !isPublicHost(req)) throw new Reply(403, 'запрос под чужим именем хоста запрещён');
   const origin = req.headers.origin;
   if (typeof origin === 'string' && origin !== '' && hostOf(origin) !== req.headers.host) throw new Reply(403, 'запрос с другого origin запрещён');
+}
+
+// Постоянное по времени сравнение строк без раннего выхода: им сверяются и пароль, и значение сессии.
+function matchesSecret(actual, expected) {
+  if (typeof actual !== 'string') return false;
+  const actualBytes = Buffer.from(actual, 'utf8');
+  const expectedBytes = Buffer.from(expected, 'utf8');
+  return actualBytes.byteLength === expectedBytes.byteLength && timingSafeEqual(actualBytes, expectedBytes);
+}
+
+// Строка неверно введённого пароля; пустая при первом открытии страницы входа.
+const wrongPasswordNote = (wrongPassword) => (wrongPassword ? '<span class="error">Неверный пароль. Попробуйте ещё раз.</span>' : '');
+
+// Самодостаточная страница входа: до сессии страница не запрашивает внешние файлы.
+function loginPage(wrongPassword) {
+  return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TZ control — вход</title>
+<style>
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #f4f6f8; color: #1a232e;
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #10161d; color: #e8edf3; }
+  .card { background: #1a232e; border-color: #2a3644; }
+  .hint { color: #93a4b5; }
+}
+.card {
+  width: min(360px, calc(100vw - 32px)); padding: 36px 32px;
+  background: #fff; border: 1px solid #e1e7ee; border-radius: 14px;
+  box-shadow: 0 10px 34px rgba(16, 30, 51, 0.08);
+}
+.wordmark { font-size: 26px; font-weight: 700; letter-spacing: 0.3px; margin-bottom: 6px; }
+.wordmark span { color: #1e88e5; }
+.hint { margin: 0 0 22px; font-size: 14px; color: #5b6b7c; }
+.error {
+  display: block; margin: 0 0 14px; padding: 8px 12px; border-radius: 8px;
+  background: #fdecea; border: 1px solid #f5c6c2; color: #b3261e; font-size: 13.5px;
+}
+input[type="password"] {
+  width: 100%; padding: 11px 13px; margin-bottom: 14px; font-size: 15px;
+  border: 1px solid #c9d4df; border-radius: 9px; background: inherit; color: inherit;
+}
+input[type="password"]:focus { outline: 2px solid #1e88e5; outline-offset: -1px; border-color: transparent; }
+button {
+  width: 100%; padding: 11px 0; font-size: 15px; font-weight: 600; color: #fff;
+  background: #1e88e5; border: 0; border-radius: 9px; cursor: pointer;
+}
+button:hover { background: #1976d2; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="wordmark">TZ <span>control</span></div>
+  <p class="hint">Закрытый доступ — введите пароль</p>
+  ${wrongPasswordNote(wrongPassword)}
+  <form method="post" action="${LOGIN_PATH}">
+    <input type="password" name="password" placeholder="Пароль" autofocus autocomplete="current-password" required>
+    <button type="submit">Войти</button>
+  </form>
+</main>
+</body>
+</html>
+`;
 }
 
 // Запрос к сайту NW: из Node без заголовка Origin — плагины сайта пускают только same-origin вызовы браузера.
@@ -380,9 +470,67 @@ async function writeSettings(settingsPath, agentId) {
   }
 }
 
-// Сервер предпросмотра: задачи агента и настройка агента по своим путям, прокси сайта NW по /api/nw…,
-// остальные пути — файлы папки tz-demo.
-export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl = NW_URL_DEFAULT, settingsPath = SETTINGS_PATH } = {}) {
+// Сервер предпросмотра: замок публичного доступа, задачи агента и настройка агента по своим путям,
+// прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
+export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl = NW_URL_DEFAULT, settingsPath = SETTINGS_PATH, password = PUBLIC_PASSWORD } = {}) {
+  // Значение сессии входа: хэш пароля с фиксированной солью, сравнивается с cookie постоянно по времени.
+  const sessionToken = createHash('sha256').update(`tz-demo-session:${password}`).digest('hex');
+  const sessionCookie = () => `${SESSION_COOKIE}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${SESSION_MAX_AGE_S}`;
+  const sessionOf = (req) => (req.headers.cookie ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+    ?.slice(SESSION_COOKIE.length + 1);
+
+  // Замок публичного доступа: под публичным именем хоста без сессии любой путь ведёт на /login.
+  // Петля проходит мимо замка без пароля; прочие имена хоста — тоже (их отсекает assertSameHost).
+  // Возвращает true, если запрос закрыт замком; иначе путь обрабатывается дальше.
+  async function gate(req, res, pathname) {
+    if (isLocalHost(req) || !isPublicHost(req)) return false;
+    const method = req.method ?? 'GET';
+    if (password === '') {
+      sendText(res, 500, 'Пароль публичного доступа не настроен: задайте TZ_DEMO_PASSWORD в .env и перезапустите сервер.');
+      return true;
+    }
+    if (pathname === LOGIN_PATH) {
+      if (method === 'GET' || method === 'HEAD') {
+        res.writeHead(200, { 'content-type': HTML_TYPE, 'cache-control': 'no-store' }).end(loginPage(false));
+        return true;
+      }
+      if (method !== 'POST') {
+        res.writeHead(405).end();
+        return true;
+      }
+      if (!/^application\/x-www-form-urlencoded\b/i.test(req.headers['content-type'] ?? '')) {
+        sendText(res, 415, 'нужен content-type: application/x-www-form-urlencoded');
+        return true;
+      }
+      // Форма входа приходит с той же страницы: чужой origin (межсайтовая форма) отсекается.
+      const origin = req.headers.origin;
+      if (typeof origin === 'string' && origin !== '' && hostOf(origin) !== req.headers.host) {
+        res.writeHead(403).end();
+        return true;
+      }
+      let body;
+      try {
+        body = await readBody(req);
+      } catch (error) {
+        sendText(res, error instanceof Reply ? error.status : 400, error.message);
+        return true;
+      }
+      if (matchesSecret(new URLSearchParams(body.toString('utf8')).get('password'), password)) {
+        res.writeHead(303, { 'cache-control': 'no-store', location: '/', 'referrer-policy': 'no-referrer', 'set-cookie': sessionCookie() }).end();
+        return true;
+      }
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, WRONG_PASSWORD_DELAY_MS); });
+      res.writeHead(401, { 'content-type': HTML_TYPE, 'cache-control': 'no-store' }).end(loginPage(true));
+      return true;
+    }
+    if (matchesSecret(sessionOf(req), sessionToken)) return false;
+    res.writeHead(303, { 'cache-control': 'no-store', location: LOGIN_PATH }).end();
+    return true;
+  }
+
   return createServer(async (req, res) => {
     let pathname;
     let search;
@@ -394,6 +542,7 @@ export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl
       sendText(res, 400, `путь запроса не разбирается: ${error.message}`);
       return;
     }
+    if (await gate(req, res, pathname)) return;
     if (await agentTasks(req, res, pathname, tasksPath, records)) return;
     if (await attachmentRoute(req, res, pathname, search)) return;
     if (await nwRoutes(req, res, pathname, search, nwUrl)) return;
@@ -413,5 +562,8 @@ export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl
 }
 
 if (import.meta.main) {
-  createDemoServer().listen(PORT, '127.0.0.1', () => console.log(`Демо открыто для предпросмотра: http://127.0.0.1:${PORT}/`));
+  if (PUBLIC_PASSWORD === '') {
+    console.warn(`Публичный хост ${PUBLIC_HOST} отвечает отказом, пока не задан пароль: добавьте TZ_DEMO_PASSWORD в .env и перезапустите сервер.`);
+  }
+  createDemoServer().listen(PORT, '127.0.0.1', () => console.log(`Демо открыто для предпросмотра: http://127.0.0.1:${PORT}/ (публично: https://${PUBLIC_HOST}/)`));
 }
