@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // Локальный предпросмотр демо: раздаёт папку tz-demo по http://127.0.0.1:<порт>/, корень — собранная страница.
 // Пути /api/agent-tasks… обслуживают файл задач агента data/agent-tasks.md: чтение снимка, типовая задача записи,
-// сохранение раздела записи и общей инструкции (agent-tasks.mjs); запросы маршрутов принимаются только под
-// именем хоста петли и с тем же origin.
+// сохранение раздела записи и общей инструкции (agent-tasks.mjs). Пути /api/nw… проксируют сайт NW: список агентов,
+// запуск и опрос прогона «Автоматизированных проверок» и файл отчёта (адрес сайта — TZ_DEMO_NW_URL, по умолчанию
+// петля с портом сайта); /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает
+// разметка ответа агента; /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
+// Запросы всех маршрутов принимаются только под именем хоста петли и с тем же origin.
 // Использование: node tz-demo/tools/serve.mjs (порт можно задать в PORT).
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, relative, resolve, sep } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { LIMITS, TASKS_PATH, readTasks, typicalTask, withCommon, withTask, writeTasks } from './agent-tasks.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
 
@@ -14,6 +20,18 @@ const PORT = Number(process.env.PORT ?? 8765);
 const DEMO = resolve(ROOT, 'tz-demo');
 const INDEX = resolve(DEMO, 'TZ-control.html');
 const API = '/api/agent-tasks';
+const NW_API = '/api/nw';
+const SETTINGS_API = '/api/agent-settings';
+// Настройка агента проверки и адрес сайта NW: параметр сервера, затем переменная окружения, затем петль с портом сайта.
+const SETTINGS_PATH = join(DEMO, 'data', 'agent-settings.json');
+const NW_URL_DEFAULT = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
+// Таймауты запросов к сайту: JSON-маршруты плагина проверок и файл отчёта.
+const NW_TIMEOUT_MS = { json: 15_000, report: 60_000 };
+// Пауза перед единственным повтором чтения сайта после сброса соединения.
+const NW_RETRY_MS = 300;
+// Сбои соединения длительностью в мгновение: сайт, занятый тяжёлой работой, закрывает соединение
+// keep-alive под пришедшим запросом. Отказ соединения (сайт выключен) в их число не входит.
+const NW_TRANSIENT_CODES = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']);
 // Предел тела запроса сохранения: текст задачи с запасом на пределы agent-tasks.mjs.
 const BODY_LIMIT = 16 * 1024;
 const TYPES = {
@@ -84,16 +102,20 @@ function snapshot(tasksPath, records) {
   return { version: file.version, limits: LIMITS, file: displayPath(tasksPath), common: file.common, tasks };
 }
 
-// Тело сохранения — JSON { text, version } после проверок content-type.
-async function readSaveBody(req) {
+// Тело запроса — разобранный JSON после проверки content-type; поля проверяет вызывающий маршрут.
+async function readJsonBody(req) {
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new Reply(415, 'нужен content-type: application/json');
   const raw = await readBody(req);
-  let body;
   try {
-    body = JSON.parse(raw.toString('utf8'));
+    return JSON.parse(raw.toString('utf8'));
   } catch (error) {
     throw new Reply(400, `тело запроса — не JSON: ${error.message}`);
   }
+}
+
+// Тело сохранения задачи — JSON { text, version }.
+async function readSaveBody(req) {
+  const body = await readJsonBody(req);
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями text и version');
   if (typeof body.version !== 'string' || !body.version) throw new Reply(400, 'нет версии файла: перезагрузите страницу');
   if (typeof body.text !== 'string') throw new Reply(400, 'поле text должно быть строкой');
@@ -120,9 +142,7 @@ async function save(req, tasksPath, records, replace) {
 async function agentTasks(req, res, pathname, tasksPath, records) {
   if (pathname !== API && !pathname.startsWith(`${API}/`)) return false;
   try {
-    if (!isLocalHost(req)) throw new Reply(403, 'запрос под чужим именем хоста запрещён');
-    const origin = req.headers.origin;
-    if (typeof origin === 'string' && origin !== '' && hostOf(origin) !== req.headers.host) throw new Reply(403, 'запрос с другого origin запрещён');
+    assertSameHost(req);
     const method = req.method ?? 'GET';
     const unsupported = () => new Reply(405, `метод ${method} не поддерживается`);
     if (pathname === API) {
@@ -158,17 +178,226 @@ function hostOf(origin) {
 // по одному совпадению Origin и Host.
 const isLocalHost = (req) => [`127.0.0.1:${req.socket.localPort}`, `localhost:${req.socket.localPort}`].includes(req.headers.host);
 
-// Сервер предпросмотра: задачи агента по путям /api/agent-tasks…, остальные пути — файлы папки tz-demo.
-export function createDemoServer({ tasksPath = TASKS_PATH, records = null } = {}) {
+// Забор маршрутов: имя хоста — петля с портом сервера, origin (когда задан) — тот же хост.
+function assertSameHost(req) {
+  if (!isLocalHost(req)) throw new Reply(403, 'запрос под чужим именем хоста запрещён');
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin !== '' && hostOf(origin) !== req.headers.host) throw new Reply(403, 'запрос с другого origin запрещён');
+}
+
+// Запрос к сайту NW: из Node без заголовка Origin — плагины сайта пускают только same-origin вызовы браузера.
+// Чтение (retry) после сброса соединения повторяется один раз: повторять запуск нельзя — на сайте
+// появился бы второй прогон.
+async function fetchNw(nwUrl, path, { method = 'GET', body, timeoutMs = NW_TIMEOUT_MS.json, retry = false } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fetchOnce(nwUrl, path, { method, body, timeoutMs });
+    } catch (error) {
+      const reason = error.name === 'AbortError' ? 'истёкло время ожидания' : (error.cause?.code ?? error.message);
+      if (!(retry && attempt === 1 && NW_TRANSIENT_CODES.has(reason))) throw new Reply(502, `Сайт NW недоступен: ${reason}`);
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, NW_RETRY_MS); });
+    }
+  }
+}
+
+// Один запрос к сайту с таймаутом; сбой сети и таймаут — исключение с причиной.
+async function fetchOnce(nwUrl, path, { method, body, timeoutMs }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(new URL(path, nwUrl), {
+      method,
+      body,
+      signal: controller.signal,
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Ответ сайта проходит в ответ демо: статус и заголовки плагина, тело — потоком.
+function relay(res, response) {
+  const headers = { 'cache-control': 'no-store' };
+  for (const name of ['content-type', 'content-disposition']) {
+    const value = response.headers.get(name);
+    if (value !== null) headers[name] = value;
+  }
+  res.writeHead(response.status, headers);
+  if (response.body === null) res.end();
+  else Readable.fromWeb(response.body).pipe(res);
+}
+
+// Файл вложения агента: локальный путь в хранилище вложений сайта NW.
+// Путь разбирается по форме <корень>/attachments/v1/objects/<папка>/<файл>: корень не разбирается —
+// файл лежит в хранилище вложений сайта, и демо отдаёт только такой путь.
+const ATTACHMENT_MARKER = '/attachments/v1/objects/';
+const ATTACHMENT_LIMIT = 32 * 1024 * 1024;
+const ATTACHMENT_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+};
+
+// Вид файла вложения по первым байтам: в хранилище вложений файлы лежат без расширения.
+const attachmentType = (head, extension) => {
+  if (head.length >= 8 && head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
+  if (head.length >= 6 && head.subarray(0, 6).toString('latin1').startsWith('GIF8')) return 'image/gif';
+  if (head.length >= 12 && head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  if (head.length >= 4 && head.subarray(0, 4).toString('latin1') === '%PDF') return 'application/pdf';
+  return ATTACHMENT_TYPES[extension] ?? 'application/octet-stream';
+};
+
+// Путь файла вложения по его виду: корень хранилища и две части после него.
+const attachmentFile = (raw) => {
+  if (typeof raw !== 'string' || raw === '') return null;
+  const text = raw.replace(/\\/g, '/');
+  const at = text.lastIndexOf(ATTACHMENT_MARKER);
+  if (at < 0) return null;
+  const parts = text.slice(at + ATTACHMENT_MARKER.length).split('/').filter(Boolean);
+  if (parts.length !== 2 || parts.some((part) => part === '.' || part === '..')) return null;
+  const root = resolve(text.slice(0, at), 'attachments', 'v1', 'objects');
+  const file = resolve(root, parts[0], parts[1]);
+  return file.startsWith(root + sep) ? file : null;
+};
+
+// Маршрут файла вложения: GET /api/nw/attachment?path=<путь вложения>.
+async function attachmentRoute(req, res, pathname, search) {
+  if (pathname !== `${NW_API}/attachment`) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    if (method !== 'GET') throw new Reply(405, `метод ${method} не поддерживается`);
+    const file = attachmentFile(new URLSearchParams(search).get('path'));
+    if (!file) throw new Reply(400, 'путь вложения не распознан');
+    let info;
+    try {
+      info = await stat(file);
+    } catch {
+      throw new Reply(404, 'файл вложения не найден');
+    }
+    if (!info.isFile()) throw new Reply(404, 'файл вложения не найден');
+    if (info.size > ATTACHMENT_LIMIT) throw new Reply(413, 'файл вложения слишком велик');
+    const handle = await open(file, 'r');
+    const head = Buffer.alloc(16);
+    await handle.read(head, 0, 16, 0);
+    await handle.close();
+    res.writeHead(200, {
+      'content-type': attachmentType(head, extname(file).toLowerCase()),
+      'content-length': info.size,
+      'cache-control': 'no-store',
+    });
+    const stream = createReadStream(file);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
+// Проксирующие маршруты к сайту NW: список агентов, запуск и опрос прогона, файл отчёта.
+// Возвращает true, если путь относится к ним; иначе путь обрабатывается дальше.
+async function nwRoutes(req, res, pathname, search, nwUrl) {
+  if (pathname !== NW_API && !pathname.startsWith(`${NW_API}/`)) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    const unsupported = () => new Reply(405, `метод ${method} не поддерживается`);
+    if (pathname === `${NW_API}/agents`) {
+      if (method !== 'GET') throw unsupported();
+      relay(res, await fetchNw(nwUrl, '/plugins/checks/api/agents', { retry: true }));
+    } else if (pathname === `${NW_API}/runs`) {
+      if (method === 'GET') {
+        relay(res, await fetchNw(nwUrl, `/plugins/checks/api/run${search}`, { retry: true }));
+      } else if (method === 'POST') {
+        const body = await readJsonBody(req);
+        if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями agentId, task, quarter, house');
+        // Имя агента плагин берёт из каталога сайта сам; валидацию полей выполняет плагин, демо его сообщения передаёт.
+        const start = { agents: [{ id: typeof body.agentId === 'string' ? body.agentId : '' }], task: body.task, quarter: body.quarter, house: body.house };
+        relay(res, await fetchNw(nwUrl, '/plugins/checks/api/start', { method: 'POST', body: JSON.stringify(start) }));
+      } else {
+        throw unsupported();
+      }
+    } else if (pathname === `${NW_API}/report`) {
+      if (method !== 'GET') throw unsupported();
+      // Путь отчёта проверяет плагин отчётов: демо путь не разбирает и отдаёт только то, что разрешает сам плагин.
+      const download = new URLSearchParams(search).get('download') === '1' ? '/download' : '/file';
+      relay(res, await fetchNw(nwUrl, `/plugins/reports/api${download}${search}`, { timeoutMs: NW_TIMEOUT_MS.report, retry: true }));
+    } else {
+      throw new Reply(404, 'неизвестный маршрут сайта NW');
+    }
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
+// Настройка агента проверки: чтение и запись файла с одним полем, без версий — последняя запись выигрывает.
+async function agentSettings(req, res, pathname, settingsPath) {
+  if (pathname !== SETTINGS_API) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    if (method === 'GET') {
+      let agentId = '';
+      try {
+        agentId = JSON.parse(await readFile(settingsPath, 'utf8')).agentId;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw new Reply(500, `файл настройки агента не читается: ${error.code ?? error.message}`);
+      }
+      sendJson(res, 200, { agentId: typeof agentId === 'string' ? agentId : '', file: displayPath(settingsPath) });
+    } else if (method === 'PUT') {
+      const body = await readJsonBody(req);
+      if (typeof body !== 'object' || body === null || Array.isArray(body) || typeof body.agentId !== 'string'
+        || !body.agentId.startsWith('custom/') || body.agentId.length <= 'custom/'.length || body.agentId.length > 128) {
+        throw new Reply(400, 'поле «agentId» — идентификатор агента вида custom/<слог> не длиннее 128 знаков');
+      }
+      await writeSettings(settingsPath, body.agentId);
+      sendJson(res, 200, { agentId: body.agentId, file: displayPath(settingsPath) });
+    } else {
+      throw new Reply(405, `метод ${method} не поддерживается`);
+    }
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
+// Запись файла настройки — целиком во временный файл с переименованием: на диске не остаётся наполову записанного файла.
+async function writeSettings(settingsPath, agentId) {
+  const tmp = `${settingsPath}.tmp`;
+  await writeFile(tmp, `${JSON.stringify({ agentId }, null, 2)}\n`);
+  try {
+    await rename(tmp, settingsPath);
+  } catch (error) {
+    await rm(tmp, { force: true });
+    throw new Reply(500, `файл настройки агента не перезаписан: ${error.code ?? error.message}`);
+  }
+}
+
+// Сервер предпросмотра: задачи агента и настройка агента по своим путям, прокси сайта NW по /api/nw…,
+// остальные пути — файлы папки tz-demo.
+export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl = NW_URL_DEFAULT, settingsPath = SETTINGS_PATH } = {}) {
   return createServer(async (req, res) => {
     let pathname;
+    let search;
     try {
-      pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+      const parsed = new URL(req.url, 'http://127.0.0.1');
+      pathname = decodeURIComponent(parsed.pathname);
+      search = parsed.search;
     } catch (error) {
       sendText(res, 400, `путь запроса не разбирается: ${error.message}`);
       return;
     }
     if (await agentTasks(req, res, pathname, tasksPath, records)) return;
+    if (await attachmentRoute(req, res, pathname, search)) return;
+    if (await nwRoutes(req, res, pathname, search, nwUrl)) return;
+    if (await agentSettings(req, res, pathname, settingsPath)) return;
     const target = pathname === '/' ? INDEX : resolve(DEMO, `.${pathname}`);
     if (target !== DEMO && !target.startsWith(DEMO + sep)) {
       res.writeHead(403).end();

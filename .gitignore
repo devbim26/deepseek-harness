@@ -56,3 +56,6 @@ native/system/test/bin/
 /packages/experimental/cua-macos/cua-helper.json
 .mimosa/
 .env.north-waterfront
+
+# TZ demo: локальная настройка агента проверки — привязана к агентам сайта NW этой машины.
+/tz-demo/data/agent-settings.json

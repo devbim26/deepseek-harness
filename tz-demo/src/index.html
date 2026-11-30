@@ -91,6 +91,7 @@ main { flex: 1; min-height: 0; overflow: hidden; }
 /* Кнопки, метки, вердикты */
 .btn { display: inline-flex; align-items: center; gap: var(--s2); padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+a.btn { text-decoration: none; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--accent-strong); }
@@ -367,6 +368,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
 @keyframes pkg-run { from { opacity: .35; } to { opacity: 1; } }
 /* Блок доказательства под строкой: факт, доказательство и отчёт по записи; появляется после прогона. */
 .pkg-proof { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); padding: var(--s2) var(--s4) var(--s3); background: var(--bg); border-top: 1px dashed var(--line); }
+.pkg-proof-agent { background: var(--accent-tint); border-top-color: var(--accent); }
 .pkg-proof-main { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); flex: 1; min-width: 0; }
 .pkg-fact { min-width: 0; overflow-wrap: anywhere; }
 .pkg-fact small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); margin-bottom: 2px; }
@@ -424,6 +426,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .task-rule { font-family: var(--mono); font-size: 12px; }
 .task-field { display: grid; gap: var(--s1); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
 .task-field textarea { min-height: 120px; padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 400 14px/1.5 var(--font); letter-spacing: normal; text-transform: none; resize: vertical; }
+.task-field select { padding: var(--s2) var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 400 14px/1.5 var(--font); letter-spacing: normal; text-transform: none; }
 .task-count { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .task-count.is-over { color: var(--fail-ink); font-weight: 600; }
 .task-preview { max-height: 220px; margin: 0; padding: var(--s3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -434,6 +437,37 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .btn-icon { padding: 4px 8px; }
 .btn-icon svg { width: 16px; height: 16px; }
 .pkg-fact.pkg-answer { flex: 1 1 100%; }
+/* Ответ агента: свёрнутый ответ виден отрезком, кнопка раскрывает его целиком. */
+.pkg-answer { flex: 1 1 100%; min-width: 0; }
+.pkg-answer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: 2px; }
+.pkg-answer-head small { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.pkg-answer-body { position: relative; }
+.pkg-answer-body.is-clamped { max-height: 96px; overflow: hidden; }
+.pkg-answer-body.is-clamped::after { content: ''; position: absolute; inset: auto 0 0 0; height: 30px; background: linear-gradient(rgba(230, 242, 253, 0), var(--accent-tint)); pointer-events: none; }
+.pkg-answer-toggle svg { width: 14px; height: 14px; transition: transform .15s ease; }
+.pkg-answer-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Разметка ответа агента: заголовки, списки, таблицы, цитаты, код, картинки. */
+.md { font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.md > *:first-child { margin-top: 0; }
+.md p { margin: 0 0 var(--s2); }
+.md h4, .md h5, .md h6 { margin: var(--s3) 0 var(--s1); color: var(--ink); font-size: 13px; font-weight: 700; }
+.md h5, .md h6 { font-size: 12px; }
+.md ul, .md ol { margin: 0 0 var(--s2); padding-left: 20px; }
+.md li { margin: 2px 0; }
+.md a { color: var(--accent-strong); }
+.md code { font-size: 12px; }
+.md pre { margin: 0 0 var(--s2); padding: var(--s2) var(--s3); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md pre code { padding: 0; background: none; }
+.md blockquote { margin: 0 0 var(--s2); padding-left: var(--s3); border-left: 3px solid var(--line-strong); color: var(--ink-3); }
+.md hr { margin: var(--s3) 0; border: none; border-top: 1px solid var(--line); }
+.md-table-wrap { margin: 0 0 var(--s2); overflow-x: auto; }
+.md table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.md th, .md td { padding: 5px 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.md th { white-space: nowrap; }
+.md thead th { background: var(--surface); color: var(--ink); font-weight: 600; }
+.md tbody tr:nth-child(even) { background: rgba(255, 255, 255, .6); }
+.md img { display: block; max-width: 100%; max-height: 420px; height: auto; margin: var(--s2) 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
 /* Промпт агенту: текст моноширинным шрифтом, переносится по словам. */
 .prompt-text { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Печать: в PDF уходит только одно окно — отчёт или сводка; body отмечает, что печатается. */
@@ -882,7 +916,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     </div>
   </div>
   <div class="report-body" id="summary-body"></div>
-  <div class="orig-foot"><span>Сводка показывает последний прогон — пакетный или единичную проверку.</span><span>Esc — закрыть</span></div>
+  <div class="orig-foot"><span>Сводка показывает последний пакетный прогон; проверка агентом видна в строке записи.</span><span>Esc — закрыть</span></div>
 </dialog>
 
 <dialog class="orig-modal tasks-modal" id="tasks-dialog" aria-labelledby="tasks-title">
@@ -955,7 +989,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     E: 'Заключение эксперта',
   };
   const ROUTE_TEXT = { approval: 'Согласование с Заказчиком', manual: 'Заключение эксперта' };
-  const RUN_KIND = { package: 'Пакет', single: 'Единичная проверка' };
+  const RUN_KIND = { package: 'Пакет' };
   const SCREENS = [
     { id: 'overview', label: 'Обзор' },
     { id: 'approach', label: 'Подход' },
@@ -1085,7 +1119,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.assigned = new Set();
     state.package = new Set([...state.package].filter((id) => records.some((r) => r.id === id)));
     // Строка окна задач относится к записи прежней ревизии: записи с таким идентификатором нет — открывается общая инструкция.
-    if (state.tasksUi.key !== 'common' && !records.some((r) => r.id === state.tasksUi.key)) state.tasksUi.key = 'common';
+    if (state.tasksUi.key !== 'common' && state.tasksUi.key !== 'agent' && !records.some((r) => r.id === state.tasksUi.key)) state.tasksUi.key = 'common';
   }
   const state = {
     screen: 'overview',
@@ -1115,6 +1149,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     tasksUi: { key: 'common', query: '', cls: '', domain: '', own: false },
     // Несохранённый текст по ключу строки окна задач; живёт в памяти страницы до сохранения или отмены.
     taskDrafts: new Map(),
+    // Настройка агента проверки из data/agent-settings.json: status — 'loading' | 'ready' | 'error'; agentId — сохранённый выбор.
+    settings: { status: 'loading', agentId: '', message: '' },
+    // Список агентов сайта NW для выбора: status — 'idle' | 'loading' | 'ready' | 'error'; list — не-оркестраторы.
+    agents: { status: 'idle', list: [], message: '' },
+    // Настоящие прогоны записей: идентификатор → { runId, phase, answer, reportPath, reportName, agentName, error, at }.
+    // phase — 'sent' | 'running' | 'done' | 'failed'; связь с прогоном живёт до перезагрузки страницы.
+    realRuns: new Map(),
+    // Развёрнутые ответы агента: идентификаторы записей, чей ответ показан целиком.
+    answersOpen: new Set(),
   };
   applyRevision();
   applyHouse();
@@ -1861,10 +1904,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         </div>
       </div>
       <div class="package-list">${items.map(packageRow).join('')}</div>`;
+    syncAnswerToggles();
   }
 
   // Строка состава пакета: верхняя линия — запись, правило, статус и действия; после прогона
-  // под ней появляется блок доказательства с фактом, доказательством и отчётом.
+  // под ней появляется блок доказательства с фактом, доказательством и отчётом, после проверки
+  // агентом — блок с настоящим ответом агента и файлами отчёта сайта.
   function packageRow(r) {
     const seconds = state.run.checked?.get(r.id);
     const outcome = outcomeOf(r);
@@ -1874,19 +1919,20 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         ? '<span class="pkg-status-top"><span class="pkg-time">Идёт проверка…</span></span><span class="bar pkg-bar"><i class="seg-run" style="width:100%"></i></span>'
         : '<span class="pkg-status-top"><span class="pkg-time">Не проверялась</span></span><span class="bar pkg-bar"></span>';
     return `
-      <div class="pkg-row">
+      <div class="pkg-row" data-id="${r.id}">
         <div class="pkg-line">
           <span class="pkg-id">${clsBadge(r.cls)}<small>${esc(r.id)} ${revTag(r)}</small></span>
-          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}${taskTags(r)}</span></span>
+          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}${taskTags(r)}${runTag(r.id)}</span></span>
           <span class="res-cell res-rule pkg-rule"><small>Правило</small>${esc(r.rule)}</span>
           <span class="res-cell pkg-status"><small>Статус</small>${status}</span>
           <span class="pkg-actions">
             <button type="button" class="btn btn-sm btn-icon" data-action="edit-task" data-id="${r.id}" title="${taskTitle(r.id)}" aria-label="Задача агенту">${GEAR_ICON}</button>
-            <button type="button" class="btn btn-sm" data-action="run-single" data-id="${r.id}" title="Проверить одну запись">Проверить</button>
+            ${checkButton(r)}
             <button type="button" class="btn btn-sm" data-action="package-remove" data-id="${r.id}" title="Убрать из пакета">Убрать</button>
           </span>
         </div>
         ${seconds != null ? pkgProof(r, outcome) : ''}
+        ${agentProof(r)}
       </div>`;
   }
 
@@ -1929,7 +1975,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const checked = (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0);
     const elapsed = state.run.elapsed ?? state.run.duration / 1000;
     const tiles = [
-      { value: total, label: 'записей в прогоне' },
+      { value: total, label: plural(total, 'запись в прогоне', 'записи в прогоне', 'записей в прогоне') },
       { value: checked, label: 'проверено машиной (A–C)' },
       { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
       { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
@@ -1963,10 +2009,33 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const reportRow = (label, value) => `<div class="report-row"><small>${label}</small><div>${value}</div></div>`;
 
   // Отчёт по проверенной записи: место, требование, правило, задача агенту, ответ агента, вердикт, факт и доказательство.
+  // Настоящая проверка агентом показывает свой отчёт: задача, агент, настоящий ответ и файл отчёта сайта.
   // «Скачать PDF» печатает окно отчёта — печать браузера сохраняет его в PDF.
   function openReport(id) {
     const r = records.find((item) => item.id === id);
     if (!r) return;
+    const entry = state.realRuns.get(id);
+    if (entry && (entry.phase === 'done' || entry.phase === 'failed')) {
+      $('#report-title').textContent = `Отчёт о проверке · ${r.id}`;
+      $('#report-place').textContent = `дом ${houseOf().name} · ${tzLabel()} · проверка агентом ${runTime(entry.at)}`;
+      $('#report-body').innerHTML = [
+        reportRow('Запись', `${esc(r.id)} ${revTag(r)} · класс ${r.cls} — ${esc(CLASSES[r.cls].name)}`),
+        reportRow('Место в ТЗ', esc(`${r.partName} · п. ${r.section} · стр. ${r.page}`)),
+        reportRow('Требование', esc(r.short)),
+        reportRow('Правило', `<div class="is-mono">${esc(r.rule)}</div>`),
+        reportRow('Цитата ТЗ', `«${esc(r.quote)}»`),
+        reportRow('Задача агенту', taskReport(r)),
+        reportRow('Агент', esc(entry.agentName || 'агент сайта NW')),
+        reportRow('Ответ агента', `<div class="md">${renderMarkdown(entry.answer || 'Агент не дал текстового ответа')}</div>`),
+        ...(entry.phase === 'failed' ? [reportRow('Причина', esc(entry.error || 'агент не закончил работу'))] : []),
+        reportRow('Отчёт', entry.reportPath
+          ? `${esc(entry.reportName || entry.reportPath)} — <a href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}&download=1" target="_blank" rel="noopener">скачать с сайта NW</a>`
+          : 'Отчёт не опубликован'),
+        reportRow('Прогон', `проверка агентом · дом ${esc(houseOf().name)} · ${esc(tzLabel())}`),
+      ].join('');
+      $('#report-dialog').showModal();
+      return;
+    }
     const seconds = state.run.checked?.get(id);
     const outcome = outcomeOf(r);
     const machine = Boolean(r.demo) && outcome !== 'nd';
@@ -2040,15 +2109,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (feed) while (feed.children.length > 10) feed.lastElementChild.remove();
   }
 
-  // kind: 'package' — записи пакета, 'single' — одна запись по id; порядок — как в полном прогоне.
-  function startRun(kind, id) {
+  // Пакетный прогон — локальная имитация по записям пакета; единичная проверка записи — настоящая,
+  // её запускает агент сайта NW (startRealRun). Порядок записей — как в полном прогоне.
+  function startRun() {
     if (state.run.status === 'running') return;
-    const order = kind === 'single' ? runOrder.filter((r) => r.id === id) : runOrder.filter((r) => state.package.has(r.id));
+    const order = runOrder.filter((r) => state.package.has(r.id));
     if (!order.length) return;
     show('checks');
     // Прогон длится пропорционально числу записей и не короче 1,5 с; при reduced motion — 0,4 с.
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : Math.max(1500, Math.round((6500 * order.length) / runOrder.length));
-    state.run = { status: 'running', kind, order, ids: new Set(order.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), shown: 0, started: performance.now(), duration, feedRendered: 0, checked: new Map() };
+    state.run = { status: 'running', kind: 'package', order, ids: new Set(order.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), shown: 0, started: performance.now(), duration, feedRendered: 0, checked: new Map() };
     state.resultFilter = 'all';
     state.assigned.clear();
     renderChecks();
@@ -2064,7 +2134,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         // Округление могло оставить записи без штампа времени: им — полная длительность прогона.
         for (const r of state.run.order) if (!state.run.checked.has(r.id)) state.run.checked.set(r.id, state.run.duration / 1000);
         // Журнал: номер, время запуска, вид, дом и ревизия ТЗ на момент запуска, записи прогона и счётчики по ним.
-        state.runs.push({ n: state.runs.length + 1, at: state.run.startedAt, kind, house: state.run.house, tz: state.run.tz, ids: order.map((r) => r.id), counts: runCounts(order) });
+        state.runs.push({ n: state.runs.length + 1, at: state.run.startedAt, kind: 'package', house: state.run.house, tz: state.run.tz, ids: order.map((r) => r.id), counts: runCounts(order) });
         renderLogButton();
         renderChecks();
         // Дашборд «Обзора» обновляется и тогда, когда пользователь открыл его во время прогона.
@@ -2079,8 +2149,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
   const SEARCH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>';
   const INSTRUCTION_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5h9M3.5 6.5h9M3.5 9.5h6M3.5 12.5h4"/></svg>';
-  // Ключ строки окна задач: идентификатор записи или 'common' — общая инструкция.
+  // Ключ строки окна задач: идентификатор записи, 'common' — общая инструкция или 'agent' — агент проверки.
   const COMMON_KEY = 'common';
+  const AGENT_KEY = 'agent';
   const fmtCount = (n) => n.toLocaleString('ru-RU');
   const taskOf = (id) => state.tasks.data?.tasks[id] ?? null;
   // Своя задача — текст раздела в файле отличается от типового текста записи.
@@ -2161,12 +2232,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderTaskEditor();
   }
 
-  // Строки списка: закреплённая общая инструкция, затем записи текущей ревизии по фильтрам и поиску в порядке реестра.
+  // Строки списка: закреплённые агент проверки и общая инструкция, затем записи текущей ревизии
+  // по фильтрам и поиску в порядке реестра.
   function renderTasksList() {
     const ui = state.tasksUi;
     const query = fold(ui.query.trim());
     const row = (key, badge, id, title, mark, draft) => `
-      <button type="button" class="task-row${key === COMMON_KEY ? ' task-row-common' : ''}" role="option" aria-selected="${key === ui.key}" data-key="${key}">
+      <button type="button" class="task-row${key === COMMON_KEY || key === AGENT_KEY ? ' task-row-common' : ''}" role="option" aria-selected="${key === ui.key}" data-key="${key}">
         ${badge}<span class="task-row-main"><small>${esc(id)}</small><span>${esc(title)}</span></span>
         <span class="task-mark${mark === 'нет задачи' ? ' is-missing' : ''}">${mark ? `<span class="tag">${mark}</span>` : ''}${draft ? '<i class="task-draft" title="Есть несохранённая правка"></i>' : ''}</span>
       </button>`;
@@ -2176,18 +2248,31 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         && (!query || fold(`${r.id} ${r.section} ${r.short} ${taskOf(r.id)?.text ?? ''}`).includes(query)))
       .map((r) => row(r.id, clsBadge(r.cls), r.id, r.short, isOwnTask(r.id) ? 'своя' : taskOf(r.id) ? '' : 'нет задачи', state.taskDrafts.has(r.id)));
     $('#tasks-list').innerHTML = [
+      row(AGENT_KEY, `<span class="cls-badge">${GEAR_ICON}</span>`, 'сайт NW', 'Агент проверки', '', false),
       row(COMMON_KEY, `<span class="cls-badge">${INSTRUCTION_ICON}</span>`, 'для всех задач', 'Общая инструкция', '', state.taskDrafts.has(COMMON_KEY)),
       ...rows,
       ...(rows.length ? [] : ['<p class="tasks-empty">По условию нет ни одной записи</p>']),
     ].join('');
   }
 
-  // Редактор выбранной строки: адрес записи, поле текста, счётчик промпта и кнопки; для общей инструкции — поле и счётчик самого длинного промпта.
+  // Редактор выбранной строки: адрес записи, поле текста, счётчик промпта и кнопки; для общей инструкции —
+  // поле и счётчик самого длинного промпта; для агента проверки — список агентов сайта и сохранение выбора.
   function renderTaskEditor() {
     const key = state.tasksUi.key;
     const common = key === COMMON_KEY;
-    const r = common ? null : records.find((item) => item.id === key);
+    const agent = key === AGENT_KEY;
+    const r = common || agent ? null : records.find((item) => item.id === key);
     const editor = $('#task-editor');
+    if (agent) {
+      editor.innerHTML = `
+        <div class="task-context">
+          <h4>Агент проверки</h4>
+          <p>Получает задачи кнопки «Проверить»: агент сайта NW проверяет запись по документации дома и возвращает короткий ответ с PDF-отчётом. Выбор сохраняется на сервере демо.</p>
+        </div>
+        <div id="agent-editor"></div>`;
+      renderAgentEditor();
+      return;
+    }
     if (!common && !r) {
       editor.innerHTML = '<p class="tasks-empty">Запись не входит в текущую ревизию ТЗ</p>';
       return;
@@ -2393,6 +2478,469 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       return `Не проверено по документации: требует согласования с Заказчиком${item ? ` (${APPROVAL_STATUS[item.status]})` : ''}.`;
     }
     return 'Не проверено по документации: требует экспертной оценки.';
+  }
+
+  /* ---------- Разметка ответа агента ---------- */
+
+  // Стрелка кнопки раскрытия ответа: в свёрнутом виде смотрит вниз, в развёрнутом — вверх.
+  const CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
+
+  // Ответ агента приходит в markdown: заголовки, списки, таблицы, цитаты, код, ссылки и картинки.
+  // Текст агента недоверенный — HTML в нём экранируется, адреса ограничены http(s) и файлами вложений сайта.
+  const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+  const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  const MD_QUOTE = /^>\s?(.*)$/;
+  const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+
+  // Файл вложения на диске сайта NW: путь вида <корень>/attachments/v1/objects/<папка>/<файл>.
+  const attachmentSource = (value) => {
+    const text = String(value ?? '').trim().replace(/\\/g, '/');
+    const at = text.lastIndexOf('/attachments/v1/objects/');
+    if (at < 0) return '';
+    const rest = text.slice(at + '/attachments/v1/objects/'.length);
+    return /^[^\/]+\/[^\/]+$/.test(rest) ? text : '';
+  };
+  // Адрес файла вложения в демо: сервер отдаёт файл вложения в браузер.
+  const attachmentUrl = (file) => `/api/nw/attachment?path=${encodeURIComponent(file)}`;
+
+  // Жирный и курсив в уже экранированном тексте.
+  const mdEmphasis = (text) => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<em>$2</em>');
+
+  // Адрес в ссылке: в угловых скобках — с пробелами, без них — до пробела или закрывающей скобки.
+  const mdTarget = (raw) => {
+    const text = String(raw ?? '').trim();
+    const angled = /^<([^<>]*)>$/.exec(text);
+    return (angled ? angled[1] : text).trim();
+  };
+
+  // Ссылка: http(s) открывается в новой вкладке, файл вложения — через сервер демо, иной адрес остаётся текстом.
+  const mdLink = (label, target) => {
+    const text = mdEmphasis(esc(label));
+    const address = mdTarget(target);
+    if (/^https?:\/\//i.test(address)) return `<a href="${esc(address)}" target="_blank" rel="noopener">${text}</a>`;
+    const file = attachmentSource(address);
+    if (file) return `<a href="${attachmentUrl(file)}" target="_blank" rel="noopener">${text}</a>`;
+    const hint = label.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Картинка: файл вложения отдаёт сервер демо, http(s) — как есть, иной адрес остаётся текстом.
+  // Файл вложения лежит в хранилище без расширения, поэтому его вид определяет сервер по содержимому.
+  const mdImage = (alt, target) => {
+    const address = mdTarget(target);
+    const file = attachmentSource(address);
+    if (file) {
+      const url = attachmentUrl(file);
+      return `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    }
+    if (/^https?:\/\//i.test(address)) return `<img src="${esc(address)}" alt="${esc(alt)}" data-attachment="1" loading="lazy">`;
+    const text = mdEmphasis(esc(alt));
+    const hint = alt.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Разбор строки: код, картинки, ссылки, жирный и курсив.
+  const mdInline = (text) => {
+    const codes = [];
+    const images = [];
+    const links = [];
+    let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}c\u0000`;
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+      images.push({ alt, target });
+      return `\u0000${images.length - 1}i\u0000`;
+    });
+    out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+      links.push({ label, target });
+      return `\u0000${links.length - 1}l\u0000`;
+    });
+    out = mdEmphasis(esc(out));
+    return out.replace(/\u0000(\d+)([cil])\u0000/g, (_, index, kind) => {
+      const at = Number(index);
+      if (kind === 'c') return `<code>${esc(codes[at])}</code>`;
+      if (kind === 'i') return mdImage(images[at].alt, images[at].target);
+      return mdLink(links[at].label, links[at].target);
+    });
+  };
+
+  // Ячейки строки таблицы: крайние вертикальные черты не входят в ячейки.
+  const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  // Выравнивание колонок из строки разделителя: по краям — двоеточия.
+  const mdAlign = (line) => mdCells(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+
+  // Таблица: заголовок, выравнивание и строки тела.
+  const mdTable = (head, align, rows) => {
+    const th = head.map((cell, index) => `<th${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdInline(cell)}</th>`).join('');
+    const body = rows.map((row) => `<tr>${head.map((_, index) => `<td${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdInline(row[index] ?? '')}</td>`).join('')}</tr>`).join('');
+    return `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+
+  // Список: строки с отступом — вложенные пункты; нумерация и маркер задают вид списка.
+  const mdList = (rows) => {
+    let index = 0;
+    const build = (level) => {
+      const out = [];
+      while (index < rows.length) {
+        const row = rows[index];
+        if (row.indent > level) {
+          // Вложенный список без своей строки — показывается отдельным списком.
+          out.push(build(row.indent));
+          continue;
+        }
+        if (row.indent < level) break;
+        // Маркер и нумерация задают вид списка; смена вида на том же уровне начинает новый список.
+        const tag = row.ordered ? 'ol' : 'ul';
+        const items = [];
+        while (index < rows.length && rows[index].indent === level && rows[index].ordered === row.ordered) {
+          const item = { text: rows[index].text, sub: '' };
+          index += 1;
+          if (index < rows.length && rows[index].indent > level) item.sub = build(rows[index].indent);
+          items.push(item);
+        }
+        out.push(`<${tag}>${items.map((item) => `<li>${mdInline(item.text)}${item.sub}</li>`).join('')}</${tag}>`);
+      }
+      return out.join('');
+    };
+    return rows.length ? build(rows[0].indent) : '';
+  };
+
+  // Ответ агента в разметке: блоки по очереди — код, заголовок, разделитель, цитата, таблица, список, абзац.
+  const renderMarkdown = (text) => {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      if (!line.trim()) {
+        index += 1;
+        continue;
+      }
+      if (/^```/.test(line.trim())) {
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index].trim())) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        index += 1;
+        out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const heading = MD_HEADING.exec(line);
+      if (heading) {
+        const level = Math.min(heading[1].length + 3, 6);
+        out.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+        index += 1;
+        continue;
+      }
+      if (MD_RULE.test(line)) {
+        out.push('<hr>');
+        index += 1;
+        continue;
+      }
+      if (MD_QUOTE.test(line)) {
+        const quote = [];
+        while (index < lines.length && MD_QUOTE.test(lines[index])) {
+          quote.push(MD_QUOTE.exec(lines[index])[1]);
+          index += 1;
+        }
+        out.push(`<blockquote>${mdInline(quote.join(' '))}</blockquote>`);
+        continue;
+      }
+      if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+        const head = mdCells(line);
+        const align = mdAlign(lines[index + 1]);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+          rows.push(mdCells(lines[index]));
+          index += 1;
+        }
+        out.push(mdTable(head, align, rows));
+        continue;
+      }
+      if (MD_ITEM.test(line)) {
+        const rows = [];
+        while (index < lines.length) {
+          const item = MD_ITEM.exec(lines[index]);
+          if (item) {
+            rows.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) break;
+          if (rows.length && /^\s+/.test(lines[index])) {
+            rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+            index += 1;
+            continue;
+          }
+          break;
+        }
+        out.push(mdList(rows));
+        continue;
+      }
+      const paragraph = [];
+      while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+        && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+        && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+        paragraph.push(lines[index].trim());
+        index += 1;
+      }
+      if (paragraph.length) out.push(`<p>${mdInline(paragraph.join(' '))}</p>`);
+      else index += 1;
+    }
+    return out.join('');
+  };
+
+  /* ---------- Проверка агентом ---------- */
+
+  // Битая картинка вложения: вместо картинки — ссылка на файл и его подпись.
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.dataset.attachment) return;
+    const label = document.createElement('span');
+    label.className = 'md-path';
+    label.textContent = image.alt || 'файл вложения';
+    const link = image.closest('a');
+    if (link) link.replaceChildren(label);
+    else image.replaceWith(label);
+  }, true);
+
+  // Состояния настоящей проверки записи: метка в строке пакета до и во время прогона.
+  const RUN_TAG = { sent: 'передано агенту', running: 'агент работает', done: 'готово', failed: 'ошибка' };
+  const runTag = (id) => {
+    const entry = state.realRuns.get(id);
+    return entry ? `<span class="tag">${RUN_TAG[entry.phase]}</span>` : '';
+  };
+
+  // Имя агента из списка сайта; без списка — нейтральное имя.
+  const agentNameOf = (id) => state.agents.list.find((agent) => agent.id === id)?.name ?? 'агент сайта NW';
+
+  // Кнопка «Проверить» записи: настоящая проверка агентом сайта. Выключена без задачи, без выбранного
+  // агента, с промптом длиннее предела и пока проверка записи идёт; подсказка называет причину.
+  function checkButton(r) {
+    const entry = state.realRuns.get(r.id);
+    if (entry && (entry.phase === 'sent' || entry.phase === 'running')) {
+      return '<button type="button" class="btn btn-sm" disabled title="Проверка агентом уже идёт">Проверить</button>';
+    }
+    const reason = state.tasks.status !== 'ready' ? 'Задачи агенту недоступны'
+      : !taskOf(r.id) ? 'Задача агенту не составлена'
+      : state.settings.status === 'loading' ? 'Настройка агента загружается'
+      : state.settings.status === 'error' ? `Настройка агента недоступна: ${state.settings.message}`
+      : !state.settings.agentId ? 'Агент проверки не выбран — откройте окно задач'
+      : promptOf(r).length > state.tasks.data.limits.prompt ? 'Промпт длиннее 4000 знаков'
+      : '';
+    return `<button type="button" class="btn btn-sm" data-action="run-single" data-id="${r.id}"${reason ? ` disabled title="${esc(reason)}"` : ' title="Передать задачу агенту сайта NW"'}>Проверить</button>`;
+  }
+
+  // Настройка агента читается с сервера демо один раз при открытии; ответ занимает state.settings.
+  async function loadSettings() {
+    state.settings = { status: 'loading', agentId: '', message: '' };
+    try {
+      const response = await fetch('/api/agent-settings', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      state.settings = { status: 'ready', agentId: body.agentId ?? '', message: '' };
+    } catch (error) {
+      state.settings = { status: 'error', agentId: '', message: error instanceof TypeError ? 'сервер демо не отвечает — откройте демо через TZ.bat' : error.message };
+    }
+    renderPackagePanel();
+  }
+
+  // Список агентов сайта грузится при открытии строки «Агент проверки» и действием «Повторить».
+  async function loadAgents() {
+    state.agents = { status: 'loading', list: [], message: '' };
+    renderAgentEditor();
+    try {
+      const response = await fetch('/api/nw/agents', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.agents)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      state.agents = { status: 'ready', list: body.agents.filter((agent) => !agent.isOrchestrator), message: '' };
+    } catch (error) {
+      state.agents = { status: 'error', list: [], message: error instanceof TypeError ? 'сервер демо не отвечает' : error.message };
+    }
+    renderAgentEditor();
+    renderPackagePanel();
+  }
+
+  // Редактор строки «Агент проверки»: список не-оркестраторов сайта, сохранённый выбор и кнопки.
+  function renderAgentEditor() {
+    const editor = $('#agent-editor');
+    if (!editor) return;
+    const { status, list, message } = state.agents;
+    const saved = state.settings.agentId;
+    const field = status === 'ready'
+      ? `<label class="task-field">Агент сайта NW<select id="agent-select">${list.map((agent) => `<option value="${esc(agent.id)}"${agent.id === saved ? ' selected' : ''}>${esc(agent.name)} — ${esc(agent.id)}</option>`).join('')}</select></label>`
+      : status === 'loading'
+        ? '<p class="tasks-note">Агенты сайта загружаются…</p>'
+        : `<div class="tasks-note"><b>Агенты сайта недоступны: ${esc(message)}</b><button type="button" class="btn btn-sm" data-action="retry-agents">Повторить</button></div>
+          ${saved ? `<p class="tasks-note">Сохранённый выбор: <span class="is-mono">${esc(saved)}</span></p>` : ''}`;
+    editor.innerHTML = `
+      ${field}
+      <div class="task-actions">
+        <span class="task-actions-end"><button type="button" class="btn btn-sm btn-primary" data-action="save-agent" id="agent-save"${status === 'ready' ? '' : ' disabled'}>Сохранить</button></span>
+      </div>
+      <p class="task-status" id="task-status" aria-live="polite">${esc(taskStatus)}</p>`;
+    updateAgentSave();
+  }
+
+  // «Сохранить» строки «Агент проверки» включена, когда выбор отличается от сохранённого.
+  const updateAgentSave = () => {
+    const save = $('#agent-save');
+    const select = $('#agent-select');
+    if (save && select) save.disabled = select.value === state.settings.agentId;
+  };
+
+  // Сохранение выбора агента: идентификатор уходит в файл настройки, ответ обновляет состояние страницы.
+  async function saveAgent() {
+    const select = $('#agent-select');
+    if (!select?.value) return;
+    const save = $('#agent-save');
+    if (save) save.disabled = true;
+    let status = 0;
+    try {
+      const response = await fetch('/api/agent-settings', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentId: select.value }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      state.settings = { status: 'ready', agentId: body.agentId, message: '' };
+      taskStatus = 'Сохранено';
+      renderAgentEditor();
+      renderPackagePanel();
+    } catch (error) {
+      updateAgentSave();
+      setTaskStatus(`Не сохранено: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`);
+    }
+  }
+
+  // Запуск настоящей проверки: собранный промпт записи уходит агенту сайта через сервер демо.
+  async function startRealRun(r) {
+    const entry = { runId: '', phase: 'sent', answer: '', reportPath: '', reportName: '', agentId: state.settings.agentId, agentName: state.settings.agentId ? agentNameOf(state.settings.agentId) : '', error: '', at: Date.now(), stepDone: false };
+    state.realRuns.set(r.id, entry);
+    renderPackagePanel();
+    try {
+      const response = await fetch('/api/nw/runs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentId: state.settings.agentId, task: promptOf(r), quarter: buildings[state.quarter].name, house: houseOf().name }),
+      });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      entry.runId = body.run?.id ?? '';
+      if (!entry.runId) throw new Error('сайт не вернул идентификатор прогона');
+      pollRealRun(r.id);
+    } catch (error) {
+      entry.phase = 'failed';
+      entry.error = error instanceof TypeError ? 'сервер демо не отвечает' : error.message;
+      renderPackagePanel();
+    }
+  }
+
+  // Опрос прогона — раз в 2 с до терминального статуса шага; ответ и отчёт шага попадают в запись проверки.
+  async function pollRealRun(id) {
+    const entry = state.realRuns.get(id);
+    if (!entry?.runId) return;
+    try {
+      const response = await fetch(`/api/nw/runs?id=${encodeURIComponent(entry.runId)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      const step = body.run?.steps?.[0];
+      // Имя агента плагин берёт из каталога сайта: шаг несёт точное имя с самого первого опроса.
+      if (typeof step?.agentName === 'string' && step.agentName) entry.agentName = step.agentName;
+      if (step?.status === 'done' || step?.status === 'failed') {
+        entry.stepDone = true;
+        entry.phase = step.status === 'done' ? 'done' : 'failed';
+        entry.answer = step.answer ?? '';
+        entry.reportPath = step.reportPath ?? '';
+        entry.reportName = step.reportName ?? '';
+        entry.error = step.status === 'failed' ? (step.error ?? 'агент не закончил работу') : '';
+      } else {
+        entry.phase = step?.status === 'running' ? 'running' : 'sent';
+      }
+      renderPackagePanel();
+      if (entry.phase === 'sent' || entry.phase === 'running') setTimeout(() => pollRealRun(id), 2000);
+    } catch (error) {
+      // Опрос прервался (сайт недоступен): причина видна в блоке проверки, «Повторить» возобновляет опрос.
+      entry.phase = 'failed';
+      entry.error = `опрос прогона прерван: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`;
+      renderPackagePanel();
+    }
+  }
+
+  // Блок настоящей проверки: ответ агента сайта, файлы отчёта и промпт; сбой опроса — причина и «Повторить».
+  function agentProof(r) {
+    const entry = state.realRuns.get(r.id);
+    if (!entry || (entry.phase !== 'done' && entry.phase !== 'failed')) return '';
+    const report = entry.reportPath
+      ? `<a class="btn btn-sm" href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}" target="_blank" rel="noopener">Открыть PDF</a>
+        <a class="btn btn-sm btn-primary" href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}&download=1">Скачать PDF</a>`
+      : '<span class="pkg-time">Отчёт не опубликован</span>';
+    const answer = entry.phase === 'failed' ? '' : answerBlock(r.id, entry.answer || 'Агент не дал текстового ответа');
+    return `
+      <div class="pkg-proof pkg-proof-agent">
+        <div class="pkg-proof-main">
+          <span class="pkg-fact"><small>Проверка агентом</small><b>${esc(entry.agentName || 'агент сайта NW')}</b></span>
+          ${entry.phase === 'failed' ? `<span class="pkg-fact is-evidence"><small>Причина</small>${esc(entry.error)}</span>` : ''}
+        </div>
+        <div class="pkg-proof-actions">
+          ${promptButton(r)}
+          ${report}
+          <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
+          ${entry.runId && !entry.stepDone ? `<button type="button" class="btn btn-sm" data-action="retry-run" data-id="${r.id}">Повторить</button>` : ''}
+        </div>
+        ${answer}
+      </div>`;
+  }
+
+  // Ответ агента в разметке и кнопка раскрытия: свёрнутый ответ виден отрезком, кнопка показывает его целиком.
+  function answerBlock(id, text) {
+    const open = state.answersOpen.has(id);
+    return `
+      <div class="pkg-answer" data-id="${id}">
+        <div class="pkg-answer-head">
+          <small>Ответ агента</small>
+          <button type="button" class="btn btn-sm pkg-answer-toggle" data-action="toggle-answer" data-id="${id}" aria-expanded="${open}" aria-controls="answer-${id}">${CHEVRON_ICON}<span>${open ? 'Свернуть' : 'Развернуть'}</span></button>
+        </div>
+        <div class="pkg-answer-body${open ? '' : ' is-clamped'}" id="answer-${id}"><div class="md">${renderMarkdown(text)}</div></div>
+      </div>`;
+  }
+
+  // Раскрытие ответа: блок и кнопка меняют вид на месте — перерисовка панели сбросила бы прокрутку списка.
+  function setAnswerOpen(root, open) {
+    root.querySelector('.pkg-answer-body')?.classList.toggle('is-clamped', !open);
+    const button = root.querySelector('.pkg-answer-toggle');
+    if (!button) return;
+    button.setAttribute('aria-expanded', String(open));
+    const label = button.querySelector('span');
+    if (label) label.textContent = open ? 'Свернуть' : 'Развернуть';
+  }
+
+  // Кнопка раскрытия нужна, когда ответ не влезает в свёрнутый блок; развёрнутый ответ закрывают той же кнопкой.
+  function syncAnswerToggles() {
+    for (const block of document.querySelectorAll('.pkg-answer')) {
+      const body = block.querySelector('.pkg-answer-body');
+      const button = block.querySelector('.pkg-answer-toggle');
+      if (!body || !button) continue;
+      const open = state.answersOpen.has(block.dataset.id ?? '');
+      button.hidden = !open && body.scrollHeight <= body.clientHeight + 2;
+    }
   }
 
   /* ---------- Журнал прогонов ---------- */
@@ -2644,8 +3192,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (action) {
       const { id, value } = action.dataset;
       const actions = {
-        'run-package': () => startRun('package'),
-        'run-single': () => startRun('single', id),
+        'run-package': () => startRun(),
+        'run-single': () => {
+          const r = records.find((item) => item.id === id);
+          if (!r || !taskOf(r.id) || state.settings.status !== 'ready' || !state.settings.agentId) return;
+          show('checks');
+          startRealRun(r);
+        },
         'show-package': () => openInRegistry({ packageOnly: true }),
         'clear-package': clearPackage,
         'package-remove': () => removeFromPackage(id),
@@ -2694,8 +3247,26 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         'copy-prompt': () => copyPrompt(id),
         'show-prompt': () => openPrompt(id),
         'close-prompt': () => $('#prompt-dialog').close(),
+        'save-agent': () => saveAgent(),
+        'retry-agents': () => loadAgents(),
+        'retry-run': () => {
+          const entry = state.realRuns.get(id);
+          if (!entry?.runId || entry.stepDone) return;
+          entry.phase = 'sent';
+          entry.error = '';
+          renderPackagePanel();
+          pollRealRun(id);
+        },
         'add-shown': addShown,
         'toggle-package': () => togglePackage(id),
+        'toggle-answer': () => {
+          const block = action.closest('.pkg-answer');
+          if (!block) return;
+          const open = !state.answersOpen.has(id);
+          if (open) state.answersOpen.add(id);
+          else state.answersOpen.delete(id);
+          setAnswerOpen(block, open);
+        },
       };
       actions[action.dataset.action]?.();
       return;
@@ -2770,7 +3341,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (id === 'tasks-class') state.tasksUi.cls = event.target.value;
     else if (id === 'tasks-domain') state.tasksUi.domain = event.target.value;
     else if (id === 'tasks-own') state.tasksUi.own = event.target.checked;
-    else return;
+    else if (id === 'agent-select') {
+      updateAgentSave();
+      return;
+    } else return;
     renderTasksList();
   });
   $('#tasks-dialog').addEventListener('click', (event) => {
@@ -2779,6 +3353,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.tasksUi.key = row.dataset.key;
     taskStatus = '';
     taskPreviewOpen = false;
+    // Список агентов сайта грузится при первом открытии строки «Агент проверки».
+    if (row.dataset.key === AGENT_KEY && state.agents.status === 'idle') loadAgents();
     renderTasksList();
     renderTaskEditor();
   });
@@ -2821,8 +3397,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
 
   renderLogButton();
-  // Задачи агенту читаются после первой отрисовки: до ответа окно задач показывает загрузку, пакет — шестерёнки с подсказкой «недоступны».
+  // Задачи агенту и настройка агента читаются после первой отрисовки: до ответа окно задач показывает загрузку,
+  // пакет — шестерёнки с подсказкой «недоступны», а кнопка «Проверить» — причину выключения.
   loadTasks();
+  loadSettings();
   show(location.hash.slice(1));
 })();
 </script>
