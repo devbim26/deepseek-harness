@@ -27,6 +27,7 @@
   --c-c: #7d8ea6; --c-c-bg: #eceff3; --c-c-ink: #56657a;
   --c-d: #e2982a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
   --c-e: #55657a; --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
+  --warn: #e07b39; --warn-strong: #c2611d;
   --radius: 10px;
   --radius-sm: 6px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
@@ -67,7 +68,8 @@ button { font: inherit; color: inherit; }
 .step-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--line); color: var(--ink-2); font-size: 12px; font-weight: 700; }
 .step[aria-current="page"] .step-n { background: var(--accent); color: #fff; }
 .demo-badge { flex: none; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
-/* Кнопка журнала прогонов: от 1320 px — «Журнал · N», уже 1320 px — значок со счётчиком. */
+/* Кнопки справки и журнала справа в шапке; подпись журнала уступает место значку уже 1320 px. */
+.help-button { flex: none; min-width: 30px; justify-content: center; }
 .log-button { flex: none; }
 .log-long, .log-short { display: inline-flex; align-items: center; gap: 6px; }
 .log-button svg { width: 16px; height: 16px; }
@@ -100,6 +102,10 @@ a.btn { text-decoration: none; }
 .btn[disabled] { opacity: .65; cursor: default; }
 .btn.is-busy[disabled] { cursor: progress; }
 .btn-sm { padding: 4px 10px; font-size: 13px; }
+/* Кнопка «Убрать из пакета»: оранжевая пиктограмма корзины, той же высоты, что .btn-sm с подписью. */
+.btn-trash { width: 30px; height: 30px; justify-content: center; padding-inline: 0; background: var(--warn); border-color: var(--warn); color: #fff; }
+.btn-trash:hover { background: var(--warn-strong); border-color: var(--warn-strong); color: #fff; }
+.btn-trash svg { flex: none; width: 15px; height: 15px; }
 /* display кнопки сильнее браузерного скрытия: атрибут hidden скрывается явным правилом. */
 .btn[hidden] { display: none; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent-strong); cursor: pointer; font-size: inherit; text-decoration: underline; }
@@ -119,6 +125,10 @@ a.btn { text-decoration: none; }
 .verdict-na, .status-pending { background: var(--na-bg); color: var(--na-ink); }
 .verdict-approval, .status-progress { background: var(--approval-bg); color: var(--approval-ink); }
 .verdict-manual { background: var(--manual-bg); color: var(--manual-ink); }
+/* «Соответствует частично» — вердикт агента между зелёным и красным. */
+.verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
+/* «Готово» — агент ответил, но вердикт в ответе не распознан. */
+.verdict-done { background: var(--approval-bg); color: var(--approval-ink); }
 /* «Нет данных» — нейтральный вердикт с пунктирной рамкой: задан домом без комплектов, а не прогоном. */
 .verdict-nd { border: 1px dashed var(--line-strong); color: var(--ink-3); background: var(--surface); }
 
@@ -160,17 +170,13 @@ h1 { font-size: clamp(30px, 2.75vw, 46px); line-height: 1.08; letter-spacing: -.
 .dash-note { color: var(--ink-3); white-space: nowrap; }
 .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 
-/* Экран «Подход» */
-.approach-screen { display: grid; grid-template-rows: auto auto auto; gap: var(--s5); align-content: center; min-height: 100%; }
+/* Схема проверки в справке; те же карточки использует цепочка на «Трассировке». */
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
 .flow-card { position: relative; padding: var(--s5); }
 .flow-card:not(:last-child)::after { content: "→"; position: absolute; right: calc(-1 * var(--s5) - 7px); top: 50%; transform: translateY(-50%); color: var(--line-strong); font-size: 20px; }
 .flow-step { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
 .flow-card h3 { margin: var(--s2) 0; font-size: 19px; }
 .flow-card p { color: var(--ink-2); }
-.example { display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr); gap: var(--s3); align-items: stretch; }
-.example-arrow { align-self: center; color: var(--line-strong); font-size: 22px; }
-.example > .panel { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .example-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
 .example-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 .quote { background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: var(--s3) var(--s4); font-size: 16px; line-height: 1.5; }
@@ -326,7 +332,6 @@ body.col-drag { cursor: col-resize; user-select: none; }
 /* Колонка на flex, а не на grid: у скрытой панели пакета не остаётся пустой строки с двойным зазором. */
 .checks-screen { display: flex; flex-direction: column; gap: var(--s4); height: 100%; }
 .run-status { padding: var(--s4) var(--s5); }
-.run-idle { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
 .run-live { display: grid; gap: var(--s3); }
 .run-live-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
 .run-live-counts { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; font-variant-numeric: tabular-nums; }
@@ -354,27 +359,57 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .package-list { max-height: min(40vh, 480px); overflow: auto; }
 .pkg-row { border-bottom: 1px solid var(--line); }
 .pkg-row:last-child { border-bottom: 0; }
-/* Верхняя линия строки: запись, правило, статус, действия. */
+/* Верхняя линия строки: запись, правило с задачей, статус, действия. */
 .pkg-line { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) 210px auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); }
-.pkg-actions { display: flex; gap: var(--s2); justify-content: flex-end; }
+/* Колонка правила: текст, а кнопка задачи — по оси свободной зоны между текстом и статусом: автоотступы делят пустое место поровну вокруг кнопки. */
+.pkg-rule { display: flex; align-items: center; gap: var(--s3); }
+.pkg-rule-text { min-width: 0; }
+.pkg-task { flex: none; margin-inline: auto; }
+/* Действия записи: основная «Проверить» отделена от корзины «Убрать из пакета» зазором, обе на одной горизонтальной оси. */
+.pkg-actions { display: flex; gap: var(--s4); justify-content: flex-end; align-items: center; }
 /* Метки записи в названии: домен и согласование. */
 .pkg-tags { display: inline-flex; gap: 6px; margin-top: 4px; }
-/* Статус записи в строке пакета: вердикт с временем в одну линию и полоса статуса; полоса пульсирует, пока идёт проверка. */
+/* Статус записи в строке пакета: вердикт с временем, состояние агента во время проверки или вердикт агента после ответа. */
 .pkg-status { display: grid; gap: 4px; }
 .pkg-status-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .pkg-time { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Активная проверка не знает процента: по дорожке движется короткий сегмент, а не растёт фиктивный прогресс. */
 .pkg-bar { width: 100%; }
-.pkg-bar .seg-run { background: var(--accent); animation: pkg-run .9s ease-in-out infinite alternate; }
-@keyframes pkg-run { from { opacity: .35; } to { opacity: 1; } }
+.pkg-bar .seg-run { flex: none; width: 40%; background: var(--accent); animation: pkg-run 1.1s ease-in-out infinite; }
+@keyframes pkg-run { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+@media (prefers-reduced-motion: reduce) {
+  .pkg-bar .seg-run { width: 100%; animation: none; }
+}
 /* Блок доказательства под строкой: факт, доказательство и отчёт по записи; появляется после прогона. */
 .pkg-proof { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); padding: var(--s2) var(--s4) var(--s3); background: var(--bg); border-top: 1px dashed var(--line); }
-.pkg-proof-agent { background: var(--accent-tint); border-top-color: var(--accent); }
+.pkg-proof-agent { flex-direction: column; align-items: stretch; gap: var(--s1); padding: var(--s1) var(--s4) var(--s2); background: var(--accent-tint); border-top-color: var(--accent); }
 .pkg-proof-main { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); flex: 1; min-width: 0; }
 .pkg-fact { min-width: 0; overflow-wrap: anywhere; }
 .pkg-fact small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); margin-bottom: 2px; }
 .pkg-fact b { font-weight: 600; }
 .pkg-fact.is-evidence { flex: 1 1 300px; font-size: 13px; color: var(--ink-2); }
 .pkg-proof-actions { display: flex; gap: var(--s2); margin-left: auto; }
+/* Действия проверки агентом: отчёт слева, файл отчёта сайта справа пиктограммами; задача записи — кнопкой в основной линии строки. */
+.pkg-toolbar { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex: 1 1 100%; }
+.pkg-toolbar-end { display: flex; align-items: center; gap: var(--s2); }
+/* Кнопки файла отчёта сайта: пиктограмма перед подписью, по высоте текста кнопки. */
+.pkg-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
+/* Шапка синей зоны — кнопка со стрелкой-шевроном: метка, имя агента и причина сбоя в одну строку, стрелка справа.
+   Свёрнутая зона показывает только шапку; у развёрнутой стрелка смотрит вверх. */
+.pkg-proof-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pkg-proof-head .pkg-fact { display: inline-flex; align-items: baseline; gap: 6px; }
+.pkg-proof-head .pkg-fact small { display: inline; margin-bottom: 0; }
+.pkg-proof-head svg { flex: none; width: 14px; height: 14px; transition: transform .2s ease; }
+.pkg-proof-head > svg { width: 16px; height: 16px; margin-left: auto; }
+.pkg-proof-head[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Подпись «Подробнее» у имени агента: с малой стрелкой, вращается вместе с шевроном шапки. */
+.pkg-proof-more { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--s2); color: var(--accent-strong); font-size: 13px; font-weight: 600; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .pkg-proof-head svg { transition: none; }
+}
+/* Область действий и ответа под шапкой; [hidden] возвращает display:none, который перебивает display:flex. */
+.pkg-proof-region { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); }
+.pkg-proof-region[hidden] { display: none; }
 /* Отчёт о проверке записи: таблица «метка — значение» и печать — в PDF уходит только отчёт. */
 .report-body { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-size: 13px; line-height: 1.5; }
 .report-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
@@ -433,19 +468,22 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .task-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .task-actions-end { display: inline-flex; gap: var(--s2); margin-left: auto; }
 .task-status { min-height: 20px; font-size: 13px; color: var(--ink-2); }
-/* Кнопка-значок в строке пакета — шестерёнка задачи без подписи; ответ агента в доказательстве занимает свою строку. */
-.btn-icon { padding: 4px 8px; }
-.btn-icon svg { width: 16px; height: 16px; }
+/* Ответ агента в доказательстве занимает свою строку. */
 .pkg-fact.pkg-answer { flex: 1 1 100%; }
-/* Ответ агента: свёрнутый ответ виден отрезком, кнопка раскрывает его целиком. */
-.pkg-answer { flex: 1 1 100%; min-width: 0; }
-.pkg-answer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: 2px; }
+/* Ответ агента: свёрнутый блок показывает основной вывод (длинный обрезается до свёрнутой высоты), подробности скрыты; кнопка с подписью внизу зоны раскрывает ответ целиком. */
+.pkg-answer { --pkg-answer-collapsed: 96px; flex: 1 1 100%; min-width: 0; }
+.pkg-answer-head { margin-bottom: 2px; }
 .pkg-answer-head small { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
 .pkg-answer-body { position: relative; }
-.pkg-answer-body.is-clamped { max-height: 96px; overflow: hidden; }
+.pkg-answer-body.is-clamped { max-height: var(--pkg-answer-collapsed); overflow: hidden; }
 .pkg-answer-body.is-clamped::after { content: ''; position: absolute; inset: auto 0 0 0; height: 30px; background: linear-gradient(rgba(230, 242, 253, 0), var(--accent-tint)); pointer-events: none; }
-.pkg-answer-toggle svg { width: 14px; height: 14px; transition: transform .15s ease; }
+.pkg-answer-foot { display: flex; justify-content: flex-end; margin-top: 2px; }
+.pkg-answer-toggle { flex: none; }
+.pkg-answer-toggle svg { flex: none; width: 14px; height: 14px; transition: transform .2s ease; }
 .pkg-answer-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .pkg-answer-toggle svg { transition: none; }
+}
 /* Разметка ответа агента: заголовки, списки, таблицы, цитаты, код, картинки. */
 .md { font-size: 13px; line-height: 1.55; color: var(--ink-2); }
 .md > *:first-child { margin-top: 0; }
@@ -468,8 +506,18 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .md tbody tr:nth-child(even) { background: rgba(255, 255, 255, .6); }
 .md img { display: block; max-width: 100%; max-height: 420px; height: auto; margin: var(--s2) 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
-/* Промпт агенту: текст моноширинным шрифтом, переносится по словам. */
-.prompt-text { flex: 1; min-height: 0; margin: 0; padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Задача агенту: окно занимает почти всю высоту экрана, чтобы собранный промпт читался без тесной прокрутки;
+   редактор текста задачи — тот же, что в окне настройки. */
+.task-modal[open] { height: min(860px, calc(100vh - 72px)); max-height: none; }
+.prompt-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5); overflow: auto; }
+/* Поле задачи растёт вместе с окном; открытый просмотр сжимает его до компактной полоски и занимает
+   остальную высоту окна, длинный текст прокручивается внутри самого просмотра. Контекст записи при
+   просмотре скрыт: место, требование и правило повторяются в первых строках собранного промпта. */
+.prompt-editor .task-field { flex: 1 1 auto; grid-template-rows: auto minmax(160px, 1fr); }
+.prompt-editor.has-preview .task-field { grid-template-rows: auto 96px; }
+.prompt-editor.has-preview .task-field textarea { min-height: 96px; }
+.prompt-editor.has-preview .task-context { display: none; }
+.prompt-editor .task-preview { flex: 1 1 auto; min-height: 140px; max-height: none; }
 /* Печать: в PDF уходит только одно окно — отчёт или сводка; body отмечает, что печатается. */
 @media print {
   body[data-print="report"] > *:not(#report-dialog),
@@ -558,12 +606,22 @@ body.col-drag { cursor: col-resize; user-select: none; }
 /* Список не ниже 300 px: если он не помещается, прокручивается экран целиком. */
 .reg-list, .results, .appr-list { min-height: 300px; }
 
-/* Экран «План» */
-.roadmap-screen { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--s5); min-height: 100%; align-content: start; }
+/* Справка объединяет прежние «Подход» и «План»: компактные шаги, этапы и результат для проекта. */
+.help-modal { width: min(1040px, calc(100vw - 48px)); max-height: min(780px, calc(100vh - 64px)); }
+.help-body { flex: 1; min-height: 0; display: grid; gap: var(--s5); padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); }
+.help-section { display: grid; gap: var(--s3); }
+.help-modal .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.help-modal .flow-card { padding: var(--s4); }
+.help-modal .flow-card::after { content: none; }
+.help-modal .flow-card h3 { font-size: 16px; }
+.help-modal .stages { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); }
+.help-modal .stage { padding: var(--s4); }
+.help-modal .stage p, .help-modal .benefits p { font-size: 13px; }
+.help-modal .benefits { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
 .stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
 .stage { padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
 .stage p { color: var(--ink-2); font-size: 14px; }
-.stage-state { margin-top: auto; font-size: 13px; font-weight: 600; }
+.stage-state { margin-top: auto; font-size: 13px; font-weight: 500; }
 .stage-state.ready { color: var(--pass-ink); }
 .stage-state.next { color: var(--accent-strong); }
 .benefits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); list-style: none; margin: 0; padding: 0; }
@@ -591,7 +649,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .package-breakdown { display: none; }
 }
 @media (max-width: 1180px) {
-  .overview, .flow, .example, .registry, .approvals-screen, .stages, .benefits, .chain { grid-template-columns: 1fr; }
+  .overview, .flow, .registry, .approvals-screen, .stages, .benefits, .chain { grid-template-columns: 1fr; }
   /* Список и карточка записи друг под другом делят высоту 3:2; список остаётся не ниже 300 px. */
   .registry { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s4); min-height: calc(300px / 0.6 + var(--s4)); }
   /* Оглавление — панель поверх списка на месте колонки оглавления: раскладка списка и карточки не меняется. */
@@ -604,18 +662,41 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .overview { align-content: start; }
   .kpis, .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flow-card:not(:last-child)::after { content: none; }
-  .example-arrow { display: none; }
   .res-row { grid-template-columns: 132px minmax(0, 1fr) auto; }
   .res-row .res-rule, .res-row .res-evidence { display: none; }
   .pkg-line { grid-template-columns: 132px minmax(0, 1fr) 170px auto; }
-  .pkg-line .pkg-rule { display: none; }
+  .pkg-line .pkg-rule, .pkg-line .pkg-task { display: none; }
   .pkg-proof-actions { margin-left: 0; }
   .appr-row { grid-template-columns: 48px minmax(0, 1fr); }
 }
-/* Уже 900 px окно задач складывается в столбец: список над редактором и занимает до 40 % высоты окна. */
+/* Уже 900 px окно настройки складывается в столбец: список над редактором и занимает до 40 % высоты окна. */
 @media (max-width: 900px) {
   .tasks-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
   .tasks-list { border-right: 0; border-bottom: 1px solid var(--line); }
+  .help-modal .flow, .help-modal .stages, .help-modal .benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .topbar { gap: var(--s2); padding: 0 var(--s3); }
+  .brand-name, .demo-badge { display: none; }
+  .step { padding: var(--s1); }
+  .step-n { width: 22px; height: 22px; }
+  .help-button, .log-button { padding-inline: 6px; }
+  .help-modal { width: calc(100vw - 24px); max-height: calc(100vh - 32px); }
+  .help-body { padding: var(--s3); }
+  .help-modal .flow, .help-modal .stages, .help-modal .benefits { grid-template-columns: 1fr; }
+  .checks-screen .screen-head { flex-direction: column; align-items: stretch; gap: var(--s3); }
+  .checks-screen .head-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .checks-screen .head-actions .btn { justify-content: center; white-space: normal; }
+  .checks-screen .head-actions #package-run-button { grid-column: 1 / -1; }
+  .pkg-line { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s3); }
+  .pkg-line .pkg-id { grid-column: 1; grid-row: 1; }
+  .pkg-line .res-main { grid-column: 1 / -1; grid-row: 2; }
+  .pkg-line .pkg-status { grid-column: 1 / -1; grid-row: 3; }
+  .pkg-line .pkg-actions { grid-column: 1 / -1; grid-row: 4; flex-wrap: wrap; justify-content: flex-start; }
+  .pkg-proof-actions { flex-wrap: wrap; }
+  /* Действия проверки агентом в два ряда: отчёт — в первом, файлы отчёта — во втором. */
+  .pkg-toolbar { flex-wrap: wrap; }
+  .pkg-toolbar-end { width: 100%; justify-content: flex-start; }
 }
 </style>
 </head>
@@ -628,6 +709,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     <span class="brand-product">TZ control</span>
   </div>
   <nav class="stepper" id="stepper" aria-label="Экраны демо"></nav>
+  <button type="button" class="btn btn-sm help-button" id="help-button" data-action="show-help" aria-haspopup="dialog" aria-label="Как устроена система" title="Как устроена система">?</button>
   <button type="button" class="btn btn-sm log-button" id="log-button" data-action="show-log" aria-haspopup="dialog"></button>
   <span class="demo-badge" title="Требования приведены дословно из ТЗ; значения «факт» и вердикты прогона — демонстрационные">
     <span class="demo-badge-long">Демо · результаты прогона иллюстративны</span>
@@ -657,40 +739,6 @@ body.col-drag { cursor: col-resize; user-select: none; }
         <p class="source-line" id="source-line"></p>
       </div>
       <div class="panel dash-panel" id="dash-panel"></div>
-    </div>
-  </section>
-
-  <section class="screen" data-screen="approach">
-    <div class="approach-screen">
-      <div class="screen-head">
-        <div>
-          <p class="eyebrow">Подход</p>
-          <h2>Четыре шага от документа к вердикту</h2>
-        </div>
-      </div>
-      <div class="flow">
-        <div class="panel flow-card">
-          <span class="flow-step">Шаг 1</span>
-          <h3>ТЗ</h3>
-          <p id="approach-tz"></p>
-        </div>
-        <div class="panel flow-card">
-          <span class="flow-step">Шаг 2</span>
-          <h3>Атомарные требования</h3>
-          <p>Одно предложение — одна проверка. Дословная цитата, пункт и страница хранятся как источник.</p>
-        </div>
-        <div class="panel flow-card">
-          <span class="flow-step">Шаг 3</span>
-          <h3>Класс проверяемости</h3>
-          <p>Класс решает, кто проверяет: машина (A, B, C), процесс согласования (D) или человек (E).</p>
-        </div>
-        <div class="panel flow-card">
-          <span class="flow-step">Шаг 4</span>
-          <h3>Правило, факт, вердикт</h3>
-          <p>Прогон сопоставляет правило с данными проекта и оставляет доказательство — его можно показать Заказчику и экспертизе.</p>
-        </div>
-      </div>
-      <div class="example" id="example"></div>
     </div>
   </section>
 
@@ -744,7 +792,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
           <p class="desc">Пакетный прогон идёт по записям, отмеченным в «Реестре», единичный — по одной записи пакета: состав пакета виден и правится здесь сразу. Список и сводка показывают последний прогон.</p>
         </div>
         <div class="head-actions">
-          <button type="button" class="btn" id="tasks-button" data-action="show-tasks" title="Задачи агенту по записям реестра: что сделать, куда идти и что смотреть">Задачи</button>
+          <button type="button" class="btn" id="tasks-button" data-action="show-tasks" title="Настройка проверок: агент и задачи по записям реестра">Настройка</button>
           <button type="button" class="btn" id="run-summary-button" data-action="show-summary" disabled>Сводка по прогону</button>
           <button type="button" class="btn btn-primary" id="package-run-button" data-action="run-package">Проверить пакет (0)</button>
         </div>
@@ -805,14 +853,44 @@ body.col-drag { cursor: col-resize; user-select: none; }
     </div>
   </section>
 
-  <section class="screen" data-screen="roadmap">
-    <div class="roadmap-screen">
-      <div class="screen-head">
-        <div>
-          <p class="eyebrow">План</p>
-          <h2>Что сделано в демо и что дальше</h2>
+</main>
+
+<dialog class="orig-modal help-modal" id="help-dialog" aria-labelledby="help-title">
+  <div class="orig-head">
+    <div>
+      <h3 id="help-title">Как устроена система</h3>
+      <div class="detail-place">TZ control · от требования к доказательству</div>
+    </div>
+    <button type="button" class="btn btn-sm" data-action="close-help">Закрыть</button>
+  </div>
+  <div class="help-body">
+    <section class="help-section" aria-labelledby="help-flow-title">
+      <h3 id="help-flow-title">Как работает проверка</h3>
+      <div class="flow">
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 1</span>
+          <h3>ТЗ</h3>
+          <p id="help-tz"></p>
+        </div>
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 2</span>
+          <h3>Атомарные требования</h3>
+          <p>Одно предложение — одна проверка. Дословная цитата, пункт и страница хранятся как источник.</p>
+        </div>
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 3</span>
+          <h3>Класс проверяемости</h3>
+          <p>Класс решает, кто проверяет: машина (A, B, C), процесс согласования (D) или человек (E).</p>
+        </div>
+        <div class="panel flow-card">
+          <span class="flow-step">Шаг 4</span>
+          <h3>Правило, факт, вердикт</h3>
+          <p>Прогон сопоставляет правило с данными проекта и оставляет доказательство — его можно показать Заказчику и экспертизе.</p>
         </div>
       </div>
+    </section>
+    <section class="help-section" aria-labelledby="help-roadmap-title">
+      <h3 id="help-roadmap-title">Что работает и что дальше</h3>
       <div class="stages">
         <div class="panel stage">
           <span class="flow-step">Этап 1</span>
@@ -845,18 +923,17 @@ body.col-drag { cursor: col-resize; user-select: none; }
           <span class="stage-state muted">После этапа 3</span>
         </div>
       </div>
-      <div>
-        <h3>Что получает проект</h3>
-        <ul class="benefits">
-          <li class="panel"><b>Скорость</b><p>Все правила классов A–C выполняются за один прогон вместо выборочного чтения ТЗ.</p></li>
-          <li class="panel"><b>Прозрачность</b><p>У каждого вердикта есть адрес: пункт ТЗ, страница, правило, факт и доказательство.</p></li>
-          <li class="panel"><b>Управляемость изменений</b><p>Новая ревизия ТЗ сразу показывает, какие требования изменились и что перепроверять.</p></li>
-          <li class="panel"><b>Типовые ошибки</b><p>Девять ошибок из Раздела 5 ТЗ превращаются в правила, а не остаются памяткой.</p></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-</main>
+      <h3>Что получает проект</h3>
+      <ul class="benefits">
+        <li class="panel"><b>Скорость</b><p>Все правила классов A–C выполняются за один прогон вместо выборочного чтения ТЗ.</p></li>
+        <li class="panel"><b>Прозрачность</b><p>У каждого вердикта есть адрес: пункт ТЗ, страница, правило, факт и доказательство.</p></li>
+        <li class="panel"><b>Управляемость изменений</b><p>Новая ревизия ТЗ сразу показывает, какие требования изменились и что перепроверять.</p></li>
+        <li class="panel"><b>Типовые ошибки</b><p>Девять ошибок из Раздела 5 ТЗ превращаются в правила, а не остаются памяткой.</p></li>
+      </ul>
+    </section>
+  </div>
+  <div class="orig-foot"><span>Справка описывает устройство демо и дальнейшие этапы системы.</span><span>Esc — закрыть</span></div>
+</dialog>
 
 <dialog class="orig-modal" id="orig-dialog" aria-labelledby="orig-title">
   <div class="orig-head">
@@ -922,7 +999,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
 <dialog class="orig-modal tasks-modal" id="tasks-dialog" aria-labelledby="tasks-title">
   <div class="orig-head">
     <div>
-      <h3 id="tasks-title">Задачи агенту</h3>
+      <h3 id="tasks-title">Настройка проверок</h3>
       <div class="detail-place" id="tasks-count"></div>
     </div>
     <button type="button" class="btn btn-sm" data-action="close-tasks">Закрыть</button>
@@ -931,18 +1008,32 @@ body.col-drag { cursor: col-resize; user-select: none; }
   <div class="orig-foot"><span id="tasks-file"></span><span>Esc — закрыть</span></div>
 </dialog>
 
-<dialog class="orig-modal" id="prompt-dialog" aria-labelledby="prompt-title">
+<dialog class="orig-modal task-modal" id="prompt-dialog" aria-labelledby="prompt-title">
   <div class="orig-head">
     <div>
-      <h3 id="prompt-title">Промпт агенту</h3>
+      <h3 id="prompt-title">Задача агенту</h3>
       <div class="detail-place" id="prompt-place"></div>
     </div>
     <div class="head-actions">
-      <button type="button" class="btn btn-sm btn-primary" data-action="copy-prompt" data-id="">Скопировать промпт</button>
+      <button type="button" class="btn btn-sm" data-action="copy-prompt" data-id="">Скопировать промпт</button>
       <button type="button" class="btn btn-sm" data-action="close-prompt">Закрыть</button>
     </div>
   </div>
-  <pre class="prompt-text" id="prompt-text"></pre>
+  <div class="prompt-editor">
+    <div class="task-context" id="prompt-context"></div>
+    <label class="task-field">Текст задачи<textarea id="prompt-task-text" rows="8"></textarea></label>
+    <p class="task-count" id="prompt-count"></p>
+    <pre class="task-preview" id="prompt-preview" hidden></pre>
+    <div class="task-actions">
+      <button type="button" class="btn btn-sm" data-action="prompt-typical">Типовая</button>
+      <button type="button" class="btn btn-sm" data-action="prompt-preview" aria-pressed="false">Что уйдёт агенту</button>
+      <span class="task-actions-end">
+        <button type="button" class="btn btn-sm" data-action="prompt-revert" id="prompt-revert" hidden>Отменить правки</button>
+        <button type="button" class="btn btn-sm btn-primary" data-action="prompt-save" id="prompt-save">Сохранить</button>
+      </span>
+    </div>
+    <p class="task-status" id="prompt-status" aria-live="polite"></p>
+  </div>
   <div class="orig-foot"><span id="prompt-size"></span><span>Esc — закрыть</span></div>
 </dialog>
 
@@ -992,12 +1083,10 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   const RUN_KIND = { package: 'Пакет' };
   const SCREENS = [
     { id: 'overview', label: 'Обзор' },
-    { id: 'approach', label: 'Подход' },
     { id: 'registry', label: 'Реестр' },
     { id: 'checks', label: 'Проверки' },
     { id: 'trace', label: 'Трассировка' },
     { id: 'approvals', label: 'Согласования' },
-    { id: 'roadmap', label: 'План' },
   ];
   const APPROVAL_STATUS = { done: 'Согласовано', progress: 'На согласовании', pending: 'Ожидает' };
   const STATUS_CLASS = { done: 'status-done', progress: 'status-progress', pending: 'status-pending' };
@@ -1093,7 +1182,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       byDomain: countBy(records, (r) => r.domain),
       approvals: records.filter((r) => r.approval).length,
     };
-    // Образец для экранов «Подход» и «Трассировка»: параметрическое требование с готовым результатом.
+    // Образец для «Трассировки»: параметрическое требование с готовым результатом.
     hero = records.find((r) => r.cls === 'A' && r.demo && fold(r.quote).includes('не ниже 2.5м'))
       ?? records.find((r) => r.cls === 'A' && r.demo?.verdict === 'pass')
       ?? records[0];
@@ -1158,6 +1247,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     realRuns: new Map(),
     // Развёрнутые ответы агента: идентификаторы записей, чей ответ показан целиком.
     answersOpen: new Set(),
+    // Развёрнутые синие зоны проверки агентом: идентификаторы записей; зона по умолчанию свёрнута до шапки.
+    proofsOpen: new Set(),
   };
   applyRevision();
   applyHouse();
@@ -1175,8 +1266,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   const revTag = (record) => `<span class="rev-tag" title="${esc(revisionOption(revOf(record)))}: формулировка действует с этой ревизии">REV${record.rev}</span>`;
   // Строка об источнике: страницы основного текста с требованиями, затем страницы приложений.
   const sourceLine = (rev) => `Основной текст с требованиями — страницы ${rev.firstTextPage}–${rev.firstTextPage + rev.textPages - 1}, приложения 1–${rev.appendices} — страницы ${rev.firstTextPage + rev.textPages}–${rev.pages}. Требования в реестре приведены дословно.`;
-  // Объём документа выбранной ревизии: карточка «ТЗ» на «Подходе».
-  const approachTz = (rev) => `${rev.pages} страницы текста, таблиц и ${rev.appendices} приложений. Вручную их читают выборочно, и следа проверки не остаётся.`;
+  // Объём документа выбранной ревизии: карточка «ТЗ» в справке.
+  const helpTz = (rev) => `${rev.pages} страницы текста, таблиц и ${rev.appendices} приложений. Вручную их читают выборочно, и следа проверки не остаётся.`;
 
   /* ---------- Навигация ---------- */
 
@@ -1313,48 +1404,6 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       </table>
       <span class="dash-label">Машинные проверки по разделам проекта</span>
       <div class="dash-rows">${domainRows}</div>`;
-  }
-
-  /* ---------- Подход ---------- */
-
-  function resultBlock(record) {
-    if (!record.demo) {
-      return `<p>${record.cls === 'D' ? 'Требование класса D проверяет не машина, а согласование.' : 'Требование класса E проверяет эксперт.'}</p>`;
-    }
-    return `
-      <div>${verdictChip(record.demo.verdict)}</div>
-      <dl class="props">
-        <div><dt>Факт</dt><dd><b>${esc(record.demo.fact)}</b></dd></div>
-        <div><dt>Доказательство</dt><dd>${esc(record.demo.evidence)}</dd></div>
-      </dl>
-      ${record.demo.note ? `<p class="note">${esc(record.demo.note)}</p>` : ''}`;
-  }
-
-  function renderApproach() {
-    const r = hero;
-    $('#approach-tz').textContent = approachTz(revision());
-    $('#example').innerHTML = `
-      <div class="panel">
-        <span class="example-label">Дословно в ТЗ</span>
-        <div class="quote">«${esc(r.quote)}»</div>
-        <p class="note">${esc(r.partName)} · п. ${esc(r.section)} · стр. ${r.page}</p>
-      </div>
-      <div class="example-arrow" aria-hidden="true">→</div>
-      <div class="panel">
-        <span class="example-label">Запись реестра</span>
-        <div class="example-head"><code>${esc(r.id)}</code>${revTag(r)}${clsBadge(r.cls)}<span class="tag">${esc(r.domain)}</span></div>
-        <p><b>${esc(r.short)}</b></p>
-        <dl class="props">
-          <div><dt>Правило</dt><dd><code>${esc(r.rule)}</code></dd></div>
-          <div><dt>Критичность</dt><dd>${SEVERITY[r.severity]}</dd></div>
-          <div><dt>Согласование</dt><dd>${r.approval ? 'Требуется' : 'Не требуется'}</dd></div>
-        </dl>
-      </div>
-      <div class="example-arrow" aria-hidden="true">→</div>
-      <div class="panel">
-        <span class="example-label">Результат проверки</span>
-        ${resultBlock(r)}
-      </div>`;
   }
 
   /* ---------- Реестр ---------- */
@@ -1905,6 +1954,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       </div>
       <div class="package-list">${items.map(packageRow).join('')}</div>`;
     syncAnswerToggles();
+    scheduleAnswerSync();
   }
 
   // Строка состава пакета: верхняя линия — запись, правило, статус и действия; после прогона
@@ -1913,22 +1963,24 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   function packageRow(r) {
     const seconds = state.run.checked?.get(r.id);
     const outcome = outcomeOf(r);
-    const status = seconds != null
+    const realRun = state.realRuns.get(r.id);
+    const status = realRun
+      ? realRunStatus(realRun)
+      : seconds != null
       ? `<span class="pkg-status-top">${verdictChip(outcome)}<span class="pkg-time">${runSeconds(seconds)}</span></span><span class="bar pkg-bar"><i class="seg-${outcome}" style="width:100%"></i></span>`
       : state.run.status === 'running' && state.run.ids.has(r.id)
-        ? '<span class="pkg-status-top"><span class="pkg-time">Идёт проверка…</span></span><span class="bar pkg-bar"><i class="seg-run" style="width:100%"></i></span>'
+        ? '<span class="pkg-status-top"><span class="pkg-time">Идёт проверка…</span></span><span class="bar pkg-bar"><i class="seg-run"></i></span>'
         : '<span class="pkg-status-top"><span class="pkg-time">Не проверялась</span></span><span class="bar pkg-bar"></span>';
     return `
       <div class="pkg-row" data-id="${r.id}">
         <div class="pkg-line">
           <span class="pkg-id">${clsBadge(r.cls)}<small>${esc(r.id)} ${revTag(r)}</small></span>
-          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}${taskTags(r)}${runTag(r.id)}</span></span>
-          <span class="res-cell res-rule pkg-rule"><small>Правило</small>${esc(r.rule)}</span>
+          <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span class="pkg-tags"><span class="tag">${esc(r.domain)}</span>${r.approval ? '<span class="tag">согласование</span>' : ''}${taskTags(r)}</span></span>
+          <span class="res-cell res-rule pkg-rule"><span class="pkg-rule-text"><small>Правило</small>${esc(r.rule)}</span><span class="pkg-task">${taskButton(r)}</span></span>
           <span class="res-cell pkg-status"><small>Статус</small>${status}</span>
           <span class="pkg-actions">
-            <button type="button" class="btn btn-sm btn-icon" data-action="edit-task" data-id="${r.id}" title="${taskTitle(r.id)}" aria-label="Задача агенту">${GEAR_ICON}</button>
             ${checkButton(r)}
-            <button type="button" class="btn btn-sm" data-action="package-remove" data-id="${r.id}" title="Убрать из пакета">Убрать</button>
+            <button type="button" class="btn btn-sm btn-trash" data-action="package-remove" data-id="${r.id}" aria-label="Убрать из пакета" title="Убрать из пакета">${TRASH_ICON}</button>
           </span>
         </div>
         ${seconds != null ? pkgProof(r, outcome) : ''}
@@ -1936,8 +1988,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       </div>`;
   }
 
-  // Блок доказательства: чем подтверждён вердикт, короткий ответ агента и отчёт по записи — показать или сохранить в PDF;
-  // «Промпт» показывает текст, который уходит агенту основного сервиса.
+  // Блок доказательства: чем подтверждён вердикт, короткий ответ агента и отчёт по записи — показать или сохранить в PDF.
   function pkgProof(r, outcome) {
     const machine = Boolean(r.demo) && outcome !== 'nd';
     const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
@@ -1953,7 +2004,6 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
           <span class="pkg-fact is-evidence pkg-answer"><small>Ответ агента</small>${esc(agentAnswer(r, outcome))}</span>
         </div>
         <div class="pkg-proof-actions">
-          ${promptButton(r)}
           <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
           <button type="button" class="btn btn-sm btn-primary" data-action="print-report" data-id="${r.id}">Скачать PDF</button>
         </div>
@@ -2065,16 +2115,13 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
 
     const status = $('#run-status');
     if (state.run.status === 'idle') {
-      const machineCount = records.filter(isMachineRecord).length;
-      const providedCount = records.filter((record) => isMachineRecord(record) && houseDomainSet.has(record.domain)).length;
-      status.innerHTML = `
-        <div class="run-idle">
-          <div><b>Проверка дома ${esc(houseOf().name)} по ${providedCount} ${plural(providedCount, 'требованию', 'требованиям', 'требованиям')} из ${machineCount} машинных</b><p class="muted">Значения «факт» в этом прогоне демонстрационные: в рабочей системе их дают модель, ТЭП, ведомости и листы проекта.</p></div>
-        </div>`;
+      // До первого прогона панель статуса пуста и скрыта: ниже виден состав пакета и место для результатов.
+      status.hidden = true;
       $('#result-tabs').innerHTML = '';
       $('#results').innerHTML = `<div class="empty-state"><b>Прогон ещё не запускался</b><span>После запуска здесь появятся вердикты по каждому требованию — с фактом и доказательством.</span></div>`;
       return;
     }
+    status.hidden = false;
     if (state.run.status === 'running') {
       status.innerHTML = `
         <div class="run-live">
@@ -2161,6 +2208,10 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   let taskStatus = '';
   let taskPreviewOpen = false;
   let taskSaving = false;
+  // Окно задачи записи: какая запись открыта, показ собранного промпта и блокировка на время сохранения.
+  let promptKey = '';
+  let promptPreviewOpen = false;
+  let promptSaving = false;
 
   // JSON из ответа сервера; тело не JSON (пустое или страница ошибки) даёт null — пользователю показывается код ответа.
   const readJson = async (response) => {
@@ -2173,12 +2224,11 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
 
   // Метка задачи в названии записи пакета: своя задача или её отсутствие; у типовой задачи метки нет.
   const taskTags = (r) => (state.tasks.status !== 'ready' ? '' : isOwnTask(r.id) ? '<span class="tag">своя задача</span>' : taskOf(r.id) ? '' : '<span class="tag">нет задачи</span>');
-  // Подсказка шестерёнки — состояние задачи записи.
-  const taskTitle = (id) => (state.tasks.status !== 'ready' ? 'Задачи агенту недоступны' : isOwnTask(id) ? 'Задача агенту: своя' : taskOf(id) ? 'Задача агенту: типовая' : 'Задача агенту не составлена');
-  // Кнопка промпта в доказательстве: без задач — надпись; без задачи у записи — выключенная кнопка с подсказкой.
-  const promptButton = (r) => (state.tasks.status !== 'ready'
-    ? '<span class="pkg-time">Задача агенту недоступна</span>'
-    : `<button type="button" class="btn btn-sm" data-action="show-prompt" data-id="${r.id}"${taskOf(r.id) ? '' : ' disabled title="Задача агенту не составлена"'}>Промпт</button>`);
+  // Кнопка задачи в основной линии записи, после правила: открывает окно задачи с правкой и сохранением;
+  // без загруженных задач кнопки нет — причина видна в окне настройки.
+  const taskButton = (r) => (state.tasks.status !== 'ready'
+    ? ''
+    : `<button type="button" class="btn btn-sm" data-action="show-prompt" data-id="${r.id}">Задача</button>`);
   // Строка отчёта «Задача агенту»: текст задачи записи с пометкой «своя» или «типовая», либо причина отсутствия.
   const taskReport = (r) => {
     if (state.tasks.status !== 'ready') return `Задачи агенту недоступны: ${esc(state.tasks.message)}`;
@@ -2348,9 +2398,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     $('#task-status').textContent = message;
   }
 
-  // Открывает окно задач; с идентификатором записи — на этой записи с чистыми фильтрами.
-  function openTasks(id) {
-    if (id) state.tasksUi = { key: id, query: '', cls: '', domain: '', own: false };
+  // Открывает окно настройки на последней выбранной строке.
+  function openTasks() {
     taskStatus = '';
     taskPreviewOpen = false;
     renderTasksFrame();
@@ -2363,10 +2412,13 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       const response = await fetch(`/api/agent-tasks/typical/${encodeURIComponent(id)}`, { cache: 'no-store' });
       const body = await readJson(response);
       if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
-      // Пока шёл запрос, выбрана другая запись — ответ её не касается.
-      if (state.tasksUi.key === id) setTaskText(body.text);
+      // Пока шёл запрос, открыто другое окно или выбрана другая запись — ответ её не касается.
+      if ($('#prompt-dialog').open && promptKey === id) setPromptField(body.text);
+      else if (state.tasksUi.key === id) setTaskText(body.text);
     } catch (error) {
-      setTaskStatus(`Типовая задача не получена: ${error.message}`);
+      const note = `Типовая задача не получена: ${error.message}`;
+      if ($('#prompt-dialog').open) $('#prompt-status').textContent = note;
+      else setTaskStatus(note);
     }
   }
 
@@ -2410,8 +2462,9 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
 
   // Копирует собранный промпт в буфер обмена; при отказе браузера предлагает выделить текст вручную.
   async function copyPrompt(key) {
-    const inEditor = $('#tasks-dialog').open && state.tasksUi.key === key;
-    const text = inEditor ? $('#task-text').value : savedTaskText(key);
+    const inTasksEditor = $('#tasks-dialog').open && state.tasksUi.key === key;
+    const inPromptEditor = $('#prompt-dialog').open && promptKey === key;
+    const text = inTasksEditor ? $('#task-text').value : inPromptEditor ? $('#prompt-task-text').value : savedTaskText(key);
     const prompt = key === COMMON_KEY ? longestPrompt(text).prompt : promptOf(records.find((item) => item.id === key), text);
     let note = 'Скопировано';
     try {
@@ -2424,16 +2477,98 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     else setTaskStatus(note);
   }
 
-  // Окно промпта: собранный текст записи — что уходит агенту; копирование — кнопкой окна.
+  // Окно задачи записи: текст задачи редактируется и сохраняется в файл задач, как в окне настройки;
+  // «Что уйдёт агенту» показывает собранный промпт записи, копирование — кнопкой окна.
   function openPrompt(id) {
     const r = records.find((item) => item.id === id);
-    const prompt = promptOf(r);
-    $('#prompt-title').textContent = `Промпт агенту · ${id}`;
+    if (!r) return;
+    promptKey = id;
+    promptPreviewOpen = false;
+    $('#prompt-title').textContent = `Задача агенту · ${id}`;
     $('#prompt-place').textContent = `дом ${houseOf().name} · ${tzLabel()}`;
-    $('#prompt-text').textContent = prompt;
-    $('#prompt-size').textContent = `${fmtCount(prompt.length)} / ${fmtCount(state.tasks.data.limits.prompt)} знаков`;
+    $('#prompt-context').innerHTML = `
+      <p>${esc(placeLabel(r))}</p>
+      <p><small>Требование</small>«${esc(r.quote)}»</p>
+      <p class="task-rule"><small>Правило</small>${esc(r.rule)}</p>`;
+    $('#prompt-task-text').value = state.taskDrafts.has(id) ? state.taskDrafts.get(id) : savedTaskText(id);
+    $('#prompt-preview').hidden = true;
+    $('.prompt-editor')?.classList.remove('has-preview');
+    $('#prompt-status').textContent = '';
+    updatePromptEditorState();
     $('#prompt-dialog [data-action="copy-prompt"]').dataset.id = id;
     $('#prompt-dialog').showModal();
+  }
+
+  // Состояние окна задачи по тексту в поле: длина собранного промпта, кнопки сохранения и отмены, открытый просмотр.
+  function updatePromptEditorState() {
+    const field = $('#prompt-task-text');
+    if (!field || state.tasks.status !== 'ready') return;
+    const text = field.value;
+    const dirty = text !== savedTaskText(promptKey);
+    const { limits } = state.tasks.data;
+    const prompt = promptOf(records.find((item) => item.id === promptKey), text);
+    const over = prompt.length > limits.prompt || text.trim().length > limits.task;
+    const count = $('#prompt-count');
+    count.textContent = `Собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`;
+    count.classList.toggle('is-over', over);
+    $('#prompt-save').disabled = !dirty || !text.trim() || over;
+    $('#prompt-revert').hidden = !dirty;
+    const preview = $('#prompt-preview');
+    if (!preview.hidden) preview.textContent = prompt;
+    $('#prompt-size').textContent = `${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`;
+  }
+
+  // Ввод в поле окна задачи — та же правка строки, что и в окне настройки: черновик живёт в памяти до сохранения или отмены.
+  function setPromptDraft(text) {
+    const had = state.taskDrafts.has(promptKey);
+    if (text === savedTaskText(promptKey)) state.taskDrafts.delete(promptKey);
+    else state.taskDrafts.set(promptKey, text);
+    if (had !== state.taskDrafts.has(promptKey)) renderTasksList();
+    updatePromptEditorState();
+  }
+
+  // Текст в поле окна задачи от действия («Типовая», «Отменить правки»): поле получает текст,
+  // правка становится черновиком или снимается.
+  function setPromptField(text) {
+    $('#prompt-task-text').value = text;
+    $('#prompt-status').textContent = '';
+    setPromptDraft(text);
+  }
+
+  // Сохранение задачи из окна записи: текст с версией файла уходит на сервер, ответ целиком заменяет задачи страницы.
+  // Пока идёт запрос, поле заблокировано: «Типовая» и «Отменить правки» не действуют.
+  async function savePromptTask() {
+    const field = $('#prompt-task-text');
+    const id = promptKey;
+    const sent = field.value;
+    promptSaving = true;
+    field.disabled = true;
+    $('#prompt-save').disabled = true;
+    let status = 0;
+    try {
+      const response = await fetch(`/api/agent-tasks/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: sent, version: state.tasks.data.version }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      state.tasks.data = body;
+      // Черновик снят, только если с момента отправки он не менялся.
+      if (state.taskDrafts.get(id) === sent) state.taskDrafts.delete(id);
+      field.value = savedTaskText(id);
+      $('#prompt-status').textContent = 'Сохранено в agent-tasks.md';
+      renderTasksFrame();
+      renderPackagePanel();
+    } catch (error) {
+      const reason = status === 409 ? 'Файл изменён вне окна — перезагрузите страницу' : `Не сохранено: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`;
+      $('#prompt-status').textContent = reason;
+    } finally {
+      promptSaving = false;
+      field.disabled = false;
+      updatePromptEditorState();
+    }
   }
 
   // Промпт, который уходит агенту основного сервиса: адрес записи, объект, требование, материалы, текст задачи и общая инструкция.
@@ -2618,7 +2753,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   };
 
   // Ответ агента в разметке: блоки по очереди — код, заголовок, разделитель, цитата, таблица, список, абзац.
-  const renderMarkdown = (text) => {
+  const renderMarkdownBlocks = (text) => {
     const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
     const out = [];
     let index = 0;
@@ -2702,7 +2837,40 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       if (paragraph.length) out.push(`<p>${mdInline(paragraph.join(' '))}</p>`);
       else index += 1;
     }
-    return out.join('');
+    return out;
+  };
+  const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
+
+  // Ответ делится на основной вывод и подробности. Основной вывод — первый блок разметки; заголовки перед ним
+  // (например «Вердикт») входят в него, чтобы подпись не оставалась без текста. Подробности — все остальные блоки.
+  const splitAnswerBlocks = (blocks) => {
+    let lead = 0;
+    while (lead < blocks.length && /^<h[1-6]>/.test(blocks[lead])) lead += 1;
+    lead = Math.min(lead + 1, blocks.length);
+    return { lead: blocks.slice(0, lead), more: blocks.slice(lead) };
+  };
+
+  // Вердикт агента читается из первой фразы ответа: общая инструкция велит начинать ответ с вердикта.
+  // Образцы проверяются по порядку — от частного к общему: «соответствует частично» раньше «соответствует»,
+  // «не соответствует» раньше него же. Возвращает pass | partial | fail | na или пустую строку без вердикта.
+  const AGENT_VERDICT_PATTERNS = [
+    ['partial', /соответствует\s+частично|частично\s+(?:не\s+)?(?:соответствует|выполнено)/],
+    ['fail', /не\s+(?:соответствует|выполнено)|несоответств|отклонени|противоречит/],
+    ['pass', /соответствует|выполнено/],
+    ['na', /не\s+проверен/],
+  ];
+  // Подпись перед вердиктом в начале ответа: слово подписи («Вердикт», «Итог проверки»), до двух поясняющих слов
+  // и двоеточие, тире или конец строки; перед подписью может стоять маркер списка.
+  const AGENT_VERDICT_LABEL = /^\s*[-+]?[ \t]*(?:вердикт|итог|результ\w*|вывод|заключ\w*|статус)(?:[ \t]+\p{L}+){0,2}?(?:[ \t]*[:—–]|[ \t]*\n)[ \t]*/iu;
+  const agentVerdict = (answer) => {
+    // Первый блок ответа без разметки и подписи, до конца первой фразы.
+    const phrase = String(answer ?? '')
+      .split(/\n\s*\n/, 1)[0]
+      .replace(/[*_`#>|]/g, ' ')
+      .replace(AGENT_VERDICT_LABEL, '')
+      .split(/[.!?…](?=\s|$)|[:—–]|\n/, 1)[0]
+      .toLowerCase();
+    return AGENT_VERDICT_PATTERNS.find(([, pattern]) => pattern.test(phrase))?.[0] ?? '';
   };
 
   /* ---------- Проверка агентом ---------- */
@@ -2719,11 +2887,22 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     else image.replaceWith(label);
   }, true);
 
-  // Состояния настоящей проверки записи: метка в строке пакета до и во время прогона.
-  const RUN_TAG = { sent: 'передано агенту', running: 'агент работает', done: 'готово', failed: 'ошибка' };
-  const runTag = (id) => {
-    const entry = state.realRuns.get(id);
-    return entry ? `<span class="tag">${RUN_TAG[entry.phase]}</span>` : '';
+  // Колонка «Статус» отражает настоящий прогон. Пока агент работает — подпись и движущаяся полоса без выдуманного
+  // процента; после ответа — вердикт агента текстом, цвет метки — по вердикту; при сбое — «Ошибка».
+  const REAL_RUN_ACTIVE = { sent: 'Передано агенту', running: 'Агент работает' };
+  const AGENT_STATUS = {
+    pass: { label: 'Соответствует' },
+    partial: { label: 'Соответствует частично' },
+    fail: { label: 'Не соответствует' },
+    na: { label: 'Не проверено' },
+    done: { label: 'Готово' },
+    error: { label: 'Ошибка', tone: 'fail' },
+  };
+  const realRunStatus = (entry) => {
+    const active = REAL_RUN_ACTIVE[entry.phase];
+    if (active) return `<span class="pkg-status-top"><span class="pkg-time">${active}</span></span><span class="bar pkg-bar"><i class="seg-run"></i></span>`;
+    const key = entry.phase === 'failed' ? 'error' : agentVerdict(entry.answer) || 'done';
+    return `<span class="pkg-status-top"><span class="verdict verdict-${AGENT_STATUS[key].tone ?? key}">${AGENT_STATUS[key].label}</span></span>`;
   };
 
   // Имя агента из списка сайта; без списка — нейтральное имя.
@@ -2740,10 +2919,10 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       : !taskOf(r.id) ? 'Задача агенту не составлена'
       : state.settings.status === 'loading' ? 'Настройка агента загружается'
       : state.settings.status === 'error' ? `Настройка агента недоступна: ${state.settings.message}`
-      : !state.settings.agentId ? 'Агент проверки не выбран — откройте окно задач'
+      : !state.settings.agentId ? 'Агент проверки не выбран — откройте «Настройку проверок»'
       : promptOf(r).length > state.tasks.data.limits.prompt ? 'Промпт длиннее 4000 знаков'
       : '';
-    return `<button type="button" class="btn btn-sm" data-action="run-single" data-id="${r.id}"${reason ? ` disabled title="${esc(reason)}"` : ' title="Передать задачу агенту сайта NW"'}>Проверить</button>`;
+    return `<button type="button" class="btn btn-sm btn-primary" data-action="run-single" data-id="${r.id}"${reason ? ` disabled title="${esc(reason)}"` : ' title="Передать задачу агенту сайта NW"'}>Проверить</button>`;
   }
 
   // Настройка агента читается с сервера демо один раз при открытии; ответ занимает state.settings.
@@ -2834,6 +3013,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   async function startRealRun(r) {
     const entry = { runId: '', phase: 'sent', answer: '', reportPath: '', reportName: '', agentId: state.settings.agentId, agentName: state.settings.agentId ? agentNameOf(state.settings.agentId) : '', error: '', at: Date.now(), stepDone: false };
     state.realRuns.set(r.id, entry);
+    // Новая проверка записи сворачивает её зону: после нового ответа видна только шапка.
+    state.proofsOpen.delete(r.id);
     renderPackagePanel();
     try {
       const response = await fetch('/api/nw/runs', {
@@ -2884,62 +3065,193 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     }
   }
 
-  // Блок настоящей проверки: ответ агента сайта, файлы отчёта и промпт; сбой опроса — причина и «Повторить».
+  // Пиктограммы файла отчёта сайта: открыть в новой вкладке и скачать.
+  const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
+  const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
+  const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
+
+  // Блок настоящей проверки: шапка-кнопка со стрелкой (агент, подпись «Подробнее», при сбое причина),
+  // под ней сворачиваемая область с действиями (отчёт слева, файл отчёта сайта справа кнопками с подписями)
+  // и ответом с кнопкой раскрытия внизу. Задача записи — кнопкой в основной линии строки.
   function agentProof(r) {
     const entry = state.realRuns.get(r.id);
     if (!entry || (entry.phase !== 'done' && entry.phase !== 'failed')) return '';
     const report = entry.reportPath
-      ? `<a class="btn btn-sm" href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}" target="_blank" rel="noopener">Открыть PDF</a>
-        <a class="btn btn-sm btn-primary" href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}&download=1">Скачать PDF</a>`
+      ? `<a class="btn btn-sm" href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}" target="_blank" rel="noopener" title="Открыть отчёт сайта в новой вкладке">${OPEN_ICON}<span>Открыть отчёт</span></a>
+        <a class="btn btn-sm btn-primary" href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}&download=1" title="Скачать отчёт сайта">${DOWNLOAD_ICON}<span>Скачать отчёт</span></a>`
       : '<span class="pkg-time">Отчёт не опубликован</span>';
+    const open = state.proofsOpen.has(r.id);
     const answer = entry.phase === 'failed' ? '' : answerBlock(r.id, entry.answer || 'Агент не дал текстового ответа');
     return `
       <div class="pkg-proof pkg-proof-agent">
-        <div class="pkg-proof-main">
+        <button type="button" class="pkg-proof-head" data-action="toggle-proof" data-id="${r.id}" aria-expanded="${open}" aria-controls="proof-region-${r.id}">
           <span class="pkg-fact"><small>Проверка агентом</small><b>${esc(entry.agentName || 'агент сайта NW')}</b></span>
           ${entry.phase === 'failed' ? `<span class="pkg-fact is-evidence"><small>Причина</small>${esc(entry.error)}</span>` : ''}
+          <span class="pkg-proof-more"><span class="pkg-proof-more-label">${open ? 'Свернуть' : 'Подробнее'}</span>${CHEVRON_ICON}</span>
+          ${CHEVRON_ICON}
+        </button>
+        <div class="pkg-proof-region" id="proof-region-${r.id}"${open ? '' : ' hidden'}>
+          <div class="pkg-toolbar">
+            <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
+            <span class="pkg-toolbar-end">${report}${entry.runId && !entry.stepDone ? `<button type="button" class="btn btn-sm" data-action="retry-run" data-id="${r.id}">Повторить</button>` : ''}</span>
+          </div>
+          ${answer}
         </div>
-        <div class="pkg-proof-actions">
-          ${promptButton(r)}
-          ${report}
-          <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
-          ${entry.runId && !entry.stepDone ? `<button type="button" class="btn btn-sm" data-action="retry-run" data-id="${r.id}">Повторить</button>` : ''}
-        </div>
-        ${answer}
       </div>`;
   }
 
-  // Ответ агента в разметке и кнопка раскрытия: свёрнутый ответ виден отрезком, кнопка показывает его целиком.
+  // Свертка и развертка синей зоны без перерисовки панели: прокрутка списка и состояние ответа сохраняются.
+  // После раскрытия кнопки «Развернуть ответ» пересчитываются: у ответа внутри скрытой зоны высоты нулевые,
+  // и без пересчёта кнопка не появится.
+  function setProofOpen(zone, open) {
+    const head = zone.querySelector('.pkg-proof-head');
+    const region = zone.querySelector('.pkg-proof-region');
+    if (!head || !region) return;
+    head.setAttribute('aria-expanded', String(open));
+    region.hidden = !open;
+    const label = zone.querySelector('.pkg-proof-more-label');
+    if (label) label.textContent = open ? 'Свернуть' : 'Подробнее';
+    syncAnswerToggles();
+  }
+
+  // Ответ агента в разметке: основной вывод виден сразу, подробности скрыты; кнопка с подписью
+  // «Развернуть ответ» внизу блока показывает ответ целиком и возвращает его обратно.
+  const ANSWER_TOGGLE_LABEL = { open: 'Свернуть ответ', closed: 'Развернуть ответ' };
+  const setAnswerToggleLabel = (button, open) => {
+    button.setAttribute('aria-expanded', String(open));
+    button.querySelector('.pkg-answer-toggle-label').textContent = ANSWER_TOGGLE_LABEL[open ? 'open' : 'closed'];
+  };
   function answerBlock(id, text) {
     const open = state.answersOpen.has(id);
+    const { lead, more } = splitAnswerBlocks(renderMarkdownBlocks(text));
     return `
       <div class="pkg-answer" data-id="${id}">
         <div class="pkg-answer-head">
           <small>Ответ агента</small>
-          <button type="button" class="btn btn-sm pkg-answer-toggle" data-action="toggle-answer" data-id="${id}" aria-expanded="${open}" aria-controls="answer-${id}">${CHEVRON_ICON}<span>${open ? 'Свернуть' : 'Развернуть'}</span></button>
         </div>
-        <div class="pkg-answer-body${open ? '' : ' is-clamped'}" id="answer-${id}"><div class="md">${renderMarkdown(text)}</div></div>
+        <div class="pkg-answer-body${open ? '' : ' is-clamped'}" id="answer-${id}">
+          <div class="md">${lead.join('')}</div>
+          ${more.length ? `<div class="md pkg-answer-more"${open ? '' : ' hidden'}>${more.join('')}</div>` : ''}
+        </div>
+        <div class="pkg-answer-foot">
+          <button type="button" class="btn btn-sm pkg-answer-toggle" data-action="toggle-answer" data-id="${id}" aria-expanded="${open}" aria-controls="answer-${id}"><span class="pkg-answer-toggle-label">${ANSWER_TOGGLE_LABEL[open ? 'open' : 'closed']}</span>${CHEVRON_ICON}</button>
+        </div>
       </div>`;
   }
 
-  // Раскрытие ответа: блок и кнопка меняют вид на месте — перерисовка панели сбросила бы прокрутку списка.
+  const answerMotions = new WeakMap();
+
+  // Основной вывод длиннее свёрнутой высоты: в свёрнутом ответе он обрезан. Высота берётся у основной разметки —
+  // она не обрезана свёрнутым блоком и не зависит от момента измерения.
+  const answerOverflows = (body) => {
+    const collapsedHeight = parseFloat(getComputedStyle(body).getPropertyValue('--pkg-answer-collapsed'));
+    const lead = body.querySelector('.md');
+    return lead !== null && lead.getBoundingClientRect().height > collapsedHeight + 2;
+  };
+  // Раскрывать есть что при скрытых подробностях или при обрезанном основном выводе; короткий ответ без подробностей виден целиком.
+  const answerExpandable = (body) => body.querySelector('.pkg-answer-more') !== null || answerOverflows(body);
+
+  // Раскрытие показывает подробности ответа и снимает обрезку основного вывода, свёртывание возвращает их обратно.
+  // Высота блока анимируется: соседние строки сдвигаются вместе с ответом. Панель не перерисовывается, поэтому
+  // прокрутка списка и текущий ответ сохраняются.
   function setAnswerOpen(root, open) {
-    root.querySelector('.pkg-answer-body')?.classList.toggle('is-clamped', !open);
+    const body = root.querySelector('.pkg-answer-body');
     const button = root.querySelector('.pkg-answer-toggle');
-    if (!button) return;
-    button.setAttribute('aria-expanded', String(open));
-    const label = button.querySelector('span');
-    if (label) label.textContent = open ? 'Свернуть' : 'Развернуть';
+    if (!body || !button) return;
+    // Высота читается до отмены прошлой анимации: после отмены блок принял бы её конечную высоту.
+    const startHeight = body.getBoundingClientRect().height;
+    const previous = answerMotions.get(body);
+    previous?.animation.cancel();
+    if (previous) clearTimeout(previous.timer);
+    answerMotions.delete(body);
+    if (!answerExpandable(body)) {
+      // Раскрывать нечего: блок остаётся свёрнутым, а кнопка скрытой.
+      state.answersOpen.delete(root.dataset.id ?? '');
+      syncAnswerToggles(false);
+      return;
+    }
+    // Подпись кнопки меняется сразу, а не после анимации высоты.
+    setAnswerToggleLabel(button, open);
+    // Развёрнутый ответ доступен, пока идёт анимация; подробности показываются с её началом.
+    body.inert = false;
+    body.removeAttribute('aria-hidden');
+    const more = body.querySelector('.pkg-answer-more');
+    if (more) more.hidden = false;
+    const collapsedHeight = parseFloat(getComputedStyle(body).getPropertyValue('--pkg-answer-collapsed'));
+    const leadHeight = body.querySelector('.md').getBoundingClientRect().height;
+    // Развёрнутый ответ — целиком, свёрнутый — основной вывод не выше свёрнутой высоты.
+    const targetHeight = open ? body.scrollHeight : Math.min(collapsedHeight, leadHeight);
+    body.style.removeProperty('overflow');
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(targetHeight - startHeight) < 1) {
+      syncAnswerToggles(false);
+      return;
+    }
+    const motion = { animation: null, timer: 0 };
+    // Окончание ставит блок в конечное состояние и возвращает его под наблюдение: на время анимации пересчёт его пропускал.
+    const finish = () => {
+      if (answerMotions.get(body) !== motion) return;
+      clearTimeout(motion.timer);
+      answerMotions.delete(body);
+      body.style.removeProperty('overflow');
+      syncAnswerToggles();
+    };
+    body.classList.remove('is-clamped');
+    body.style.overflow = 'hidden';
+    answerMotions.set(body, motion);
+    motion.animation = body.animate([
+      { height: `${startHeight}px` },
+      { height: `${targetHeight}px` },
+    ], { duration: 200, easing: 'ease' });
+    motion.animation.onfinish = finish;
+    // Финальное состояние обязательно даже если браузер не доставил finish после фоновой вкладки.
+    motion.timer = setTimeout(finish, 250);
   }
 
-  // Кнопка раскрытия нужна, когда ответ не влезает в свёрнутый блок; развёрнутый ответ закрывают той же кнопкой.
-  function syncAnswerToggles() {
+  // Пересчёт ждёт задачи таймера: в фоновой вкладке кадры и наблюдатель не доставляются, а сразу после вставки
+  // ответа раскладка ещё не устоялась и текст измеряется в узкой колонке.
+  let answerSyncTimer = 0;
+  const scheduleAnswerSync = () => {
+    if (answerSyncTimer) clearTimeout(answerSyncTimer);
+    answerSyncTimer = setTimeout(() => {
+      answerSyncTimer = 0;
+      syncAnswerToggles(false);
+    }, 60);
+  };
+  // Наблюдаем естественную высоту разметки, а не обрезанный контейнер: перенос текста и загрузка картинок меняют именно её.
+  // Наблюдатель только ставит пересчёт в очередь: правка разметки внутри его уведомления рвёт цикл наблюдателя.
+  const answerResizeObserver = new ResizeObserver(() => scheduleAnswerSync());
+  window.addEventListener('resize', scheduleAnswerSync);
+  // Наведение и фокус на ответе пересчитывают его видимость: кнопка появляется и без события изменения размера окна.
+  // Слушатель в фазе захвата ловит вход в блок: событие не всплывает, но доходит до предков.
+  document.addEventListener('pointerenter', (event) => {
+    if (event.target.closest?.('.pkg-answer')) scheduleAnswerSync();
+  }, true);
+  document.addEventListener('focusin', (event) => {
+    if (event.target.closest?.('.pkg-answer')) scheduleAnswerSync();
+  });
+  // Свёрнутый ответ показывает основной вывод, подробности скрыты; обрезанный основной вывод исключён из Tab
+  // и accessibility tree. Кнопка видна, пока есть подробности или основной вывод обрезан.
+  function syncAnswerToggles(observe = true) {
+    if (observe) answerResizeObserver.disconnect();
     for (const block of document.querySelectorAll('.pkg-answer')) {
       const body = block.querySelector('.pkg-answer-body');
       const button = block.querySelector('.pkg-answer-toggle');
       if (!body || !button) continue;
+      // Пока идёт анимация, блок не пересчитывается: подробности и обрезку ставит её окончание.
+      if (answerMotions.has(body)) continue;
       const open = state.answersOpen.has(block.dataset.id ?? '');
-      button.hidden = !open && body.scrollHeight <= body.clientHeight + 2;
+      const expandable = answerExpandable(body);
+      button.hidden = !expandable;
+      setAnswerToggleLabel(button, open && expandable);
+      const more = body.querySelector('.pkg-answer-more');
+      if (more) more.hidden = !open;
+      const clamped = !open && answerOverflows(body);
+      body.classList.toggle('is-clamped', clamped);
+      body.inert = clamped;
+      if (clamped) body.setAttribute('aria-hidden', 'true');
+      else body.removeAttribute('aria-hidden');
+      const content = block.querySelector('.md');
+      if (observe && content) answerResizeObserver.observe(content);
     }
   }
 
@@ -3058,20 +3370,19 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       </div>`).join('');
   }
 
-  /* ---------- План ---------- */
+  /* ---------- Справка ---------- */
 
-  function renderRoadmap() {
+  function renderHelp() {
+    $('#help-tz').textContent = helpTz(revision());
     $('#stage-registry').textContent = `Собрано в демо: ${stats.total} ${plural(stats.total, 'запись', 'записи', 'записей')}`;
   }
 
   const RENDER = {
     overview: renderOverview,
-    approach: renderApproach,
     registry: renderRegistry,
     checks: renderChecks,
     trace: renderTrace,
     approvals: renderApprovals,
-    roadmap: renderRoadmap,
   };
 
   /* ---------- События ---------- */
@@ -3210,6 +3521,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         'open-approval': () => openInRegistry({ nodes: new Set([`R4|4.${value}`]) }),
         'show-original': () => openOriginal(id),
         'close-original': () => $('#orig-dialog').close(),
+        'show-help': () => { renderHelp(); $('#help-dialog').showModal(); },
+        'close-help': () => $('#help-dialog').close(),
         'show-log': () => { renderLog(); $('#log-dialog').showModal(); },
         'close-log': () => $('#log-dialog').close(),
         'show-report': () => openReport(id),
@@ -3228,7 +3541,6 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         'show-tasks': () => openTasks(),
         'close-tasks': () => $('#tasks-dialog').close(),
         'retry-tasks': () => loadTasks(),
-        'edit-task': () => openTasks(id),
         'task-typical': () => { if (!taskSaving) insertTypicalTask(id); },
         'task-preview': () => {
           taskPreviewOpen = !taskPreviewOpen;
@@ -3246,6 +3558,21 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         'save-task': () => saveTask(id),
         'copy-prompt': () => copyPrompt(id),
         'show-prompt': () => openPrompt(id),
+        'prompt-typical': () => { if (!promptSaving) insertTypicalTask(promptKey); },
+        'prompt-preview': () => {
+          promptPreviewOpen = !promptPreviewOpen;
+          $('#prompt-preview').hidden = !promptPreviewOpen;
+          $('.prompt-editor')?.classList.toggle('has-preview', promptPreviewOpen);
+          action.setAttribute('aria-pressed', String(promptPreviewOpen));
+          updatePromptEditorState();
+        },
+        'prompt-revert': () => {
+          if (promptSaving) return;
+          state.taskDrafts.delete(promptKey);
+          setPromptField(savedTaskText(promptKey));
+          renderTasksList();
+        },
+        'prompt-save': () => savePromptTask(),
         'close-prompt': () => $('#prompt-dialog').close(),
         'save-agent': () => saveAgent(),
         'retry-agents': () => loadAgents(),
@@ -3266,6 +3593,14 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
           if (open) state.answersOpen.add(id);
           else state.answersOpen.delete(id);
           setAnswerOpen(block, open);
+        },
+        'toggle-proof': () => {
+          const zone = action.closest('.pkg-proof-agent');
+          if (!zone) return;
+          const open = !state.proofsOpen.has(id);
+          if (open) state.proofsOpen.add(id);
+          else state.proofsOpen.delete(id);
+          setProofOpen(zone, open);
         },
       };
       actions[action.dataset.action]?.();
@@ -3336,6 +3671,10 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       setTaskText(event.target.value);
     }
   });
+  // Окно задачи: ввод в поле — та же правка строки, что и в окне настройки.
+  $('#prompt-dialog').addEventListener('input', (event) => {
+    if (event.target.id === 'prompt-task-text') setPromptDraft(event.target.value);
+  });
   $('#tasks-dialog').addEventListener('change', (event) => {
     const { id } = event.target;
     if (id === 'tasks-class') state.tasksUi.cls = event.target.value;
@@ -3397,8 +3736,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   });
 
   renderLogButton();
-  // Задачи агенту и настройка агента читаются после первой отрисовки: до ответа окно задач показывает загрузку,
-  // пакет — шестерёнки с подсказкой «недоступны», а кнопка «Проверить» — причину выключения.
+  // Задачи агенту и настройка агента читаются после первой отрисовки: до ответа окно настройки показывает загрузку,
+  // а кнопка «Проверить» — причину выключения.
   loadTasks();
   loadSettings();
   show(location.hash.slice(1));
