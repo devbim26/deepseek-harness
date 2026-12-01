@@ -1,0 +1,31 @@
+# Cloudflare named tunnel — nw-tz
+# Публичный доступ к демо «TZ control»: https://nw-tz.dev-bim.com → локальный сервер демо :8765
+# (Harness/TZ.bat; вход — страница с паролем TZ_DEMO_PASSWORD из Harness/.env, замок /login
+#  в tz-demo/tools/serve.mjs)
+#
+# Это копия для воспроизводимости; живая — C:\Users\<user>\.cloudflared\config-nw-tz.yml
+# (там же лежат credentials <UUID>.json — их в репозиторий не переносить).
+#
+# НАСТРОЙКА (выполнено один раз, 2026-11-30):
+#   cloudflared tunnel login                      # → cert.pem (зона dev-bim.com)
+#   cloudflared tunnel create nw-tz               # → UUID 55ffc5bd-89d6-405f-b046-27f3fbc5a8e6
+#   cloudflared tunnel route dns nw-tz nw-tz.dev-bim.com
+#   CNAME проверена через API: nw-tz.dev-bim.com → 55ffc5bd-….cfargotunnel.com
+#
+# ЗАПУСК:
+#   cloudflared.exe tunnel --config config-nw-tz.yml run nw-tz
+
+tunnel: 55ffc5bd-89d6-405f-b046-27f3fbc5a8e6
+credentials-file: C:\Users\Lenovo\.cloudflared\55ffc5bd-89d6-405f-b046-27f3fbc5a8e6.json
+
+ingress:
+  - hostname: nw-tz.dev-bim.com
+    # 127.0.0.1, не localhost: сервер демо биндит только петлю, а cloudflared иначе
+    # пробует IPv6 ::1, где никто не слушает
+    service: http://127.0.0.1:8765
+    originRequest:
+      noTLSVerify: true
+      disableChunkedEncoding: false
+      http2Origin: false
+  # catch-all — иначе cloudflared откажется стартовать
+  - service: http_status:404

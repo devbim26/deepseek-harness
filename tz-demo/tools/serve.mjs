@@ -7,6 +7,8 @@
 // параллельности, сам запускает прогон плагина «Автоматизированных проверок» и опрашивает его до ответа;
 // /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает разметка ответа агента.
 // /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
+// Перезапуск демо — POST /api/restart: сервер пишет файл перезапуска и завершается; TZ.bat по файлу
+// пересобирает страницу, перезапускает туннель nw-tz и поднимает сервер снова.
 // Запросы маршрутов принимаются под именем хоста петли или публичного хоста и с тем же origin.
 // Под публичным именем хоста (TZ_DEMO_PUBLIC_HOST, по умолчанию nw-tz.dev-bim.com — вход через
 // туннель Cloudflare) вся страница закрыта паролем: путь /login, пароль берётся из окружения
@@ -29,6 +31,7 @@ const API = '/api/agent-tasks';
 const NW_API = '/api/nw';
 const JOBS_API = `${NW_API}/jobs`;
 const SETTINGS_API = '/api/agent-settings';
+const RESTART_API = '/api/restart';
 // Задания агента: предел одновременных прогонов на сайте (TZ_DEMO_JOB_SLOTS), пауза опроса, срок ожидания
 // ответа и размер списка заданий — старые завершённые уходят, когда их становится больше.
 const JOB_SLOTS = Math.max(1, Number.parseInt(process.env.TZ_DEMO_JOB_SLOTS ?? '', 10) || 2);
@@ -37,6 +40,9 @@ const JOB_TIMEOUT_MS = 15 * 60_000;
 const JOB_HISTORY = 500;
 // Настройка агента проверки и адрес сайта NW: параметр сервера, затем переменная окружения, затем петль с портом сайта.
 const SETTINGS_PATH = join(DEMO, 'data', 'agent-settings.json');
+// Файл перезапуска демо: кнопка страницы просит перезапуск, сервер пишет файл и завершается — TZ.bat
+// по файлу пересобирает страницу, перезапускает туннель и поднимает сервер снова.
+const RESTART_PATH = join(DEMO, 'data', 'restart.flag');
 const NW_URL_DEFAULT = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
 // Публичное имя хоста демо (туннель nw-tz.dev-bim.com → этот порт) и пароль входа под ним.
 // Пароль задаётся в окружении (TZ.bat читает его из .env): пустой — публичный хост отвечает
@@ -60,6 +66,8 @@ const NW_RETRY_MS = 300;
 const NW_TRANSIENT_CODES = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']);
 // Предел тела запроса сохранения: текст задачи с запасом на пределы agent-tasks.mjs.
 const BODY_LIMIT = 16 * 1024;
+// Пауза перед выходом после ответа на перезапуск: ответ успевает уйти странице до закрытия процесса.
+const RESTART_EXIT_MS = 250;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -472,6 +480,30 @@ async function writeSettings(settingsPath, agentId) {
   }
 }
 
+// Завершение процесса после ответа странице: сервер поднимется заново циклом TZ.bat.
+const scheduleRestartExit = () => {
+  setTimeout(() => process.exit(0), RESTART_EXIT_MS).unref();
+};
+
+// Маршрут перезапуска демо: POST /api/restart пишет файл перезапуска, отвечает странице и завершает
+// процесс — TZ.bat по файлу пересобирает страницу, перезапускает туннель и поднимает сервер снова.
+// Возвращает true, если путь относится к нему.
+async function restartRoute(req, res, pathname, restartPath, onRestart) {
+  if (pathname !== RESTART_API) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    if (method !== 'POST') throw new Reply(405, `метод ${method} не поддерживается`);
+    await writeFile(restartPath, '');
+    sendJson(res, 200, { restarting: true });
+    // Выход — после отдачи ответа: страница узнаёт о перезапуске до закрытия процесса.
+    res.on('finish', onRestart);
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
 // Сервер предпросмотра: замок публичного доступа, задачи агента, задания проверки и настройка агента
 // по своим путям, прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
 export function createDemoServer({
@@ -479,6 +511,8 @@ export function createDemoServer({
   records = null,
   nwUrl = NW_URL_DEFAULT,
   settingsPath = SETTINGS_PATH,
+  restartPath = RESTART_PATH,
+  onRestart = scheduleRestartExit,
   password = PUBLIC_PASSWORD,
   jobSlots = JOB_SLOTS,
   jobPollMs = JOB_POLL_MS,
@@ -700,6 +734,7 @@ export function createDemoServer({
     if (await jobRoutes(req, res, pathname, records)) return;
     if (await nwRoutes(req, res, pathname, search, nwUrl)) return;
     if (await agentSettings(req, res, pathname, settingsPath)) return;
+    if (await restartRoute(req, res, pathname, restartPath, onRestart)) return;
     const target = pathname === '/' ? INDEX : resolve(DEMO, `.${pathname}`);
     if (target !== DEMO && !target.startsWith(DEMO + sep)) {
       res.writeHead(403).end();
@@ -715,8 +750,19 @@ export function createDemoServer({
 }
 
 if (import.meta.main) {
+  // Файл перезапуска с прошлого прогона не должен перезапускать демо ещё раз: сервер, поднятый без TZ.bat,
+  // чистит его при старте.
+  await rm(RESTART_PATH, { force: true });
   if (PUBLIC_PASSWORD === '') {
     console.warn(`Публичный хост ${PUBLIC_HOST} отвечает отказом, пока не задан пароль: добавьте TZ_DEMO_PASSWORD в .env и перезапустите сервер.`);
   }
-  createDemoServer().listen(PORT, '127.0.0.1', () => console.log(`Демо открыто для предпросмотра: http://127.0.0.1:${PORT}/ (публично: https://${PUBLIC_HOST}/)`));
+  const server = createDemoServer();
+  // Занятый порт — почти всегда демо, уже запущенное в другом окне: отказ listen объясняется по-русски,
+  // а не стеком исключения, который окно bat оставляет без подсказки.
+  server.on('error', (error) => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    console.error(`Порт ${PORT} занят — вероятно, демо уже запущено в другом окне. Закройте то окно или задайте другой порт: set PORT=<порт> перед запуском TZ.bat.`);
+    process.exit(1);
+  });
+  server.listen(PORT, '127.0.0.1', () => console.log(`Демо открыто для предпросмотра: http://127.0.0.1:${PORT}/ (публично: https://${PUBLIC_HOST}/)`));
 }
