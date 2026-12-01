@@ -75,11 +75,16 @@ button { font: inherit; color: inherit; }
 .work { --seg: 112px; --arrow: 18px; flex: none; position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0 var(--s2); padding: var(--s1); border-radius: var(--radius); background: var(--band); color: #fff; }
 .work::before { content: ""; position: absolute; top: var(--s1); bottom: var(--s1); left: var(--s1); width: var(--seg); border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 1px 3px rgba(15, 27, 45, .28); transition: transform .18s ease-out; }
 .work[data-at="last"]::before { transform: translateX(calc(var(--seg) + var(--arrow) + 12px)); }
+/* Активен экран вне трека — бегунка нет: оба названия остаются белым текстом на треке. */
+.work:not([data-at])::before { opacity: 0; }
 .step-work { position: relative; z-index: 1; justify-content: center; width: var(--seg); height: 40px; padding: 0; border-radius: var(--radius-sm); background: transparent; color: #fff; font-weight: 500; transition: color .15s, background-color .15s; }
 .step-work:hover { background: rgba(255, 255, 255, .14); color: #fff; }
 .step-work[aria-current="page"], .step-work[aria-current="page"]:hover { background: transparent; color: var(--accent-strong); font-weight: 700; }
-/* Фокус: белое кольцо с зазором цвета трека — видно и на бегунке, и на треке. */
-.step-work:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--band), 0 0 0 4px #fff; }
+/* Вход на трек и уход с него — в один кадр: при плавном затухании подпись на миг блёкнет на полупрозрачном бегунке. */
+.work.is-instant .step-work { transition: none; }
+/* Фокус с клавиатуры — кольцо внутри сегмента: белое на треке, синее на белом бегунке. */
+.step-work:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.step-work[aria-current="page"]:focus-visible { outline-color: var(--accent-strong); }
 .step-work .step-n { background: rgba(255, 255, 255, .2); color: #fff; }
 .work-arrow { position: relative; z-index: 1; display: inline-flex; width: var(--arrow); color: #fff; opacity: .55; transition: opacity .15s; }
 .work-arrow svg { width: var(--arrow); height: var(--arrow); }
@@ -654,8 +659,9 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .brand-product, .brand-sep { display: none; }
   .demo-badge-long { display: none; }
 }
-/* Уже 1099 px подписи шагов уступают место номерам: полные подписи не помещаются между брендом и кнопками справа. */
-@media (max-width: 1099px) {
+/* Уже 1159 px подписи шагов уступают место номерам: с полными подписями шаги занимают 590 px и не помещаются
+   с отступами между брендом и кнопками справа (уже 1100 px от шагов до них остаётся 11 px). */
+@media (max-width: 1159px) {
   .step-label { display: none; }
   .step-n { display: grid; }
   .work { --seg: 40px; }
@@ -1121,12 +1127,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   };
   const ROUTE_TEXT = { approval: 'Согласование с Заказчиком', manual: 'Заключение эксперта' };
   const RUN_KIND = { package: 'Пакет', agent: 'Агент' };
+  // tip — подсказка шага шапки при наведении: что делает экран, без повтора названия; \n — граница строки подсказки.
   const SCREENS = [
-    { id: 'overview', label: 'Обзор' },
-    { id: 'registry', label: 'Реестр' },
-    { id: 'checks', label: 'Проверки' },
-    { id: 'trace', label: 'Трассировка' },
-    { id: 'approvals', label: 'Согласования' },
+    { id: 'overview', label: 'Обзор', tip: 'Общая картина объекта: квартал, здание и ревизия ТЗ, число требований в реестре, загруженные комплекты разделов и итог последнего прогона.\nВидно, сколько требований закрыто машиной, согласованиями и экспертизой и что осталось проверить.' },
+    { id: 'registry', label: 'Реестр', tip: 'Все требования ТЗ — по одной записи на требование: дословная цитата, адрес в документе, класс и правило проверки.\nОглавление, поиск и фильтры сужают список; клик по строке показывает цитату, правило и источник данных.\n«Добавить показанные» собирает записи в пакет — он уходит на «Проверки».' },
+    { id: 'checks', label: 'Проверки', tip: 'Пакет записей, отмеченных в «Реестре», — единый список задач агенту сайта NW.\nПрогон идёт по всему пакету или по одной записи; у проверенной записи появляются вердикт, время, ответ агента и файлы отчёта.\n«Настройка» задаёт агента и задачи по записям, «Сводка по прогону» собирает все проверки.' },
+    { id: 'trace', label: 'Трассировка', tip: 'Разделы ТЗ по классам проверяемости: A — параметры, B — наличие, C — документы, D — согласования, E — экспертиза.\nВ ячейке — число записей и их вердикты; клик открывает эти записи в «Реестре».\nПод таблицей — цепочка одной записи: пункт ТЗ, требование, правило, факт и вердикт.' },
+    { id: 'approvals', label: 'Согласования', tip: 'Чек-лист Заказчика: пункты Раздела 4 ТЗ, требующие согласования, со статусами «Согласовано», «На согласовании» и «Ожидает».\nВверху — сколько пунктов закрыто; в строке — цитата ТЗ, число записей в реестре со ссылкой на них, статус и комментарий.' },
   ];
   const APPROVAL_STATUS = { done: 'Согласовано', progress: 'На согласовании', pending: 'Ожидает' };
   const STATUS_CLASS = { done: 'status-done', progress: 'status-progress', pending: 'status-pending' };
@@ -1326,7 +1333,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (!nav.firstElementChild) {
       // aria-label — имя шага и тогда, когда на узком окне скрыта подпись и виден один номер.
       const step = (screen) => `
-        <button type="button" class="step${WORK_SCREENS.includes(screen.id) ? ' step-work' : ''}" data-go="${screen.id}" title="${screen.label}" aria-label="${screen.label}">
+        <button type="button" class="step${WORK_SCREENS.includes(screen.id) ? ' step-work' : ''}" data-go="${screen.id}" title="${screen.tip}" aria-label="${screen.label}">
           <span class="step-n" aria-hidden="true">${SCREENS.indexOf(screen) + 1}</span><span class="step-label">${screen.label}</span>
         </button>`;
       // Рабочие блоки идут в SCREENS подряд: срез от первого до последнего встаёт на трек.
@@ -1342,8 +1349,18 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       if (button.dataset.go === state.screen) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
+    // Бегунок стоит под активным рабочим блоком; на остальных экранах его нет — оба блока белым текстом на треке.
+    const track = nav.querySelector('.work');
     const activeWork = nav.querySelector('.step-work[aria-current="page"]');
-    if (activeWork) $('.work').dataset.at = activeWork.dataset.go === WORK_SCREENS[0] ? 'first' : 'last';
+    const hadThumb = track.dataset.at !== undefined;
+    if (activeWork) track.dataset.at = activeWork.dataset.go === WORK_SCREENS[0] ? 'first' : 'last';
+    else delete track.dataset.at;
+    // Бегунок появился или исчез — подписи меняют цвет в один кадр с ним (класс снимается через несколько кадров);
+    // переезд бегунка между блоками остаётся плавным.
+    if (hadThumb === (activeWork === null)) {
+      track.classList.add('is-instant');
+      setTimeout(() => track.classList.remove('is-instant'), 80);
+    }
     syncWorkBand();
   }
 
