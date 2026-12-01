@@ -129,6 +129,8 @@ a.btn { text-decoration: none; }
 .verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
 /* «Готово» — агент ответил, но вердикт в ответе не распознан. */
 .verdict-done { background: var(--approval-bg); color: var(--approval-ink); }
+/* «Ошибка» — проверка агентом не завершилась. */
+.verdict-error { background: var(--fail-bg); color: var(--fail-ink); }
 /* «Нет данных» — нейтральный вердикт с пунктирной рамкой: задан домом без комплектов, а не прогоном. */
 .verdict-nd { border: 1px dashed var(--line-strong); color: var(--ink-3); background: var(--surface); }
 
@@ -711,8 +713,8 @@ body.col-drag { cursor: col-resize; user-select: none; }
   <nav class="stepper" id="stepper" aria-label="Экраны демо"></nav>
   <button type="button" class="btn btn-sm help-button" id="help-button" data-action="show-help" aria-haspopup="dialog" aria-label="Как устроена система" title="Как устроена система">?</button>
   <button type="button" class="btn btn-sm log-button" id="log-button" data-action="show-log" aria-haspopup="dialog"></button>
-  <span class="demo-badge" title="Требования приведены дословно из ТЗ; значения «факт» и вердикты прогона — демонстрационные">
-    <span class="demo-badge-long">Демо · результаты прогона иллюстративны</span>
+  <span class="demo-badge" title="Требования приведены дословно из ТЗ; проверки выполняет настоящий агент сайта NW, карточка записи и «Трассировка» — демонстрационные данные">
+    <span class="demo-badge-long">Демо · проверяет агент сайта NW</span>
     <span class="demo-badge-short">Демо</span>
   </span>
   <span class="keyhint" aria-hidden="true">← → — переключение экранов</span>
@@ -789,7 +791,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
         <div>
           <p class="eyebrow" id="checks-eyebrow">Автопроверки</p>
           <h2>Прогон по пакету или по одной записи</h2>
-          <p class="desc">Пакетный прогон идёт по записям, отмеченным в «Реестре», единичный — по одной записи пакета: состав пакета виден и правится здесь сразу. Список и сводка показывают последний прогон.</p>
+          <p class="desc">Пакетный прогон передаёт агенту сайта NW записи, отмеченные в «Реестре», по очереди; единичная проверка идёт по одной записи пакета. Состав пакета виден и правится здесь сразу, список и сводка показывают последний прогон.</p>
         </div>
         <div class="head-actions">
           <button type="button" class="btn" id="tasks-button" data-action="show-tasks" title="Настройка проверок: агент и задачи по записям реестра">Настройка</button>
@@ -993,7 +995,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
     </div>
   </div>
   <div class="report-body" id="summary-body"></div>
-  <div class="orig-foot"><span>Сводка показывает последний пакетный прогон; проверка агентом видна в строке записи.</span><span>Esc — закрыть</span></div>
+  <div class="orig-foot"><span>Сводка показывает последний прогон: вердикты агента, время и пропущенные записи.</span><span>Esc — закрыть</span></div>
 </dialog>
 
 <dialog class="orig-modal tasks-modal" id="tasks-dialog" aria-labelledby="tasks-title">
@@ -1069,8 +1071,11 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     nd: { label: 'Нет данных' },
     approval: { label: 'Согласование' },
     manual: { label: 'Экспертиза' },
+    partial: { label: 'Частично' },
+    error: { label: 'Ошибка' },
+    done: { label: 'Готово' },
   };
-  const SYMBOL = { pass: '✓', fail: '✗', na: '–', nd: '∅', approval: '!', manual: '!' };
+  const SYMBOL = { pass: '✓', fail: '✗', na: '–', nd: '∅', approval: '!', manual: '!', partial: '±', error: '!', done: '•' };
   const SEVERITY = { blocking: 'Обязательное', recommended: 'Рекомендательное', approval: 'Согласование' };
   const SOURCES = {
     A: 'ТЭП, модель, ведомости — числовые значения',
@@ -1080,7 +1085,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     E: 'Заключение эксперта',
   };
   const ROUTE_TEXT = { approval: 'Согласование с Заказчиком', manual: 'Заключение эксперта' };
-  const RUN_KIND = { package: 'Пакет' };
+  const RUN_KIND = { package: 'Пакет', agent: 'Агент' };
   const SCREENS = [
     { id: 'overview', label: 'Обзор' },
     { id: 'registry', label: 'Реестр' },
@@ -1098,6 +1103,15 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     { id: 'pass', label: 'Соответствует' },
     { id: 'na', label: 'Неприменимо' },
     { id: 'route', label: 'Не для машины' },
+  ];
+  // Вкладки результатов агентского прогона: вердикты читаются из ответов агента, а не из данных записи.
+  const AGENT_TABS = [
+    { id: 'all', label: 'Все' },
+    { id: 'fail', label: 'Отклонения' },
+    { id: 'partial', label: 'Частично' },
+    { id: 'pass', label: 'Соответствует' },
+    { id: 'na', label: 'Неприменимо' },
+    { id: 'error', label: 'Ошибки' },
   ];
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -1138,6 +1152,15 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     if (isMachineRecord(record)) return houseDomainSet.has(record.domain) ? record.demo?.verdict ?? 'nd' : 'nd';
     return record.cls === 'D' ? 'approval' : 'manual';
   };
+  // Вердикт агентской проверки записи: сбой — «Ошибка», ответ без распознанного вердикта — «Готово»,
+  // идущая проверка вердикта не имеет (пустая строка).
+  const REAL_RUN_PENDING = new Set(['queued', 'sent', 'running']);
+  const agentOutcome = (entry) => (!entry || REAL_RUN_PENDING.has(entry.phase)
+    ? ''
+    : entry.phase === 'failed' ? 'error' : agentVerdict(entry.answer) || 'done');
+  // Вердикт записи в прогоне: агентский прогон берёт его из ответа агента (для журнала — снимок на момент
+  // завершения прогона), остальное — демонстрационные данные записи.
+  const runOutcomeOf = (run, record) => run.outcomes?.get(record.id) ?? (run.kind === 'agent' ? agentOutcome(state.realRuns.get(record.id)) : outcomeOf(record));
   const clsBadge = (cls) => `<span class="cls-badge cls-${cls.toLowerCase()}" title="${esc(CLASSES[cls].name)}">${cls}</span>`;
   const verdictChip = (verdict) => `<span class="verdict verdict-${verdict}"><span class="verdict-symbol" aria-hidden="true">${SYMBOL[verdict]}</span>${VERDICTS[verdict].label}</span>`;
 
@@ -1224,7 +1247,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     // Раскрытые узлы оглавления; outlineOpen — панель оглавления раскрыта в узком окне.
     open: new Set(),
     outlineOpen: false,
-    run: { status: 'idle', kind: null, order: [], ids: new Set(), shown: 0, started: 0, duration: 0, feedRendered: 0 },
+    run: { status: 'idle', kind: null, order: [], ids: new Set(), checked: new Map(), outcomes: new Map(), skipped: [], feedRendered: 0 },
     // Журнал сеанса: завершённые прогоны, новые добавляются в конец.
     runs: [],
     // Номер раскрытого прогона в окне журнала; null — все свёрнуты.
@@ -1242,8 +1265,9 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     settings: { status: 'loading', agentId: '', message: '' },
     // Список агентов сайта NW для выбора: status — 'idle' | 'loading' | 'ready' | 'error'; list — не-оркестраторы.
     agents: { status: 'idle', list: [], message: '' },
-    // Настоящие прогоны записей: идентификатор → { runId, phase, answer, reportPath, reportName, agentName, error, at }.
-    // phase — 'sent' | 'running' | 'done' | 'failed'; связь с прогоном живёт до перезагрузки страницы.
+    // Настоящие прогоны записей: идентификатор → { jobId, phase, agentId, agentName, answer, reportPath,
+    // reportName, error, at, startedAt, doneAt }. phase — 'queued' | 'sent' | 'running' | 'done' | 'failed';
+    // задания хранит сервер демо, страница переподключается к ним после загрузки.
     realRuns: new Map(),
     // Развёрнутые ответы агента: идентификаторы записей, чей ответ показан целиком.
     answersOpen: new Set(),
@@ -1311,8 +1335,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     renderDashboard();
   }
 
-  function runCounts(list = records) {
-    return countBy(list, outcomeOf);
+  function runCounts(list = records, run = state.run) {
+    return countBy(list, (record) => runOutcomeOf(run, record));
   }
 
   function renderObjectPanel() {
@@ -1342,12 +1366,11 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     const machineRecs = records.filter(isMachineRecord);
     const providedRecs = machineRecs.filter((record) => houseDomainSet.has(record.domain));
     const missingCount = machineRecs.length - providedRecs.length;
-    // Считаются записи последнего прогона: пакетного — записи пакета, единичного — одна запись.
+    // Считаются записи последнего прогона: агентского — все записи прогона с вердиктами ответов агента,
+    // демонстрационного — записи пакета с данными записи.
     const scoped = (record) => state.run.ids.has(record.id);
     const countedRecs = providedRecs.filter(scoped);
-    const passCount = countedRecs.filter((record) => record.demo?.verdict === 'pass').length;
-    const failCount = countedRecs.filter((record) => record.demo?.verdict === 'fail').length;
-    const naCount = countedRecs.filter((record) => record.demo?.verdict === 'na').length;
+    const counts = countBy(countedRecs, (record) => runOutcomeOf(state.run, record));
     const readyCount = providedRecs.length - countedRecs.length;
     const dRecs = records.filter((record) => record.cls === 'D');
     const statusOfD = (record) => approvals.items.find((item) => `4.${item.n}` === record.section)?.status;
@@ -1358,7 +1381,9 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     const eRecs = records.filter((record) => record.cls === 'E');
     const machineText = !done
       ? `выполнено 0; осталось ${machineRecs.length}: ${providedRecs.length} готовы к проверке, ${missingCount} без комплектов`
-      : `выполнено ${countedRecs.length} (✓ ${passCount} · ✗ ${failCount} · – ${naCount}); осталось ${machineRecs.length - countedRecs.length}: ${readyCount} готовы к проверке, ${missingCount} без комплектов`;
+      : state.run.kind === 'agent'
+        ? `выполнено ${countedRecs.length} (✓ ${counts.pass ?? 0} · ± ${counts.partial ?? 0} · ✗ ${counts.fail ?? 0} · ! ${counts.error ?? 0}); осталось ${machineRecs.length - countedRecs.length}: ${readyCount} готовы к проверке, ${missingCount} без комплектов`
+        : `выполнено ${countedRecs.length} (✓ ${counts.pass ?? 0} · ✗ ${counts.fail ?? 0} · – ${counts.na ?? 0}); осталось ${machineRecs.length - countedRecs.length}: ${readyCount} готовы к проверке, ${missingCount} без комплектов`;
     const routes = [
       { label: 'Машина · классы A–C', total: machineRecs.length, text: machineText, attrs: 'data-go="checks"' },
       { label: 'Согласования · класс D', total: dRecs.length, text: `выполнено ${dDone}; осталось ${dRecs.length - dDone}: ${dProgress} в работе, ${dPending} ожидают, ${dOut} вне чек-листа`, attrs: 'data-go="approvals"' },
@@ -1864,6 +1889,8 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
 
   // Строки «нет данных» идут после отклонений.
   const RESULT_ORDER = { fail: 0, nd: 1, na: 2, pass: 3, approval: 4, manual: 5 };
+  // Строки ошибок и частичных вердиктов агентского прогона идут после отклонений.
+  const AGENT_RESULT_ORDER = { fail: 0, error: 1, partial: 2, na: 3, pass: 4, done: 5 };
 
   function resultRow(r) {
     const outcome = outcomeOf(r);
@@ -1892,23 +1919,54 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
 
   // Результаты последнего прогона: полный прогон даёт все записи, пакетный — записи пакета.
   function resultView() {
+    const order = state.run.kind === 'agent' ? AGENT_RESULT_ORDER : RESULT_ORDER;
     return state.run.order
       .filter((r) => state.resultFilter === 'all'
-        || (state.resultFilter === 'route' ? outcomeOf(r) === 'approval' || outcomeOf(r) === 'manual' : outcomeOf(r) === state.resultFilter))
-      .sort((a, b) => RESULT_ORDER[outcomeOf(a)] - RESULT_ORDER[outcomeOf(b)] || a.id.localeCompare(b.id));
+        || (state.resultFilter === 'route' ? outcomeOf(r) === 'approval' || outcomeOf(r) === 'manual' : runOutcomeOf(state.run, r) === state.resultFilter))
+      .sort((a, b) => order[runOutcomeOf(state.run, a)] - order[runOutcomeOf(state.run, b)] || a.id.localeCompare(b.id));
+  }
+
+  // Строка результатов агентского прогона: вердикт из ответа агента, без выдуманных факта и доказательства.
+  function agentResultRow(r) {
+    const entry = state.realRuns.get(r.id);
+    const outcome = runOutcomeOf(state.run, r);
+    const seconds = state.run.checked?.get(r.id);
+    return `
+      <div class="res-row">
+        <span class="res-verdict">${verdictChip(outcome)}<small>${esc(r.id)} ${revTag(r)}${seconds != null ? ` · ${runSeconds(seconds)}` : ''}</small></span>
+        <span class="res-cell res-main"><small>${placeLabel(r)}</small><b>${esc(r.short)}</b><span>${esc(r.domain)}</span></span>
+        <span class="res-cell res-rule"><small>Правило</small>${esc(r.rule)}</span>
+        <span class="res-cell res-fact"><small>Агент</small>${esc(entry?.agentName || agentNameOf(entry?.agentId || state.settings.agentId))}</span>
+        <span class="res-cell res-evidence"><small>${outcome === 'error' ? 'Причина' : 'Ответ агента'}</small>${outcome === 'error' ? esc(entry?.error || 'агент не закончил работу') : esc((entry?.answer || '').split(/\n\s*\n/, 1)[0] || '—')}</span>
+        <span class="res-action">${checkButton(r)}</span>
+      </div>`;
   }
 
   function renderResults() {
     const counts = runCounts(state.run.order);
-    $('#result-tabs').innerHTML = TABS.map((tab) => {
+    const tabs = state.run.kind === 'agent' ? AGENT_TABS : TABS;
+    $('#result-tabs').innerHTML = tabs.map((tab) => {
       const count = tab.id === 'all' ? state.run.order.length : tab.id === 'route' ? (counts.approval ?? 0) + (counts.manual ?? 0) : counts[tab.id] ?? 0;
       return `<button type="button" class="tab" role="tab" aria-selected="${state.resultFilter === tab.id}" data-tab="${tab.id}">${tab.label} · ${count}</button>`;
     }).join('');
-    $('#results').innerHTML = resultView().map(resultRow).join('');
+    $('#results').innerHTML = resultView().map(state.run.kind === 'agent' ? agentResultRow : resultRow).join('');
   }
+
+  const tileHtml = (tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`;
 
   function summaryTiles() {
     const counts = runCounts(state.run.order);
+    if (state.run.kind === 'agent') {
+      const checked = (counts.pass ?? 0) + (counts.partial ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0) + (counts.error ?? 0);
+      return [
+        { tone: '', value: checked, label: 'проверено агентом' },
+        { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
+        { tone: '', value: counts.partial ?? 0, label: 'частично' },
+        { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
+        { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
+        { tone: 'fail', value: counts.error ?? 0, label: 'ошибок' },
+      ].map(tileHtml).join('');
+    }
     const checked = (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0);
     return [
       { tone: '', value: checked, label: 'проверено машиной (A–C)' },
@@ -1917,15 +1975,23 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
       { tone: '', value: counts.nd ?? 0, label: 'нет данных' },
       { tone: 'route', value: (counts.approval ?? 0) + (counts.manual ?? 0), label: `согласований ${counts.approval ?? 0} · экспертиза ${counts.manual ?? 0}` },
-    ].map((tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`).join('');
+    ].map(tileHtml).join('');
   }
 
-  // Кнопки запуска: пакет запускает прогон, сводка открывается после него.
+  // Кнопки запуска: пакет запускает агентский прогон, сводка открывается после него; причина выключенной
+  // кнопки пакета — в подсказке (пустой пакет, задачи, агент).
   function renderRunButtons() {
     const running = state.run.status === 'running';
     const packet = $('#package-run-button');
     packet.textContent = running ? 'Идёт проверка…' : `Проверить пакет (${state.package.size})`;
-    packet.disabled = running || !state.package.size;
+    const reason = !state.package.size ? 'Пакет пуст — отметьте записи в «Реестре»'
+      : state.tasks.status !== 'ready' ? `Задачи агенту недоступны: ${state.tasks.message}`
+      : state.settings.status === 'loading' ? 'Настройка агента загружается'
+      : state.settings.status === 'error' ? `Настройка агента недоступна: ${state.settings.message}`
+      : !state.settings.agentId ? 'Агент проверки не выбран — откройте «Настройку проверок»'
+      : '';
+    packet.disabled = running || Boolean(reason);
+    packet.title = reason || 'Передать задачи записей пакета агенту сайта NW по очереди';
     packet.classList.toggle('is-busy', running);
     const summary = $('#run-summary-button');
     const done = state.run.status === 'done';
@@ -1957,20 +2023,13 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     scheduleAnswerSync();
   }
 
-  // Строка состава пакета: верхняя линия — запись, правило, статус и действия; после прогона
-  // под ней появляется блок доказательства с фактом, доказательством и отчётом, после проверки
-  // агентом — блок с настоящим ответом агента и файлами отчёта сайта.
+  // Строка состава пакета: верхняя линия — запись, правило, статус и действия; после проверки
+  // агентом под ней появляется синяя зона с настоящим ответом агента и файлами отчёта сайта.
   function packageRow(r) {
-    const seconds = state.run.checked?.get(r.id);
-    const outcome = outcomeOf(r);
     const realRun = state.realRuns.get(r.id);
     const status = realRun
       ? realRunStatus(realRun)
-      : seconds != null
-      ? `<span class="pkg-status-top">${verdictChip(outcome)}<span class="pkg-time">${runSeconds(seconds)}</span></span><span class="bar pkg-bar"><i class="seg-${outcome}" style="width:100%"></i></span>`
-      : state.run.status === 'running' && state.run.ids.has(r.id)
-        ? '<span class="pkg-status-top"><span class="pkg-time">Идёт проверка…</span></span><span class="bar pkg-bar"><i class="seg-run"></i></span>'
-        : '<span class="pkg-status-top"><span class="pkg-time">Не проверялась</span></span><span class="bar pkg-bar"></span>';
+      : '<span class="pkg-status-top"><span class="pkg-time">Не проверялась</span></span><span class="bar pkg-bar"></span>';
     return `
       <div class="pkg-row" data-id="${r.id}">
         <div class="pkg-line">
@@ -1983,30 +2042,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
             <button type="button" class="btn btn-sm btn-trash" data-action="package-remove" data-id="${r.id}" aria-label="Убрать из пакета" title="Убрать из пакета">${TRASH_ICON}</button>
           </span>
         </div>
-        ${seconds != null ? pkgProof(r, outcome) : ''}
         ${agentProof(r)}
-      </div>`;
-  }
-
-  // Блок доказательства: чем подтверждён вердикт, короткий ответ агента и отчёт по записи — показать или сохранить в PDF.
-  function pkgProof(r, outcome) {
-    const machine = Boolean(r.demo) && outcome !== 'nd';
-    const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
-    const evidenceLabel = outcome === 'nd' ? 'Причина' : machine ? 'Доказательство' : 'Маршрут';
-    const evidence = outcome === 'nd' ? `Комплекты раздела ${esc(r.domain)} не загружены`
-      : machine ? esc(r.demo.evidence)
-      : approvalItem ? `${APPROVAL_STATUS[approvalItem.status]}: ${esc(approvalItem.note)}` : ROUTE_TEXT[outcome];
-    return `
-      <div class="pkg-proof">
-        <div class="pkg-proof-main">
-          <span class="pkg-fact"><small>Факт</small><b>${machine ? esc(r.demo.fact) : '—'}</b></span>
-          <span class="pkg-fact is-evidence"><small>${evidenceLabel}</small>${evidence}</span>
-          <span class="pkg-fact is-evidence pkg-answer"><small>Ответ агента</small>${esc(agentAnswer(r, outcome))}</span>
-        </div>
-        <div class="pkg-proof-actions">
-          <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
-          <button type="button" class="btn btn-sm btn-primary" data-action="print-report" data-id="${r.id}">Скачать PDF</button>
-        </div>
       </div>`;
   }
 
@@ -2017,81 +2053,73 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     setTimeout(() => window.print(), 150);
   }
 
-  // Сводка по прогону: статусы последнего прогона и список записей с вердиктами и временем.
+  // Сводка по прогону: статусы последнего прогона и список записей с вердиктами и временем;
+  // агентский прогон считает вердикты из ответов агента и перечисляет пропущенные записи.
   function openSummary() {
     if (state.run.status !== 'done') return;
     const counts = runCounts(state.run.order);
     const total = state.run.order.length;
-    const checked = (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0);
-    const elapsed = state.run.elapsed ?? state.run.duration / 1000;
-    const tiles = [
-      { value: total, label: plural(total, 'запись в прогоне', 'записи в прогоне', 'записей в прогоне') },
-      { value: checked, label: 'проверено машиной (A–C)' },
-      { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
-      { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
-      { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
-      { value: counts.nd ?? 0, label: 'нет данных' },
-      { tone: 'route', value: (counts.approval ?? 0) + (counts.manual ?? 0), label: `согласований ${counts.approval ?? 0} · экспертиза ${counts.manual ?? 0}` },
-      { value: runSeconds(elapsed), label: 'время прогона' },
-    ].map((tile) => `<div class="summary-tile${tile.tone ? ` tone-${tile.tone}` : ''}"><b>${tile.value}</b><span>${tile.label}</span></div>`).join('');
+    const elapsed = state.run.elapsed ?? 0;
+    const tiles = state.run.kind === 'agent'
+      ? [
+        { value: total, label: plural(total, 'запись в прогоне', 'записи в прогоне', 'записей в прогоне') },
+        { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
+        { value: counts.partial ?? 0, label: 'частично' },
+        { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
+        { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
+        { tone: 'fail', value: counts.error ?? 0, label: 'ошибок' },
+        { value: runSeconds(elapsed), label: 'время прогона' },
+      ]
+      : [
+        { value: total, label: plural(total, 'запись в прогоне', 'записи в прогоне', 'записей в прогоне') },
+        { value: (counts.pass ?? 0) + (counts.fail ?? 0) + (counts.na ?? 0), label: 'проверено машиной (A–C)' },
+        { tone: 'pass', value: counts.pass ?? 0, label: 'соответствует' },
+        { tone: 'fail', value: counts.fail ?? 0, label: 'отклонений' },
+        { tone: 'na', value: counts.na ?? 0, label: 'неприменимо' },
+        { value: counts.nd ?? 0, label: 'нет данных' },
+        { tone: 'route', value: (counts.approval ?? 0) + (counts.manual ?? 0), label: `согласований ${counts.approval ?? 0} · экспертиза ${counts.manual ?? 0}` },
+        { value: runSeconds(elapsed), label: 'время прогона' },
+      ];
     const rows = state.run.order.map((r) => {
       const seconds = state.run.checked?.get(r.id);
       return `<tr>
         <td class="id">${esc(r.id)}</td>
         <td class="place">${esc(`${partShort(r.part)} · п. ${r.section}`)}</td>
         <td>${esc(r.short)}</td>
-        <td>${verdictChip(outcomeOf(r))}</td>
+        <td>${verdictChip(runOutcomeOf(state.run, r))}</td>
         <td class="time">${seconds != null ? runSeconds(seconds) : '—'}</td>
       </tr>`;
     }).join('');
+    const skipped = state.run.skipped?.length
+      ? `<h4 class="summary-heading">Пропущены</h4>
+        <table class="summary-table">
+          <thead><tr><th>Запись</th><th>Причина</th></tr></thead>
+          <tbody>${state.run.skipped.map(({ id, reason }) => `<tr><td class="id">${esc(id)}</td><td>${esc(reason)}</td></tr>`).join('')}</tbody>
+        </table>`
+      : '';
     $('#summary-place').textContent = `${RUN_KIND[state.run.kind]} · дом ${houseOf().name} · ${tzLabel()} · ${runTime(state.run.startedAt)}`;
     $('#summary-body').innerHTML = `
-      <div class="summary-tiles">${tiles}</div>
+      <div class="summary-tiles">${tiles.map(tileHtml).join('')}</div>
       <h4 class="summary-heading">Записи прогона</h4>
       <table class="summary-table">
         <thead><tr><th>Запись</th><th>Место</th><th>Требование</th><th>Вердикт</th><th class="time">Время</th></tr></thead>
         <tbody>${rows}</tbody>
-      </table>`;
+      </table>
+      ${skipped}`;
     $('#summary-dialog').showModal();
   }
 
   // Строка отчёта «метка — значение».
   const reportRow = (label, value) => `<div class="report-row"><small>${label}</small><div>${value}</div></div>`;
 
-  // Отчёт по проверенной записи: место, требование, правило, задача агенту, ответ агента, вердикт, факт и доказательство.
-  // Настоящая проверка агентом показывает свой отчёт: задача, агент, настоящий ответ и файл отчёта сайта.
-  // «Скачать PDF» печатает окно отчёта — печать браузера сохраняет его в PDF.
+  // Отчёт по проверенной записи: место, требование, правило, задача и настоящий ответ агента,
+  // файл отчёта сайта. «Скачать PDF» печатает окно отчёта — печать браузера сохраняет его в PDF.
   function openReport(id) {
     const r = records.find((item) => item.id === id);
-    if (!r) return;
     const entry = state.realRuns.get(id);
-    if (entry && (entry.phase === 'done' || entry.phase === 'failed')) {
-      $('#report-title').textContent = `Отчёт о проверке · ${r.id}`;
-      $('#report-place').textContent = `дом ${houseOf().name} · ${tzLabel()} · проверка агентом ${runTime(entry.at)}`;
-      $('#report-body').innerHTML = [
-        reportRow('Запись', `${esc(r.id)} ${revTag(r)} · класс ${r.cls} — ${esc(CLASSES[r.cls].name)}`),
-        reportRow('Место в ТЗ', esc(`${r.partName} · п. ${r.section} · стр. ${r.page}`)),
-        reportRow('Требование', esc(r.short)),
-        reportRow('Правило', `<div class="is-mono">${esc(r.rule)}</div>`),
-        reportRow('Цитата ТЗ', `«${esc(r.quote)}»`),
-        reportRow('Задача агенту', taskReport(r)),
-        reportRow('Агент', esc(entry.agentName || 'агент сайта NW')),
-        reportRow('Ответ агента', `<div class="md">${renderMarkdown(entry.answer || 'Агент не дал текстового ответа')}</div>`),
-        ...(entry.phase === 'failed' ? [reportRow('Причина', esc(entry.error || 'агент не закончил работу'))] : []),
-        reportRow('Отчёт', entry.reportPath
-          ? `${esc(entry.reportName || entry.reportPath)} — <a href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}&download=1" target="_blank" rel="noopener">скачать с сайта NW</a>`
-          : 'Отчёт не опубликован'),
-        reportRow('Прогон', `проверка агентом · дом ${esc(houseOf().name)} · ${esc(tzLabel())}`),
-      ].join('');
-      $('#report-dialog').showModal();
-      return;
-    }
-    const seconds = state.run.checked?.get(id);
-    const outcome = outcomeOf(r);
-    const machine = Boolean(r.demo) && outcome !== 'nd';
-    const approvalItem = outcome === 'approval' && r.section.startsWith('4.') ? approvals.items.find((item) => `4.${item.n}` === r.section) : null;
+    if (!r || !entry || (entry.phase !== 'done' && entry.phase !== 'failed')) return;
     $('#report-title').textContent = `Отчёт о проверке · ${r.id}`;
-    $('#report-place').textContent = `дом ${houseOf().name} · ${tzLabel()} · ${RUN_KIND[state.run.kind] ?? 'прогон'} ${runTime(state.run.startedAt)}`;
+    $('#report-place').textContent = `дом ${houseOf().name} · ${tzLabel()} · проверка агентом ${runTime(entry.at)}`;
     $('#report-body').innerHTML = [
       reportRow('Запись', `${esc(r.id)} ${revTag(r)} · класс ${r.cls} — ${esc(CLASSES[r.cls].name)}`),
       reportRow('Место в ТЗ', esc(`${r.partName} · п. ${r.section} · стр. ${r.page}`)),
@@ -2099,11 +2127,13 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       reportRow('Правило', `<div class="is-mono">${esc(r.rule)}</div>`),
       reportRow('Цитата ТЗ', `«${esc(r.quote)}»`),
       reportRow('Задача агенту', taskReport(r)),
-      reportRow('Ответ агента', esc(agentAnswer(r, outcome))),
-      reportRow('Вердикт', `${verdictChip(outcome)}${seconds != null ? ` <span class="pkg-time">время проверки ${runSeconds(seconds)}</span>` : ''}`),
-      reportRow('Прогон', `${RUN_KIND[state.run.kind]} · дом ${esc(state.run.house)} · ${esc(state.run.tz)}`),
-      reportRow('Факт', machine ? esc(r.demo.fact) : '—'),
-      reportRow(outcome === 'nd' ? 'Причина' : machine ? 'Доказательство' : 'Маршрут', outcome === 'nd' ? `Комплекты раздела ${esc(r.domain)} не загружены` : machine ? esc(r.demo.evidence) : (approvalItem ? `${APPROVAL_STATUS[approvalItem.status]}: ${esc(approvalItem.note)}` : ROUTE_TEXT[outcome])),
+      reportRow('Агент', esc(entry.agentName || 'агент сайта NW')),
+      reportRow('Ответ агента', `<div class="md">${renderMarkdown(entry.answer || 'Агент не дал текстового ответа')}</div>`),
+      ...(entry.phase === 'failed' ? [reportRow('Причина', esc(entry.error || 'агент не закончил работу'))] : []),
+      reportRow('Отчёт', entry.reportPath
+        ? `${esc(entry.reportName || entry.reportPath)} — <a href="/api/nw/report?path=${encodeURIComponent(entry.reportPath)}&download=1" target="_blank" rel="noopener">скачать с сайта NW</a>`
+        : 'Отчёт не опубликован'),
+      reportRow('Прогон', `проверка агентом · дом ${esc(houseOf().name)} · ${esc(tzLabel())}`),
     ].join('');
     $('#report-dialog').showModal();
   }
@@ -2118,7 +2148,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       // До первого прогона панель статуса пуста и скрыта: ниже виден состав пакета и место для результатов.
       status.hidden = true;
       $('#result-tabs').innerHTML = '';
-      $('#results').innerHTML = `<div class="empty-state"><b>Прогон ещё не запускался</b><span>После запуска здесь появятся вердикты по каждому требованию — с фактом и доказательством.</span></div>`;
+      $('#results').innerHTML = `<div class="empty-state"><b>Прогон ещё не запускался</b><span>После запуска здесь появятся вердикты агента по каждому требованию — с ответом и отчётом.</span></div>`;
       return;
     }
     status.hidden = false;
@@ -2130,65 +2160,93 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         </div>`;
       $('#result-tabs').innerHTML = '';
       $('#results').innerHTML = `<div class="feed" id="run-feed"></div>`;
-      updateRunLive();
+      updateAgentRunLive();
       return;
     }
     status.innerHTML = `<div class="summary">${summaryTiles()}</div>`;
     renderResults();
   }
 
-  function updateRunLive() {
-    const shown = state.run.order.slice(0, state.run.shown);
-    const counts = runCounts(shown);
+  // Живой прогресс агентского прогона: завершённые задания идут в счётчики и ленту, полоса — их доля.
+  function updateAgentRunLive() {
+    const done = state.run.order.filter((r) => agentOutcome(state.realRuns.get(r.id)));
+    const counts = countBy(done, (r) => agentOutcome(state.realRuns.get(r.id)));
     const counter = $('#run-live-counts');
     if (!counter) return;
-    counter.innerHTML = `<span>Проверено ${shown.length} из ${state.run.order.length}</span>
-      ${verdictChip('pass')} ${counts.pass ?? 0} ${verdictChip('fail')} ${counts.fail ?? 0} ${verdictChip('na')} ${counts.na ?? 0} ${verdictChip('nd')} ${counts.nd ?? 0}`;
-    $('#run-progress').style.width = `${pct(state.run.shown, state.run.order.length)}%`;
+    counter.innerHTML = `<span>Проверено ${done.length} из ${state.run.order.length}</span>
+      ${verdictChip('pass')} ${counts.pass ?? 0} ${verdictChip('partial')} ${counts.partial ?? 0} ${verdictChip('fail')} ${counts.fail ?? 0} ${verdictChip('na')} ${counts.na ?? 0} ${verdictChip('error')} ${counts.error ?? 0}`;
+    $('#run-progress').style.width = `${pct(done.length, state.run.order.length)}%`;
     // Новые строки вставляются поверх существующих: пересоздание перезапускало бы анимацию каждой строки.
-    // Момент появления записи — её время проверки: его показывает строка пакета после прогона.
     const feed = $('#run-feed');
-    for (const r of shown.slice(state.run.feedRendered)) {
-      state.run.checked.set(r.id, (performance.now() - state.run.started) / 1000);
-      feed?.insertAdjacentHTML('afterbegin', `<div class="feed-row">${verdictChip(outcomeOf(r))}<span>${esc(r.short)}</span><span class="muted">${esc(r.id)}</span></div>`);
+    for (const r of done.slice(state.run.feedRendered).reverse()) {
+      feed?.insertAdjacentHTML('afterbegin', `<div class="feed-row">${verdictChip(agentOutcome(state.realRuns.get(r.id)))}<span>${esc(r.short)}</span><span class="muted">${esc(r.id)}</span></div>`);
     }
-    state.run.feedRendered = shown.length;
+    state.run.feedRendered = done.length;
     if (feed) while (feed.children.length > 10) feed.lastElementChild.remove();
   }
 
-  // Пакетный прогон — локальная имитация по записям пакета; единичная проверка записи — настоящая,
-  // её запускает агент сайта NW (startRealRun). Порядок записей — как в полном прогоне.
+  // Пакетный прогон — настоящая проверка агентом сайта NW: каждой записи пакета с задачей уходит своё
+  // задание, сервер выполняет их по очереди с пределом параллельности. Записи без задачи и с промптом
+  // длиннее предела в прогон не входят — сводка перечисляет их как пропущенные. Порядок записей — как
+  // в полном прогоне; уже идущие проверки входят в прогон как есть.
   function startRun() {
     if (state.run.status === 'running') return;
     const order = runOrder.filter((r) => state.package.has(r.id));
     if (!order.length) return;
     show('checks');
-    // Прогон длится пропорционально числу записей и не короче 1,5 с; при reduced motion — 0,4 с.
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : Math.max(1500, Math.round((6500 * order.length) / runOrder.length));
-    state.run = { status: 'running', kind: 'package', order, ids: new Set(order.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), shown: 0, started: performance.now(), duration, feedRendered: 0, checked: new Map() };
+    const runnable = [];
+    const skipped = [];
+    for (const r of order) {
+      const entry = state.realRuns.get(r.id);
+      if (entry && REAL_RUN_PENDING.has(entry.phase)) runnable.push(r);
+      else if (!taskOf(r.id)) skipped.push({ id: r.id, reason: 'нет задачи агенту' });
+      else if (promptOf(r).length > state.tasks.data.limits.prompt) skipped.push({ id: r.id, reason: 'промпт длиннее предела' });
+      else runnable.push(r);
+    }
+    state.run = { status: 'running', kind: 'agent', order: runnable, ids: new Set(runnable.map((r) => r.id)), house: houseOf().name, tz: tzLabel(), startedAt: Date.now(), checked: new Map(), outcomes: new Map(), skipped, feedRendered: 0 };
     state.resultFilter = 'all';
     state.assigned.clear();
     renderChecks();
-    const frame = (now) => {
-      if (state.run.status !== 'running') return;
-      const t = Math.min(1, (now - state.run.started) / state.run.duration);
-      state.run.shown = Math.round(state.run.order.length * (1 - (1 - t) ** 3));
-      updateRunLive();
-      if (t < 1) requestAnimationFrame(frame);
-      else {
-        state.run.status = 'done';
-        state.run.elapsed = (performance.now() - state.run.started) / 1000;
-        // Округление могло оставить записи без штампа времени: им — полная длительность прогона.
-        for (const r of state.run.order) if (!state.run.checked.has(r.id)) state.run.checked.set(r.id, state.run.duration / 1000);
-        // Журнал: номер, время запуска, вид, дом и ревизия ТЗ на момент запуска, записи прогона и счётчики по ним.
-        state.runs.push({ n: state.runs.length + 1, at: state.run.startedAt, kind: 'package', house: state.run.house, tz: state.run.tz, ids: order.map((r) => r.id), counts: runCounts(order) });
-        renderLogButton();
-        renderChecks();
-        // Дашборд «Обзора» обновляется и тогда, когда пользователь открыл его во время прогона.
-        if (state.screen === 'overview') renderOverview();
-      }
+    if (!runnable.length) {
+      finishAgentRun();
+      return;
+    }
+    for (const r of runnable) {
+      const entry = state.realRuns.get(r.id);
+      if (entry && REAL_RUN_PENDING.has(entry.phase)) continue;
+      startRealRun(r);
+    }
+    ensureRealRunPolling();
+  }
+
+  // Завершение агентского прогона: все задания терминальны — время и вердикт каждой записи, запись
+  // журнала с настоящими счётчиками, список результатов и сводка. Прогон с одними пропущенными
+  // записями завершается сразу.
+  function finishAgentRun() {
+    const run = state.run;
+    if (run.status !== 'running' || run.kind !== 'agent') return;
+    // Стартующее задание (POST ещё не ответил) и идущая проверка держат прогон открытым.
+    const pending = (r) => {
+      const entry = state.realRuns.get(r.id);
+      return !entry || REAL_RUN_PENDING.has(entry.phase);
     };
-    requestAnimationFrame(frame);
+    if (run.order.some(pending)) {
+      updateAgentRunLive();
+      return;
+    }
+    run.status = 'done';
+    run.elapsed = (Date.now() - run.startedAt) / 1000;
+    for (const r of run.order) {
+      const entry = state.realRuns.get(r.id);
+      run.checked.set(r.id, entry?.startedAt && entry?.doneAt ? Math.max(0.1, (entry.doneAt - entry.startedAt) / 1000) : run.elapsed);
+      run.outcomes.set(r.id, agentOutcome(entry));
+    }
+    // Журнал: номер, время запуска, вид, дом и ревизия ТЗ на момент запуска, записи прогона и счётчики по ним.
+    state.runs.push({ n: state.runs.length + 1, at: run.startedAt, kind: 'agent', house: run.house, tz: run.tz, ids: run.order.map((r) => r.id), counts: runCounts(run.order, run) });
+    renderLogButton();
+    renderChecks();
+    // Дашборд «Обзора» обновляется и тогда, когда пользователь открыл его во время прогона.
+    if (state.screen === 'overview') renderOverview();
   }
 
   /* ---------- Задачи агенту ---------- */
@@ -2601,20 +2659,6 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     return best;
   }
 
-  // Короткий ответ агента по результату записи: вердикт, найденный факт и адрес доказательства.
-  function agentAnswer(r, outcome) {
-    const line = (text) => String(text ?? '').replace(/\.\s*$/, '');
-    if (['pass', 'fail', 'na'].includes(outcome)) {
-      return `${VERDICTS[outcome].label}: ${line(r.demo.fact)} — ${line(r.demo.evidence)}.${r.demo.note ? ` ${line(r.demo.note)}.` : ''}`;
-    }
-    if (outcome === 'nd') return `Не проверено: комплекты раздела ${r.domain} не загружены.`;
-    if (outcome === 'approval') {
-      const item = r.section.startsWith('4.') ? approvals.items.find((entry) => `4.${entry.n}` === r.section) : null;
-      return `Не проверено по документации: требует согласования с Заказчиком${item ? ` (${APPROVAL_STATUS[item.status]})` : ''}.`;
-    }
-    return 'Не проверено по документации: требует экспертной оценки.';
-  }
-
   /* ---------- Разметка ответа агента ---------- */
 
   // Стрелка кнопки раскрытия ответа: в свёрнутом виде смотрит вниз, в развёрнутом — вверх.
@@ -2887,9 +2931,10 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     else image.replaceWith(label);
   }, true);
 
-  // Колонка «Статус» отражает настоящий прогон. Пока агент работает — подпись и движущаяся полоса без выдуманного
-  // процента; после ответа — вердикт агента текстом, цвет метки — по вердикту; при сбое — «Ошибка».
-  const REAL_RUN_ACTIVE = { sent: 'Передано агенту', running: 'Агент работает' };
+  // Колонка «Статус» отражает настоящее задание. Пока оно в очереди или агент работает — подпись
+  // и движущаяся полоса без выдуманного процента; после ответа — вердикт агента текстом, цвет метки —
+  // по вердикту, рядом время проверки; при сбое — «Ошибка».
+  const REAL_RUN_ACTIVE = { queued: 'В очереди', sent: 'Передано агенту', running: 'Агент работает' };
   const AGENT_STATUS = {
     pass: { label: 'Соответствует' },
     partial: { label: 'Соответствует частично' },
@@ -2902,17 +2947,18 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     const active = REAL_RUN_ACTIVE[entry.phase];
     if (active) return `<span class="pkg-status-top"><span class="pkg-time">${active}</span></span><span class="bar pkg-bar"><i class="seg-run"></i></span>`;
     const key = entry.phase === 'failed' ? 'error' : agentVerdict(entry.answer) || 'done';
-    return `<span class="pkg-status-top"><span class="verdict verdict-${AGENT_STATUS[key].tone ?? key}">${AGENT_STATUS[key].label}</span></span>`;
+    const seconds = entry.startedAt && entry.doneAt ? ` <span class="pkg-time">${runSeconds((entry.doneAt - entry.startedAt) / 1000)}</span>` : '';
+    return `<span class="pkg-status-top"><span class="verdict verdict-${AGENT_STATUS[key].tone ?? key}">${AGENT_STATUS[key].label}</span>${seconds}</span>`;
   };
 
   // Имя агента из списка сайта; без списка — нейтральное имя.
   const agentNameOf = (id) => state.agents.list.find((agent) => agent.id === id)?.name ?? 'агент сайта NW';
 
   // Кнопка «Проверить» записи: настоящая проверка агентом сайта. Выключена без задачи, без выбранного
-  // агента, с промптом длиннее предела и пока проверка записи идёт; подсказка называет причину.
+  // агента, с промптом длиннее предела и пока задание записи идёт; подсказка называет причину.
   function checkButton(r) {
     const entry = state.realRuns.get(r.id);
-    if (entry && (entry.phase === 'sent' || entry.phase === 'running')) {
+    if (entry && REAL_RUN_PENDING.has(entry.phase)) {
       return '<button type="button" class="btn btn-sm" disabled title="Проверка агентом уже идёт">Проверить</button>';
     }
     const reason = state.tasks.status !== 'ready' ? 'Задачи агенту недоступны'
@@ -3009,59 +3055,100 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     }
   }
 
-  // Запуск настоящей проверки: собранный промпт записи уходит агенту сайта через сервер демо.
+  // Запуск настоящей проверки: собранный промпт записи уходит серверу демо заданием; запуск и опрос
+  // прогона на сайте выполняет сервер, страница следит за заданием списком.
   async function startRealRun(r) {
-    const entry = { runId: '', phase: 'sent', answer: '', reportPath: '', reportName: '', agentId: state.settings.agentId, agentName: state.settings.agentId ? agentNameOf(state.settings.agentId) : '', error: '', at: Date.now(), stepDone: false };
+    const entry = { jobId: '', phase: 'queued', answer: '', reportPath: '', reportName: '', agentId: state.settings.agentId, agentName: state.settings.agentId ? agentNameOf(state.settings.agentId) : '', error: '', at: Date.now(), startedAt: 0, doneAt: 0 };
     state.realRuns.set(r.id, entry);
     // Новая проверка записи сворачивает её зону: после нового ответа видна только шапка.
     state.proofsOpen.delete(r.id);
     renderPackagePanel();
     try {
-      const response = await fetch('/api/nw/runs', {
+      const response = await fetch('/api/nw/jobs', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ agentId: state.settings.agentId, task: promptOf(r), quarter: buildings[state.quarter].name, house: houseOf().name }),
+        body: JSON.stringify({ recordId: r.id, agentId: state.settings.agentId, task: promptOf(r), quarter: buildings[state.quarter].name, house: houseOf().name }),
       });
       const body = await readJson(response);
-      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
-      entry.runId = body.run?.id ?? '';
-      if (!entry.runId) throw new Error('сайт не вернул идентификатор прогона');
-      pollRealRun(r.id);
+      if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      applyJob(entry, body.job);
     } catch (error) {
       entry.phase = 'failed';
       entry.error = error instanceof TypeError ? 'сервер демо не отвечает' : error.message;
       renderPackagePanel();
     }
+    if (REAL_RUN_PENDING.has(entry.phase)) ensureRealRunPolling();
+    else if (state.run.status === 'running' && state.run.kind === 'agent') finishAgentRun();
   }
 
-  // Опрос прогона — раз в 2 с до терминального статуса шага; ответ и отчёт шага попадают в запись проверки.
-  async function pollRealRun(id) {
-    const entry = state.realRuns.get(id);
-    if (!entry?.runId) return;
+  // Задание сервера вносится в запись проверки страницы.
+  const applyJob = (entry, job) => {
+    if (typeof job.id === 'string' && job.id) entry.jobId = job.id;
+    if (typeof job.phase === 'string' && job.phase) entry.phase = job.phase;
+    if (typeof job.agentId === 'string' && job.agentId) entry.agentId = job.agentId;
+    if (typeof job.agentName === 'string' && job.agentName) entry.agentName = job.agentName;
+    if (typeof job.answer === 'string') entry.answer = job.answer;
+    if (typeof job.reportPath === 'string') entry.reportPath = job.reportPath;
+    if (typeof job.reportName === 'string') entry.reportName = job.reportName;
+    if (typeof job.error === 'string') entry.error = job.error;
+    if (typeof job.at === 'number') entry.at = job.at;
+    if (typeof job.startedAt === 'number') entry.startedAt = job.startedAt;
+    if (typeof job.doneAt === 'number') entry.doneAt = job.doneAt;
+  };
+
+  // Общий опрос заданий страницы: пока есть незавершённые проверки, раз в 2 с читается список заданий
+  // сервера. Сбой чтения ничего не меняет — опрос ведёт сервер, следующий такт повторит.
+  let realRunTimer = 0;
+  function ensureRealRunPolling() {
+    if (!realRunTimer) realRunTimer = setTimeout(pollRealRuns, 2000);
+  }
+  async function pollRealRuns() {
+    realRunTimer = 0;
+    const active = () => [...state.realRuns.values()].some((entry) => REAL_RUN_PENDING.has(entry.phase));
     try {
-      const response = await fetch(`/api/nw/runs?id=${encodeURIComponent(entry.runId)}`, { cache: 'no-store' });
+      const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
       const body = await readJson(response);
-      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
-      const step = body.run?.steps?.[0];
-      // Имя агента плагин берёт из каталога сайта: шаг несёт точное имя с самого первого опроса.
-      if (typeof step?.agentName === 'string' && step.agentName) entry.agentName = step.agentName;
-      if (step?.status === 'done' || step?.status === 'failed') {
-        entry.stepDone = true;
-        entry.phase = step.status === 'done' ? 'done' : 'failed';
-        entry.answer = step.answer ?? '';
-        entry.reportPath = step.reportPath ?? '';
-        entry.reportName = step.reportName ?? '';
-        entry.error = step.status === 'failed' ? (step.error ?? 'агент не закончил работу') : '';
-      } else {
-        entry.phase = step?.status === 'running' ? 'running' : 'sent';
+      if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      reconcileJobs(body.jobs);
+    } catch (error) {
+      // прочтение списка не удалось — состояния записей не меняются, прогон продолжает жить на сервере
+    }
+    if (active()) ensureRealRunPolling();
+  }
+
+  // Список заданий вносится в свои записи: задание узнаваемо по идентификатору. Завершение агентского
+  // прогона проверяется после каждого внесения.
+  function reconcileJobs(jobs) {
+    for (const job of jobs) {
+      const entry = state.realRuns.get(job.recordId);
+      if (entry && entry.jobId === job.id) applyJob(entry, job);
+    }
+    renderPackagePanel();
+    if (state.run.status === 'running' && state.run.kind === 'agent') finishAgentRun();
+  }
+
+  // Восстановление заданий после загрузки страницы: список сервера возвращает идущие и завершённые
+  // проверки записей текущей ревизии — ответы и отчёты переживают перезагрузку, идущие продолжают
+  // опрашиваться.
+  async function loadRealRuns() {
+    try {
+      const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.jobs)) return;
+      const known = new Set(records.map((r) => r.id));
+      const latest = new Map();
+      for (const job of body.jobs) {
+        if (known.has(job.recordId) && !latest.has(job.recordId)) latest.set(job.recordId, job);
+      }
+      for (const [recordId, job] of latest) {
+        const entry = { jobId: job.id, phase: job.phase, answer: '', reportPath: '', reportName: '', agentId: job.agentId, agentName: job.agentName, error: '', at: job.at, startedAt: 0, doneAt: 0 };
+        applyJob(entry, job);
+        state.realRuns.set(recordId, entry);
       }
       renderPackagePanel();
-      if (entry.phase === 'sent' || entry.phase === 'running') setTimeout(() => pollRealRun(id), 2000);
+      if ([...state.realRuns.values()].some((entry) => REAL_RUN_PENDING.has(entry.phase))) ensureRealRunPolling();
     } catch (error) {
-      // Опрос прервался (сайт недоступен): причина видна в блоке проверки, «Повторить» возобновляет опрос.
-      entry.phase = 'failed';
-      entry.error = `опрос прогона прерван: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`;
-      renderPackagePanel();
+      // страница без восстановленных проверок продолжает работу: новая проверка запустится кнопкой
     }
   }
 
@@ -3093,7 +3180,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         <div class="pkg-proof-region" id="proof-region-${r.id}"${open ? '' : ' hidden'}>
           <div class="pkg-toolbar">
             <button type="button" class="btn btn-sm" data-action="show-report" data-id="${r.id}">Показать отчёт</button>
-            <span class="pkg-toolbar-end">${report}${entry.runId && !entry.stepDone ? `<button type="button" class="btn btn-sm" data-action="retry-run" data-id="${r.id}">Повторить</button>` : ''}</span>
+            <span class="pkg-toolbar-end">${report}</span>
           </div>
           ${answer}
         </div>
@@ -3278,13 +3365,9 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   // Время проверки записи: секунды с одним знаком и запятой в русской записи.
   const runSeconds = (sec) => `${sec.toFixed(1).replace('.', ',')} с`;
 
-  // Итог прогона ненулевыми сегментами; «!» — согласования и экспертиза вместе.
-  const runTotal = (counts) => {
-    const parts = ['pass', 'fail', 'na', 'nd'].filter((verdict) => counts[verdict]).map((verdict) => `${SYMBOL[verdict]} ${counts[verdict]}`);
-    const routed = (counts.approval ?? 0) + (counts.manual ?? 0);
-    if (routed) parts.push(`! ${routed}`);
-    return parts.join(' · ');
-  };
+  // Итог прогона ненулевыми сегментами; порядок — от отклонений к соответствиям.
+  const RUN_TOTAL_ORDER = ['fail', 'error', 'partial', 'nd', 'na', 'pass', 'approval', 'manual'];
+  const runTotal = (counts) => RUN_TOTAL_ORDER.filter((verdict) => counts[verdict]).map((verdict) => `${SYMBOL[verdict]} ${counts[verdict]}`).join(' · ');
 
   function renderLog() {
     $('#log-place').textContent = `${state.runs.length} ${plural(state.runs.length, 'прогон', 'прогона', 'прогонов')} за сеанс`;
@@ -3293,7 +3376,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         // Детали рисуются только у раскрытого прогона: у полного прогона список занимает до 1063 строк.
         const shown = state.logOpen === run.n ? new Set(run.ids) : null;
         const rows = shown ? records.filter((r) => shown.has(r.id)).map((r) => `
-          <div class="log-row">${verdictChip(outcomeOf(r))}<span class="log-id">${esc(r.id)} ${revTag(r)}</span><span class="log-short" title="${esc(r.short)}">${esc(r.short)}</span></div>`).join('') : '';
+          <div class="log-row">${verdictChip(runOutcomeOf(run, r))}<span class="log-id">${esc(r.id)} ${revTag(r)}</span><span class="log-short" title="${esc(r.short)}">${esc(r.short)}</span></div>`).join('') : '';
         return `
         <div class="log-item">
           <button type="button" class="log-head" aria-expanded="${Boolean(shown)}" data-action="toggle-log-run" data-value="${run.n}">
@@ -3303,7 +3386,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
           ${rows ? `<div class="log-details">${rows}</div>` : ''}
         </div>`;
       }).join('')
-      : '<div class="log-empty"><b>Прогонов ещё не было</b><span>Запустите полный прогон или пакет на экране «Проверки».</span></div>';
+      : '<div class="log-empty"><b>Прогонов ещё не было</b><span>Запустите пакет на экране «Проверки».</span></div>';
   }
 
   /* ---------- Трассировка ---------- */
@@ -3576,14 +3659,6 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         'close-prompt': () => $('#prompt-dialog').close(),
         'save-agent': () => saveAgent(),
         'retry-agents': () => loadAgents(),
-        'retry-run': () => {
-          const entry = state.realRuns.get(id);
-          if (!entry?.runId || entry.stepDone) return;
-          entry.phase = 'sent';
-          entry.error = '';
-          renderPackagePanel();
-          pollRealRun(id);
-        },
         'add-shown': addShown,
         'toggle-package': () => togglePackage(id),
         'toggle-answer': () => {
@@ -3736,10 +3811,12 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   });
 
   renderLogButton();
-  // Задачи агенту и настройка агента читаются после первой отрисовки: до ответа окно настройки показывает загрузку,
-  // а кнопка «Проверить» — причину выключения.
+  // Задачи агенту, настройка агента и задания проверок читаются после первой отрисовки: до ответа окно
+  // настройки показывает загрузку, кнопка «Проверить» — причину выключения, идущие проверки страницы
+  // переподключаются к своим заданиям сервера.
   loadTasks();
   loadSettings();
+  loadRealRuns();
   show(location.hash.slice(1));
 })();
 </script>

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Локальный предпросмотр демо: раздаёт папку tz-demo по http://127.0.0.1:<порт>/, корень — собранная страница.
 // Пути /api/agent-tasks… обслуживают файл задач агента data/agent-tasks.md: чтение снимка, типовая задача записи,
-// сохранение раздела записи и общей инструкции (agent-tasks.mjs). Пути /api/nw… проксируют сайт NW: список агентов,
-// запуск и опрос прогона «Автоматизированных проверок» и файл отчёта (адрес сайта — TZ_DEMO_NW_URL, по умолчанию
-// петля с портом сайта); /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает
-// разметка ответа агента; /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
+// сохранение раздела записи и общей инструкции (agent-tasks.mjs). Пути /api/nw… ведут к сайту NW (адрес —
+// TZ_DEMO_NW_URL, по умолчанию петля с портом сайта): список агентов и файл отчёта проксируются, а проверка
+// записи — задание на сервере (POST/GET /api/nw/jobs): сервер ставит задания в очередь с пределом
+// параллельности, сам запускает прогон плагина «Автоматизированных проверок» и опрашивает его до ответа;
+// /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает разметка ответа агента.
+// /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
 // Запросы маршрутов принимаются под именем хоста петли или публичного хоста и с тем же origin.
 // Под публичным именем хоста (TZ_DEMO_PUBLIC_HOST, по умолчанию nw-tz.dev-bim.com — вход через
 // туннель Cloudflare) вся страница закрыта паролем: путь /login, пароль берётся из окружения
@@ -25,7 +27,14 @@ const DEMO = resolve(ROOT, 'tz-demo');
 const INDEX = resolve(DEMO, 'TZ-control.html');
 const API = '/api/agent-tasks';
 const NW_API = '/api/nw';
+const JOBS_API = `${NW_API}/jobs`;
 const SETTINGS_API = '/api/agent-settings';
+// Задания агента: предел одновременных прогонов на сайте (TZ_DEMO_JOB_SLOTS), пауза опроса, срок ожидания
+// ответа и размер списка заданий — старые завершённые уходят, когда их становится больше.
+const JOB_SLOTS = Math.max(1, Number.parseInt(process.env.TZ_DEMO_JOB_SLOTS ?? '', 10) || 2);
+const JOB_POLL_MS = 2000;
+const JOB_TIMEOUT_MS = 15 * 60_000;
+const JOB_HISTORY = 500;
 // Настройка агента проверки и адрес сайта NW: параметр сервера, затем переменная окружения, затем петль с портом сайта.
 const SETTINGS_PATH = join(DEMO, 'data', 'agent-settings.json');
 const NW_URL_DEFAULT = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
@@ -306,6 +315,11 @@ async function fetchOnce(nwUrl, path, { method, body, timeoutMs }) {
   }
 }
 
+// Пауза между опросами прогона; таймер не держит процесс — тесты закрывают сервер без висящих рукоятей.
+const sleep = (ms) => new Promise((resolvePromise) => {
+  setTimeout(resolvePromise, ms).unref();
+});
+
 // Ответ сайта проходит в ответ демо: статус и заголовки плагина, тело — потоком.
 function relay(res, response) {
   const headers = { 'cache-control': 'no-store' };
@@ -390,8 +404,8 @@ async function attachmentRoute(req, res, pathname, search) {
   return true;
 }
 
-// Проксирующие маршруты к сайту NW: список агентов, запуск и опрос прогона, файл отчёта.
-// Возвращает true, если путь относится к ним; иначе путь обрабатывается дальше.
+// Проксирующие маршруты к сайту NW: список агентов и файл отчёта. Запуск и опрос прогона — задания
+// (jobRoutes). Возвращает true, если путь относится к ним; иначе путь обрабатывается дальше.
 async function nwRoutes(req, res, pathname, search, nwUrl) {
   if (pathname !== NW_API && !pathname.startsWith(`${NW_API}/`)) return false;
   try {
@@ -401,18 +415,6 @@ async function nwRoutes(req, res, pathname, search, nwUrl) {
     if (pathname === `${NW_API}/agents`) {
       if (method !== 'GET') throw unsupported();
       relay(res, await fetchNw(nwUrl, '/plugins/checks/api/agents', { retry: true }));
-    } else if (pathname === `${NW_API}/runs`) {
-      if (method === 'GET') {
-        relay(res, await fetchNw(nwUrl, `/plugins/checks/api/run${search}`, { retry: true }));
-      } else if (method === 'POST') {
-        const body = await readJsonBody(req);
-        if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями agentId, task, quarter, house');
-        // Имя агента плагин берёт из каталога сайта сам; валидацию полей выполняет плагин, демо его сообщения передаёт.
-        const start = { agents: [{ id: typeof body.agentId === 'string' ? body.agentId : '' }], task: body.task, quarter: body.quarter, house: body.house };
-        relay(res, await fetchNw(nwUrl, '/plugins/checks/api/start', { method: 'POST', body: JSON.stringify(start) }));
-      } else {
-        throw unsupported();
-      }
     } else if (pathname === `${NW_API}/report`) {
       if (method !== 'GET') throw unsupported();
       // Путь отчёта проверяет плагин отчётов: демо путь не разбирает и отдаёт только то, что разрешает сам плагин.
@@ -470,9 +472,19 @@ async function writeSettings(settingsPath, agentId) {
   }
 }
 
-// Сервер предпросмотра: замок публичного доступа, задачи агента и настройка агента по своим путям,
-// прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
-export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl = NW_URL_DEFAULT, settingsPath = SETTINGS_PATH, password = PUBLIC_PASSWORD } = {}) {
+// Сервер предпросмотра: замок публичного доступа, задачи агента, задания проверки и настройка агента
+// по своим путям, прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
+export function createDemoServer({
+  tasksPath = TASKS_PATH,
+  records = null,
+  nwUrl = NW_URL_DEFAULT,
+  settingsPath = SETTINGS_PATH,
+  password = PUBLIC_PASSWORD,
+  jobSlots = JOB_SLOTS,
+  jobPollMs = JOB_POLL_MS,
+  jobTimeoutMs = JOB_TIMEOUT_MS,
+  jobHistory = JOB_HISTORY,
+} = {}) {
   // Значение сессии входа: хэш пароля с фиксированной солью, сравнивается с cookie постоянно по времени.
   const sessionToken = createHash('sha256').update(`tz-demo-session:${password}`).digest('hex');
   const sessionCookie = () => `${SESSION_COOKIE}=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=${SESSION_MAX_AGE_S}`;
@@ -531,6 +543,146 @@ export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl
     return true;
   }
 
+  // Задания агента — серверное состояние проверки одной записи. Реестр в памяти: пережив перезагрузку
+  // страницы, задания теряются при перезапуске сервера — перезапускается и проверка.
+  const jobs = new Map();
+  const jobQueue = [];
+  const jobActive = new Set();
+  let jobSeq = 0;
+  const JOB_ACTIVE_PHASES = new Set(['queued', 'sent', 'running']);
+
+  // Задание для страницы: без текста задачи — списку и опросу он не нужен, задача читается из файла задач.
+  const jobView = (job) => ({
+    id: job.id, recordId: job.recordId, agentId: job.agentId, agentName: job.agentName, phase: job.phase,
+    runId: job.runId, answer: job.answer, reportPath: job.reportPath, reportName: job.reportName,
+    error: job.error, at: job.at, startedAt: job.startedAt, doneAt: job.doneAt, quarter: job.quarter, house: job.house,
+  });
+
+  // Насос очереди: занимает слоты ожидающими заданиями; вызывается при создании задания и освобождении слота.
+  function pumpJobs() {
+    while (jobActive.size < jobSlots && jobQueue.length) {
+      const job = jobs.get(jobQueue.shift());
+      if (job && job.phase === 'queued') startJob(job);
+    }
+  }
+
+  // Терминальная фаза задания: время завершения, освобождение слота, чистка списка и насос очереди.
+  function finishJob(job, phase, fields = {}) {
+    Object.assign(job, fields);
+    job.phase = phase;
+    job.doneAt = Date.now();
+    jobActive.delete(job.id);
+    for (const [id, jobEntry] of jobs) {
+      if (jobs.size <= jobHistory) break;
+      if (jobEntry.doneAt) jobs.delete(id);
+    }
+    pumpJobs();
+  }
+
+  // Запуск задания на сайте: без повтора — повтор создал бы второй прогон. Отказ сайта и ошибка плагина
+  // завершают задание с их сообщением; успех занимает слот до терминальной фазы прогона.
+  async function startJob(job) {
+    job.phase = 'sent';
+    job.startedAt = Date.now();
+    jobActive.add(job.id);
+    let response;
+    try {
+      // Имя агента плагин берёт из каталога сайта сам; валидацию агента выполняет плагин, демо его сообщение передаёт.
+      response = await fetchNw(nwUrl, '/plugins/checks/api/start', {
+        method: 'POST',
+        body: JSON.stringify({ agents: [{ id: job.agentId }], task: job.task, quarter: job.quarter, house: job.house }),
+      });
+    } catch (error) {
+      finishJob(job, 'failed', { error: error.message });
+      return;
+    }
+    const body = await response.json().catch(() => null);
+    const runId = body?.run?.id;
+    if (!response.ok || typeof runId !== 'string' || !runId) {
+      finishJob(job, 'failed', { error: body?.error ?? `сайт ответил ${response.status} без идентификатора прогона` });
+      return;
+    }
+    job.runId = runId;
+    pollJob(job);
+  }
+
+  // Опрос прогона до терминальной фазы шага. Сбой чтения фазу не меняет: прогон на сайте живёт и без
+  // опроса, следующий такт повторит; ответ плагина с ошибкой и срок ожидания завершают задание.
+  async function pollJob(job) {
+    while (jobActive.has(job.id)) {
+      await sleep(jobPollMs);
+      if (!jobActive.has(job.id)) return;
+      if (Date.now() - job.startedAt > jobTimeoutMs) {
+        finishJob(job, 'failed', { error: `прогон не завершился за ${Math.max(1, Math.round(jobTimeoutMs / 60000))} мин — запустите проверку снова` });
+        return;
+      }
+      let response;
+      try {
+        response = await fetchNw(nwUrl, `/plugins/checks/api/run?id=${encodeURIComponent(job.runId)}`, { retry: true });
+      } catch {
+        continue;
+      }
+      const body = await response.json().catch(() => null);
+      const step = body?.run?.steps?.[0];
+      if (!response.ok || !step) {
+        finishJob(job, 'failed', { error: body?.error ?? `опрос прогона не удался: сайт ответил ${response.status}` });
+        return;
+      }
+      // Имя агента плагин берёт из каталога сайта: шаг несёт точное имя с самого первого опроса.
+      if (typeof step.agentName === 'string' && step.agentName) job.agentName = step.agentName;
+      if (step.status === 'done' || step.status === 'failed') {
+        finishJob(job, step.status === 'done' ? 'done' : 'failed', step.status === 'done'
+          ? { answer: step.answer ?? '', reportPath: step.reportPath ?? '', reportName: step.reportName ?? '' }
+          : { error: step.error ?? 'агент не закончил работу' });
+        return;
+      }
+      job.phase = step.status === 'running' ? 'running' : 'sent';
+    }
+  }
+
+  // Маршруты заданий агента: создание и список. Возвращает true, если путь относится к ним.
+  async function jobRoutes(req, res, pathname, recordsList) {
+    if (pathname !== JOBS_API) return false;
+    try {
+      assertSameHost(req);
+      const method = req.method ?? 'GET';
+      if (method === 'GET') {
+        sendJson(res, 200, { jobs: [...jobs.values()].reverse().map(jobView) });
+      } else if (method === 'POST') {
+        const body = await readJsonBody(req);
+        if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями recordId, agentId, task, quarter, house');
+        // recordId проверяется по реестру — задание ссылается на живую запись; остальные поля — непустые
+        // строки, агента против каталога сайта проверяет плагин.
+        const field = (name, limit) => {
+          if (typeof body[name] !== 'string' || body[name].trim() === '' || body[name].length > limit) {
+            throw new Reply(400, `поле «${name}» — непустая строка до ${limit} знаков`);
+          }
+          return body[name];
+        };
+        const recordId = field('recordId', 64);
+        recordOf(recordId, recordsOf(recordsList));
+        for (const job of jobs.values()) {
+          if (job.recordId === recordId && JOB_ACTIVE_PHASES.has(job.phase)) throw new Reply(409, `запись ${recordId} уже проверяется — дождитесь ответа`);
+        }
+        const job = {
+          id: `job-${jobSeq += 1}`, recordId, agentId: field('agentId', 128), agentName: '',
+          task: field('task', 8192), quarter: field('quarter', 128), house: field('house', 128),
+          phase: 'queued', runId: '', answer: '', reportPath: '', reportName: '', error: '',
+          at: Date.now(), startedAt: 0, doneAt: 0,
+        };
+        jobs.set(job.id, job);
+        jobQueue.push(job.id);
+        pumpJobs();
+        sendJson(res, 201, { job: jobView(job) });
+      } else {
+        throw new Reply(405, `метод ${method} не поддерживается`);
+      }
+    } catch (error) {
+      sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+    }
+    return true;
+  }
+
   return createServer(async (req, res) => {
     let pathname;
     let search;
@@ -545,6 +697,7 @@ export function createDemoServer({ tasksPath = TASKS_PATH, records = null, nwUrl
     if (await gate(req, res, pathname)) return;
     if (await agentTasks(req, res, pathname, tasksPath, records)) return;
     if (await attachmentRoute(req, res, pathname, search)) return;
+    if (await jobRoutes(req, res, pathname, records)) return;
     if (await nwRoutes(req, res, pathname, search, nwUrl)) return;
     if (await agentSettings(req, res, pathname, settingsPath)) return;
     const target = pathname === '/' ? INDEX : resolve(DEMO, `.${pathname}`);
