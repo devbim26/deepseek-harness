@@ -234,6 +234,13 @@ curl -s -o nul -w "%{http_code}" https://demo.dev-bim.com/devbim/login  # 200, �
   поднят, повторите через 10–30 секунд и проверьте окно сервера; 502 — origin
   упал уже после старта, смотрите лог cloudflared и окно сервера. Обзор
   коннекторов: `tunnels.cmd`.
+- Коммит падает на pre-commit с `sh.exe: NtCreateDirectoryObject … 0xC0000022`:
+  на `lefthook.exe` в `node_modules` стоит Low-метка целостности — та же стоячая
+  метка песочницы `dsh-sandbox-windows-acl` на дереве рабочей папки, что и у
+  `node.exe` (см. комментарий в `dsh-web-north-waterfront.cmd`). Low-процесс не
+  открывает MSYS-объект сессии. Сброс: `icacls <путь к lefthook.exe>
+  /setintegritylevel M` (из cmd, не из git bash — MSYS портит ключ в путь);
+  метка возвращается после замены файла при `pnpm install`.
 
 ## Гигиена после теста
 
