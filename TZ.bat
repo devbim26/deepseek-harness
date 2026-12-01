@@ -17,5 +17,5 @@ if not defined TZ_DEMO_PASSWORD if exist ".env" (
 if not defined PORT set "PORT=8765"
 start "" http://127.0.0.1:%PORT%/
 node tz-demo\tools\supervise.mjs
-echo Сервер остановлен.
+if errorlevel 1 echo Сервер остановлен.
 pause
