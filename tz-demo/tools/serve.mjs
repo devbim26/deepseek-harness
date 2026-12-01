@@ -20,6 +20,7 @@ import { open } from 'node:fs/promises';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { LIMITS, TASKS_PATH, readTasks, typicalTask, withCommon, withTask, writeTasks } from './agent-tasks.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
@@ -749,7 +750,11 @@ export function createDemoServer({
   });
 }
 
-if (import.meta.main) {
+// Запуск как программа: import.meta.main есть только в Node 24+, а TZ.bat на двойном клике
+// запускается системным node 22 — под ним проверка адреса модуля в argv[1] работает одинаково.
+const isMain = process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url;
+
+if (isMain) {
   // Файл перезапуска с прошлого прогона не должен перезапускать демо ещё раз: сервер, поднятый без надзора,
   // чистит его при старте.
   await rm(RESTART_PATH, { force: true });
