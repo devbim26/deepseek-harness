@@ -10,9 +10,8 @@
   --accent: #1e88e5;
   --accent-strong: #1565c0;
   --accent-tint: #e6f2fd;
-  /* Подложка двух рабочих блоков шапки («Реестр» → «Проверки») и цвет стрелки между ними. */
-  --band: #99d9ea;
-  --band-ink: #0d5b76;
+  /* Трек двух рабочих блоков шапки («Реестр» → «Проверки»): тёмный бирюзовый, белый текст на нём — 5.4:1. */
+  --band: #0e7490;
   --bg: #f4f6f9;
   --surface: #ffffff;
   --line: #dfe5ec;
@@ -71,15 +70,23 @@ button { font: inherit; color: inherit; }
 /* Номер шага виден только на узких окнах, где подписи скрыты. */
 .step-n { display: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--line); color: var(--ink-2); font-size: 12px; font-weight: 700; }
 .step[aria-current="page"] .step-n { background: var(--accent); color: #fff; }
-/* Два рабочих блока — «Реестр» и «Проверки» — карточками на общей подложке; стрелка между ними ведёт от реестра
-   к проверкам и подсвечена, пока в пакете есть записи. Неактивная карточка полупрозрачна: активная — самая светлая. */
-.work { flex: none; display: inline-flex; align-items: center; gap: 6px; margin: 0 var(--s2); padding: var(--s1); border-radius: var(--radius); background: var(--band); }
-.step-work { border-radius: var(--radius-sm); background: rgba(255, 255, 255, .6); }
-.step-work:hover { background: var(--surface); }
-.step-work[aria-current="page"] { background: var(--accent-tint); }
-.work-arrow { display: inline-flex; color: var(--band-ink); opacity: .55; }
-.work-arrow svg { width: 18px; height: 18px; }
-.work.has-package .work-arrow { color: var(--accent-strong); opacity: 1; }
+/* Два рабочих блока — «Реестр» и «Проверки» — переключатель режимов на тёмном треке: равные сегменты, белый бегунок
+   под активным (переезжает к соседнему), стрелка между ними ведёт от реестра к проверкам и ярче, пока в пакете есть записи. */
+.work { --seg: 112px; --arrow: 18px; flex: none; position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0 var(--s2); padding: var(--s1); border-radius: var(--radius); background: var(--band); color: #fff; }
+.work::before { content: ""; position: absolute; top: var(--s1); bottom: var(--s1); left: var(--s1); width: var(--seg); border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 1px 3px rgba(15, 27, 45, .28); transition: transform .18s ease-out; }
+.work[data-at="last"]::before { transform: translateX(calc(var(--seg) + var(--arrow) + 12px)); }
+.step-work { position: relative; z-index: 1; justify-content: center; width: var(--seg); height: 40px; padding: 0; border-radius: var(--radius-sm); background: transparent; color: #fff; font-weight: 500; transition: color .15s, background-color .15s; }
+.step-work:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+.step-work[aria-current="page"], .step-work[aria-current="page"]:hover { background: transparent; color: var(--accent-strong); font-weight: 700; }
+/* Фокус: белое кольцо с зазором цвета трека — видно и на бегунке, и на треке. */
+.step-work:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--band), 0 0 0 4px #fff; }
+.step-work .step-n { background: rgba(255, 255, 255, .2); color: #fff; }
+.work-arrow { position: relative; z-index: 1; display: inline-flex; width: var(--arrow); color: #fff; opacity: .55; transition: opacity .15s; }
+.work-arrow svg { width: var(--arrow); height: var(--arrow); }
+.work.has-package .work-arrow { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .work::before, .step-work, .work-arrow { transition: none; }
+}
 .demo-badge { flex: none; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
 /* Кнопки справки и журнала справа в шапке; подпись журнала уступает место значку уже 1320 px. */
 .help-button { flex: none; min-width: 30px; justify-content: center; }
@@ -651,6 +658,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
 @media (max-width: 1099px) {
   .step-label { display: none; }
   .step-n { display: grid; }
+  .work { --seg: 40px; }
 }
 @media (max-width: 1400px) {
   /* 288 px хватает подписи каждой части, кроме Главы 4. */
@@ -692,6 +700,7 @@ body.col-drag { cursor: col-resize; user-select: none; }
   .brand-name, .demo-badge { display: none; }
   .step { padding: var(--s1); }
   .step-n { width: 22px; height: 22px; }
+  .work { --seg: 34px; }
   .help-button, .log-button, .restart-button { padding-inline: 6px; }
   .help-modal { width: calc(100vw - 24px); max-height: calc(100vh - 32px); }
   .help-body { padding: var(--s3); }
@@ -1300,29 +1309,41 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- Навигация ---------- */
 
-  // «Реестр» и «Проверки» — два рабочих блока: общая подложка, стрелка между ними ведёт от реестра к проверкам.
+  // «Реестр» и «Проверки» — два рабочих блока-режима: тёмный трек, белый бегунок под активным,
+  // стрелка между ними ведёт от реестра к проверкам.
   const WORK_SCREENS = ['registry', 'checks'];
   const WORK_ARROW = '<span class="work-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8h10.5"/><path d="M9.2 4.2 13 8l-3.8 3.8"/></svg></span>';
 
-  // Стрелка подсвечена, пока в пакете есть записи: отмеченное в «Реестре» ждёт прогона на «Проверках».
+  // Стрелка ярче, пока в пакете есть записи: отмеченное в «Реестре» ждёт прогона на «Проверках».
   function syncWorkBand() {
     $('.work').classList.toggle('has-package', state.package.size > 0);
   }
 
+  // Разметка шагов строится один раз: переключение экрана меняет только активный шаг — бегунок переезжает,
+  // цвета шагов меняются плавно.
   function renderStepper() {
-    // aria-label — имя шага и тогда, когда на узком окне скрыта подпись и виден один номер.
-    const step = (screen) => `
-      <button type="button" class="step${WORK_SCREENS.includes(screen.id) ? ' step-work' : ''}" data-go="${screen.id}" ${screen.id === state.screen ? 'aria-current="page"' : ''} title="${screen.label}" aria-label="${screen.label}">
-        <span class="step-n" aria-hidden="true">${SCREENS.indexOf(screen) + 1}</span><span class="step-label">${screen.label}</span>
-      </button>`;
-    // Рабочие блоки идут в SCREENS подряд: срез от первого до последнего встаёт на подложку.
-    const workFrom = SCREENS.findIndex((screen) => WORK_SCREENS.includes(screen.id));
-    const workTo = SCREENS.findLastIndex((screen) => WORK_SCREENS.includes(screen.id));
-    $('#stepper').innerHTML = [
-      ...SCREENS.slice(0, workFrom).map(step),
-      `<div class="work" role="group" aria-label="Рабочие блоки">${SCREENS.slice(workFrom, workTo + 1).map(step).join(WORK_ARROW)}</div>`,
-      ...SCREENS.slice(workTo + 1).map(step),
-    ].join('');
+    const nav = $('#stepper');
+    if (!nav.firstElementChild) {
+      // aria-label — имя шага и тогда, когда на узком окне скрыта подпись и виден один номер.
+      const step = (screen) => `
+        <button type="button" class="step${WORK_SCREENS.includes(screen.id) ? ' step-work' : ''}" data-go="${screen.id}" title="${screen.label}" aria-label="${screen.label}">
+          <span class="step-n" aria-hidden="true">${SCREENS.indexOf(screen) + 1}</span><span class="step-label">${screen.label}</span>
+        </button>`;
+      // Рабочие блоки идут в SCREENS подряд: срез от первого до последнего встаёт на трек.
+      const workFrom = SCREENS.findIndex((screen) => WORK_SCREENS.includes(screen.id));
+      const workTo = SCREENS.findLastIndex((screen) => WORK_SCREENS.includes(screen.id));
+      nav.innerHTML = [
+        ...SCREENS.slice(0, workFrom).map(step),
+        `<div class="work" role="group" aria-label="Рабочие блоки">${SCREENS.slice(workFrom, workTo + 1).map(step).join(WORK_ARROW)}</div>`,
+        ...SCREENS.slice(workTo + 1).map(step),
+      ].join('');
+    }
+    for (const button of nav.querySelectorAll('.step')) {
+      if (button.dataset.go === state.screen) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    const activeWork = nav.querySelector('.step-work[aria-current="page"]');
+    if (activeWork) $('.work').dataset.at = activeWork.dataset.go === WORK_SCREENS[0] ? 'first' : 'last';
     syncWorkBand();
   }
 
