@@ -5,12 +5,11 @@
 // build.mjs, перезапускает туннель nw-tz и поднимает сервер снова — окно TZ.bat остаётся тем же.
 // Второй запуск при уже работающем демо ничего у него не отбирает: окно сообщает о дубле и
 // закрывается само. Без файла перезапуска любое завершение сервера останавливает надзор.
-// Туннель: лишние коннекторы nw-tz гасятся (у одного имени туннеля — один активный коннектор), новый
-// стартует скрытым фоновым процессом из каталога %USERPROFILE%\.cloudflared.
+// Туннель: общий tunnel.mjs (в корне репозитория) гасит лишние коннекторы nw-tz, ждёт
+// готовности сервера и стартует скрытый фоновый cloudflared — при старте и перезапусках.
 // Использование: node tz-demo/tools/supervise.mjs (порт и пароль — переменные PORT и TZ_DEMO_PASSWORD,
 // как у serve.mjs; TZ.bat их задаёт).
 import { spawn, spawnSync } from 'node:child_process';
-import { homedir } from 'node:os';
 import { existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createConnection } from 'node:net';
@@ -20,14 +19,13 @@ const DEMO = resolve(ROOT, 'tz-demo');
 const SERVE = join(DEMO, 'tools', 'serve.mjs');
 const BUILD = join(DEMO, 'tools', 'build.mjs');
 const RESTART_FLAG = join(DEMO, 'data', 'restart.flag');
-const CLOUDFLARED_DIR = join(homedir(), '.cloudflared');
+// Общий помощник туннелей машины; правила — в заголовке tunnel.mjs.
+const TUNNEL_SCRIPT = join(ROOT, 'tunnel.mjs');
 const PUBLIC_HOST = 'nw-tz.dev-bim.com';
 const NODE = process.execPath;
 const PORT = Number(process.env.PORT ?? 8765);
 const DEMO_URL = `http://127.0.0.1:${PORT}/`;
 
-// Пауза перед стартом туннеля: остановленному коннектору Cloudflare нужно время отпустить имя туннеля.
-const TUNNEL_RESTART_DELAY_MS = 1500;
 // Опрос готовности сервера и срок ожидания страницы: браузер открывается, когда сервер уже отвечает.
 const READY_POLL_MS = 250;
 const READY_TIMEOUT_MS = 20_000;
@@ -50,22 +48,13 @@ function openBrowser() {
   browser.unref();
 }
 
-// Гасит уже работающие коннекторы nw-tz — тот же отбор, что и run-tunnel-nw-tz.bat.
-function stopTunnelConnectors() {
-  spawnSync('powershell', ['-NoProfile', '-Command',
-    "Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-nw-tz' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
-  { stdio: 'ignore' });
-}
-
-// Перезапуск туннеля: скрытый фоновый cloudflared с тем же конфигом, что и run-tunnel-nw-tz.bat.
-// Сообщение до остановки старых коннекторов: Powershell-опрос процессов занимает секунды, и без
-// строки окно выглядит зависшим.
+// Перезапуск туннеля: скрытый фоновый запуск общего tunnel.mjs. Он сам гасит старые
+// коннекторы nw-tz и ждёт готовности сервера — публичный адрес не отдаёт 502, пока
+// демо грузится; сообщение здесь, потому что сам фоновый процесс молчит.
 function restartTunnel() {
-  console.log('Перезапускаю туннель nw-tz — это занимает несколько секунд…');
-  stopTunnelConnectors();
-  spawnSync(NODE, ['-e', `setTimeout(() => {}, ${TUNNEL_RESTART_DELAY_MS})`], { stdio: 'ignore' });
-  const tunnel = spawn('cloudflared.exe', ['tunnel', '--config', 'config-nw-tz.yml', 'run', 'nw-tz'], {
-    cwd: CLOUDFLARED_DIR, detached: true, stdio: 'ignore', windowsHide: true,
+  console.log('Перезапускаю туннель nw-tz — поднимется, когда сервер демо будет готов.');
+  const tunnel = spawn(NODE, [TUNNEL_SCRIPT, 'run', 'nw-tz', '--force'], {
+    detached: true, stdio: 'ignore', windowsHide: true,
   });
   tunnel.on('error', (error) => console.error(`Туннель не запущен (${error.message}) — публичный адрес молчит, локальный работает.`));
   tunnel.unref();

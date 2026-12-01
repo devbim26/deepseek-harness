@@ -63,6 +63,8 @@ if "%SERVER_PID%"=="" (
 ) else (
     echo Статус: запущен, порт %PORT%, PID %SERVER_PID%.
 )
+powershell -NoProfile -Command "$t = Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-north-waterfront' }; if ($t) { 'Туннель north-waterfront: запущен, PID ' + (($t | ForEach-Object { $_.ProcessId }) -join ', ') } else { 'Туннель north-waterfront: НЕ запущен - публичный адрес молчит.' }"
+echo Все туннели машины: tunnels.cmd
 goto :eof
 
 :do_stop
@@ -91,6 +93,22 @@ echo ВНИМАНИЕ: порт %PORT% всё ещё занят - его дер�
 goto :eof
 
 :do_start
+rem Туннель поднимается раньше сервера, но сам cloudflared (общий tunnel.mjs)
+rem ждёт, пока порт %PORT% начнёт отвечать: иначе Cloudflare отдаёт клиентам
+rem 502, пока dsh web грузится. Уже работающий коннектор переиспользуется.
+powershell -NoProfile -Command "if (Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-north-waterfront' }) { exit 1 } else { exit 0 }" >nul 2>&1
+if errorlevel 1 (
+    echo Туннель north-waterfront.dev-bim.com уже запущен - окно не дублирую.
+    goto :tunnel_up
+)
+if exist "%USERPROFILE%\.cloudflared\config-north-waterfront.yml" (
+    start "Tunnel north-waterfront" cmd /k ""%NODEDIR%\node.exe" "%ROOT%tunnel.mjs" run north-waterfront"
+    echo Публичный адрес: https://north-waterfront.dev-bim.com/ - вход по паролю из .env.north-waterfront
+    echo Туннель начнёт обслуживать адрес, когда сервер на порту %PORT% будет готов - окно Tunnel north-waterfront.
+) else (
+    echo Пропускаю туннель: нет %USERPROFILE%\.cloudflared\config-north-waterfront.yml
+)
+:tunnel_up
 call :find_server
 if not "%SERVER_PID%"=="" (
     echo Клиентский сервер уже запущен - порт %PORT%, PID %SERVER_PID%.
@@ -138,19 +156,6 @@ echo.
 echo Запускаю клиентский сайт north-waterfront (порт %PORT%, DSH_HOME=%DSHHOME%).
 echo Остановить сервер: Ctrl+C в этом окне, или dsh-web-north-waterfront.cmd stop
 echo.
-rem Public tunnel window: skip when the client tunnel connector already runs.
-powershell -NoProfile -Command "if (Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-north-waterfront' }) { exit 1 } else { exit 0 }" >nul 2>&1
-if errorlevel 1 (
-    echo Туннель north-waterfront.dev-bim.com уже запущен - окно не дублирую.
-    goto :tunnel_up
-)
-if exist "%USERPROFILE%\.cloudflared\config-north-waterfront.yml" (
-    start "Tunnel north-waterfront" cmd /k "cd /d "%USERPROFILE%\.cloudflared" && cloudflared.exe tunnel --config config-north-waterfront.yml run north-waterfront"
-    echo Публичный адрес: https://north-waterfront.dev-bim.com/ - вход по паролю из .env.north-waterfront
-) else (
-    echo Пропускаю туннель: нет %USERPROFILE%\.cloudflared\config-north-waterfront.yml
-)
-:tunnel_up
 call %PNPM% dsh web --patch "%ROOT%packages\bundle\web-app\client-north-waterfront.patch.yml" --port %PORT%
 set "EXITCODE=%errorlevel%"
 echo.

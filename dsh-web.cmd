@@ -1,5 +1,6 @@
 @echo off
-rem Smart launcher for dsh web (devBIM brand). Replaces the old start/restart pair.
+rem Smart launcher for dsh web (devBIM brand): the single entry point for the
+rem internal site - start/stop/restart/status, server plus tunnel in one place.
 rem All logic lines are ASCII (cmd parses the file in the OEM codepage until chcp
 rem takes effect); Cyrillic appears only in echo text after the chcp 65001 line.
 rem This file must stay UTF-8 without BOM, with CRLF line endings.
@@ -59,6 +60,8 @@ if "%SERVER_PID%"=="" (
 ) else (
     echo Статус: запущен, порт %PORT%, PID %SERVER_PID%.
 )
+powershell -NoProfile -Command "$t = Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-devbim' }; if ($t) { 'Туннель devbim: запущен, PID ' + (($t | ForEach-Object { $_.ProcessId }) -join ', ') } else { 'Туннель devbim: НЕ запущен - публичный адрес молчит.' }"
+echo Все туннели машины: tunnels.cmd
 goto :eof
 
 :do_stop
@@ -87,6 +90,22 @@ echo ВНИМАНИЕ: порт %PORT% всё ещё занят - его дер�
 goto :eof
 
 :do_start
+rem Туннель поднимается раньше сервера, но сам cloudflared (общий tunnel.mjs)
+rem ждёт, пока порт %PORT% начнёт отвечать: иначе Cloudflare отдаёт клиентам
+rem 502, пока dsh web грузится. Уже работающий коннектор переиспользуется.
+powershell -NoProfile -Command "if (Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-devbim' }) { exit 1 } else { exit 0 }" >nul 2>&1
+if errorlevel 1 (
+    echo Туннель devbim.dev-bim.com уже запущен - окно не дублирую.
+    goto :tunnel_up
+)
+if exist "%USERPROFILE%\.cloudflared\config-devbim.yml" (
+    start "Tunnel devbim" cmd /k ""%NODEDIR%\node.exe" "%ROOT%tunnel.mjs" run devbim"
+    echo Публичный адрес: https://devbim.dev-bim.com/ - вход по паролю из .env
+    echo Туннель начнёт обслуживать адрес, когда сервер на порту %PORT% будет готов - окно Tunnel devbim.
+) else (
+    echo Пропускаю туннель: нет %USERPROFILE%\.cloudflared\config-devbim.yml
+)
+:tunnel_up
 call :find_server
 if not "%SERVER_PID%"=="" (
     echo Сервер уже запущен - порт %PORT%, PID %SERVER_PID%.
@@ -124,19 +143,6 @@ echo Запускаю dsh web - бренд devBIM.
 echo Браузер откроется сам; адрес с токеном появится ниже.
 echo Остановить сервер: Ctrl+C в этом окне, или dsh-web.cmd stop
 echo.
-rem Public tunnel window: skip when a devbim tunnel connector already runs.
-powershell -NoProfile -Command "if (Get-CimInstance Win32_Process -Filter \"Name='cloudflared.exe'\" | Where-Object { $_.CommandLine -match 'config-devbim' }) { exit 1 } else { exit 0 }" >nul 2>&1
-if errorlevel 1 (
-    echo Туннель devbim.dev-bim.com уже запущен - окно не дублирую.
-    goto :tunnel_up
-)
-if exist "%USERPROFILE%\.cloudflared\config-devbim.yml" (
-    start "Tunnel devbim" cmd /k "cd /d "%USERPROFILE%\.cloudflared" && cloudflared.exe tunnel --config config-devbim.yml run devbim"
-    echo Публичный адрес: https://devbim.dev-bim.com/ - вход по паролю из .env
-) else (
-    echo Пропускаю туннель: нет %USERPROFILE%\.cloudflared\config-devbim.yml
-)
-:tunnel_up
 call %PNPM% dsh web --patch "%ROOT%packages\bundle\web-app\devbim.patch.yml"
 set "EXITCODE=%errorlevel%"
 echo.

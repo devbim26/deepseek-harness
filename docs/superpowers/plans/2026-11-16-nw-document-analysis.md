@@ -25,7 +25,7 @@
 - `cordis.yml`/patch YAML allows `!!js` (never `!js`) under `config` and entry `disabled`.
 - The NW deployment keeps shell, fs, Office skills, and settings disabled. Only `ui-attachment`, `tool-document`, and workspace config change.
 - Do not commit real documents or credentials.
-- Do not use `pnpm dsh` directly for the client site; use the launcher `dsh-web-north-waterfront.cmd` or `restart-north-waterfront.cmd`.
+- Do not use `pnpm dsh` directly for the client site; use the launcher `dsh-web-north-waterfront.cmd` (its `restart` argument reboots the site).
 
 ---
 
@@ -2325,7 +2325,7 @@ Stage every generated file the catalog commands actually changed and omit paths 
 
 Run: `pnpm install` — Expected: the new workspace package is linked.
 
-Run: `restart-north-waterfront.cmd` — Expected: the old server on :3081 and its tunnel connector stop; a fresh server starts, and the tunnel window is reused.
+Run: `dsh-web-north-waterfront.cmd restart` — Expected: the old server on :3081 and its tunnel connector stop; a fresh server starts, and a fresh tunnel connector comes up once the port answers.
 
 - [ ] **Step 9: Smoke-test the production site**
 
