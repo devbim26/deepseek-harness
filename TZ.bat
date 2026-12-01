@@ -18,6 +18,7 @@ if not defined TZ_DEMO_PASSWORD if exist ".env" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TZ_DEMO_PASSWORD=" .env`) do set "TZ_DEMO_PASSWORD=%%B"
 )
 if not defined PORT set "PORT=8765"
+echo Запуск демо TZ control: поднимаю туннель и сервер, страница откроется сама — подождите.
 node tz-demo\tools\supervise.mjs
 if errorlevel 1 (
   echo Сервер остановлен.

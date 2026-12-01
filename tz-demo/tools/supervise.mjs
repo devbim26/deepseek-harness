@@ -58,7 +58,10 @@ function stopTunnelConnectors() {
 }
 
 // Перезапуск туннеля: скрытый фоновый cloudflared с тем же конфигом, что и run-tunnel-nw-tz.bat.
+// Сообщение до остановки старых коннекторов: Powershell-опрос процессов занимает секунды, и без
+// строки окно выглядит зависшим.
 function restartTunnel() {
+  console.log('Перезапускаю туннель nw-tz — это занимает несколько секунд…');
   stopTunnelConnectors();
   spawnSync(NODE, ['-e', `setTimeout(() => {}, ${TUNNEL_RESTART_DELAY_MS})`], { stdio: 'ignore' });
   const tunnel = spawn('cloudflared.exe', ['tunnel', '--config', 'config-nw-tz.yml', 'run', 'nw-tz'], {
@@ -70,6 +73,7 @@ function restartTunnel() {
 
 // Один подъём сервера: браузер открывается после готовности, без гонки «браузер раньше сервера».
 async function runServerOnce(openPage) {
+  if (openPage) console.log('Поднимаю сервер демо…');
   const server = spawn(NODE, [SERVE], { stdio: 'inherit' });
   const exited = new Promise((resolveExit) => { server.on('exit', (code) => resolveExit(code)); });
   const deadline = Date.now() + READY_TIMEOUT_MS;
@@ -81,6 +85,8 @@ async function runServerOnce(openPage) {
   if (ready) {
     console.log(`Сервер демо работает — это окно не закрывайте; остановка — закрыть окно или Ctrl+C. Публичный адрес: https://${PUBLIC_HOST}/`);
     if (openPage) openBrowser();
+  } else {
+    console.log(`Сервер не поднялся за ${Math.round(READY_TIMEOUT_MS / 1000)} с — причина выше; закройте окно и запустите TZ.bat снова.`);
   }
   return exited;
 }
