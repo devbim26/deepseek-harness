@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_COMMON } from '../agent-tasks.mjs';
 
 // Разметка ответа агента живёт в странице демо: тест берёт её из исходника страницы и разбирает в Node.
 const PAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'index.html');
@@ -13,7 +14,7 @@ const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&a
 
 const page = readFileSync(PAGE, 'utf8');
 const source = page.slice(page.indexOf(FROM), page.indexOf(TO));
-const { renderMarkdown, renderMarkdownBlocks, splitAnswerBlocks, agentVerdict } = new Function('esc', `${source}\nreturn { renderMarkdown, renderMarkdownBlocks, splitAnswerBlocks, agentVerdict };`)(esc);
+const { renderMarkdown, renderMarkdownBlocks, answerDetailFlags, agentVerdict } = new Function('esc', `${source}\nreturn { renderMarkdown, renderMarkdownBlocks, answerDetailFlags, agentVerdict };`)(esc);
 
 const ATTACHMENT = 'C:/Users/Lenovo/.dsh-north-waterfront/attachments/v1/objects/c1/c1f880c8368f2205441304ec9b77714d04551f00014b92ed475dff66c006e39d';
 
@@ -79,36 +80,37 @@ test('ответ агента: разметка — список блоков, �
   assert.equal(renderMarkdown('первый абзац\n\n- пункт'), '<p>первый абзац</p><ul><li>пункт</li></ul>');
 });
 
-test('ответ агента: основной вывод — первый блок, подробности — остальные блоки', () => {
-  const { lead, more } = splitAnswerBlocks(renderMarkdownBlocks([
+test('ответ агента: пояснение — текст, подробности — таблицы, код и картинки на своих местах', () => {
+  const blocks = renderMarkdownBlocks([
     '**Соответствует частично.** В АР предусмотрено ограничение.',
-    '',
-    'Адрес доказательства: комплект АР, лист 58.',
     '',
     '| ID | Лист |',
     '|---|---|',
     '| W-1 | 58 |',
-  ].join('\n')));
-  assert.deepEqual(lead, ['<p><strong>Соответствует частично.</strong> В АР предусмотрено ограничение.</p>']);
-  assert.deepEqual(more, [
-    '<p>Адрес доказательства: комплект АР, лист 58.</p>',
-    '<div class="md-table-wrap"><table><thead><tr><th>ID</th><th>Лист</th></tr></thead><tbody><tr><td>W-1</td><td>58</td></tr></tbody></table></div>',
-  ]);
+    '',
+    '#### Вердикт',
+    'Адрес доказательства: комплект АР, лист 58.',
+    '',
+    '```js',
+    '1',
+    '```',
+    '',
+    '> Цитата ТЗ.',
+    '',
+    '![крон](https://nw.example/kron-58.png)',
+  ].join('\n'));
+  assert.deepEqual(answerDetailFlags(blocks), [false, true, false, false, true, false, true]);
 });
 
-test('ответ агента: заголовки перед первым блоком входят в основной вывод', () => {
-  const { lead, more } = splitAnswerBlocks(renderMarkdownBlocks('#### Вердикт\nСоответствует.\n\nАдрес: лист 58.'));
-  // Заголовок ответа сдвинут на три уровня вниз: «####» в ответе — h6 на странице.
-  assert.deepEqual(lead, ['<h6>Вердикт</h6>', '<p>Соответствует.</p>']);
-  assert.deepEqual(more, ['<p>Адрес: лист 58.</p>']);
+test('ответ агента: ответ без текста целиком считается пояснением', () => {
+  assert.deepEqual(answerDetailFlags(renderMarkdownBlocks('| ID | Лист |\n|---|---|\n| W-1 | 58 |')), [false]);
+  assert.deepEqual(answerDetailFlags(renderMarkdownBlocks('![крон](https://nw.example/kron-58.png)')), [false]);
+  assert.deepEqual(answerDetailFlags(renderMarkdownBlocks('')), []);
+  // Картинка с локальным путём остаётся текстом — это не подробность.
+  assert.deepEqual(answerDetailFlags(renderMarkdownBlocks('![крон](sheet-58.png)')), [false]);
 });
 
-test('ответ агента: один блок и пустой ответ — без подробностей', () => {
-  assert.deepEqual(splitAnswerBlocks(renderMarkdownBlocks('Соответствует.')), { lead: ['<p>Соответствует.</p>'], more: [] });
-  assert.deepEqual(splitAnswerBlocks(renderMarkdownBlocks('')), { lead: [], more: [] });
-});
-
-test('вердикт агента: читается из первой фразы ответа', () => {
+test('вердикт агента: читается из первого абзаца ответа', () => {
   assert.equal(agentVerdict('**Соответствует частично.** В АР предусмотрено ограничение ≤ 1,7 м, но фактическая высота ручки не подтверждена.\n\nАдрес доказательства: лист 58.'), 'partial');
   assert.equal(agentVerdict('Частично соответствует — не хватает ведомости.'), 'partial');
   assert.equal(agentVerdict('Соответствует: высота ручки 1,5 м.'), 'pass');
@@ -119,8 +121,25 @@ test('вердикт агента: читается из первой фразы
   assert.equal(agentVerdict('Не проверено: факт по требованию не найден ни в одном документе.'), 'na');
 });
 
+test('вердикт агента: номер записи и подпись перед вердиктом не мешают', () => {
+  assert.equal(agentVerdict('ТЗ5-0002 — соответствует частично. Строительный проект подтверждён; отдельная стадия Архитектурного проекта не подтверждена.\n\n| ID | Лист | Крон | Установлено | Статус |'), 'partial');
+  assert.equal(agentVerdict('ТЗ5-0002: отклонение.\n\n| ID |'), 'fail');
+  assert.equal(agentVerdict('Не соответствует частично: ведомость есть, расчёта нет.'), 'partial');
+});
+
+test('вердикт агента: слова общей инструкции — первые в ответе — распознаются', () => {
+  const expected = { соответствует: 'pass', 'соответствует частично': 'partial', отклонение: 'fail', 'не проверено': 'na' };
+  const line = DEFAULT_COMMON.split('\n').find((item) => item.startsWith('6. '));
+  assert.deepEqual(line.match(/«([^»]+)»/g).map((word) => word.slice(1, -1)), Object.keys(expected));
+  assert.match(line, /первой строкой/);
+  for (const [word, verdict] of Object.entries(expected)) {
+    assert.equal(agentVerdict(`${word}.\nВысота ручки 1,5 м, лист 58.`), verdict, word);
+  }
+});
+
 test('вердикт агента: поздние слова абзаца и другие блоки вердикт не задают', () => {
   assert.equal(agentVerdict('Соответствует. В старой ревизии условие не выполнено.'), 'pass');
+  assert.equal(agentVerdict('Соответствует: высота ручки 1,5 м; в старой ревизии условие не выполнено.'), 'pass');
   assert.equal(agentVerdict('Высота ручки 1,5 м по листу 58.\n\nВердикт: соответствует.'), '');
   assert.equal(agentVerdict(''), '');
   assert.equal(agentVerdict(null), '');

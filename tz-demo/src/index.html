@@ -157,7 +157,7 @@ a.btn { text-decoration: none; }
 .verdict-manual { background: var(--manual-bg); color: var(--manual-ink); }
 /* «Соответствует частично» — вердикт агента между зелёным и красным. */
 .verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
-/* «Готово» — агент ответил, но вердикт в ответе не распознан. */
+/* «Вердикт не распознан» — агент ответил, но вердикт в ответе не найден. */
 .verdict-done { background: var(--approval-bg); color: var(--approval-ink); }
 /* «Ошибка» — проверка агентом не завершилась. */
 .verdict-error { background: var(--fail-bg); color: var(--fail-ink); }
@@ -496,8 +496,8 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .task-status { min-height: 20px; font-size: 13px; color: var(--ink-2); }
 /* Ответ агента в доказательстве занимает свою строку. */
 .pkg-fact.pkg-answer { flex: 1 1 100%; }
-/* Ответ агента: свёрнутый блок показывает основной вывод (длинный обрезается до свёрнутой высоты), подробности скрыты; кнопка с подписью внизу зоны раскрывает ответ целиком. */
-.pkg-answer { --pkg-answer-collapsed: 96px; flex: 1 1 100%; min-width: 0; }
+/* Ответ агента: свёрнутый блок показывает пояснение — текст ответа (длинное обрезается до свёрнутой высоты); подробности — таблицы, код и картинки — скрыты; кнопка с подписью внизу зоны раскрывает ответ целиком. */
+.pkg-answer { --pkg-answer-collapsed: 136px; flex: 1 1 100%; min-width: 0; }
 .pkg-answer-head { margin-bottom: 2px; }
 .pkg-answer-head small { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
 .pkg-answer-body { position: relative; }
@@ -1114,7 +1114,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     manual: { label: 'Экспертиза' },
     partial: { label: 'Частично' },
     error: { label: 'Ошибка' },
-    done: { label: 'Готово' },
+    done: { label: 'Вердикт не распознан' },
   };
   const SYMBOL = { pass: '✓', fail: '✗', na: '–', nd: '∅', approval: '!', manual: '!', partial: '±', error: '!', done: '•' };
   const SEVERITY = { blocking: 'Обязательное', recommended: 'Рекомендательное', approval: 'Согласование' };
@@ -1177,7 +1177,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (isMachineRecord(record)) return houseDomainSet.has(record.domain) ? record.demo?.verdict ?? 'nd' : 'nd';
     return record.cls === 'D' ? 'approval' : 'manual';
   };
-  // Вердикт агентской проверки записи: сбой — «Ошибка», ответ без распознанного вердикта — «Готово»,
+  // Вердикт агентской проверки записи: сбой — «Ошибка», ответ без распознанного вердикта — «Вердикт не распознан»,
   // идущая проверка вердикта не имеет (пустая строка).
   const REAL_RUN_PENDING = new Set(['queued', 'sent', 'running']);
   const agentOutcome = (entry) => (!entry || REAL_RUN_PENDING.has(entry.phase)
@@ -2881,36 +2881,34 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   };
   const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
 
-  // Ответ делится на основной вывод и подробности. Основной вывод — первый блок разметки; заголовки перед ним
-  // (например «Вердикт») входят в него, чтобы подпись не оставалась без текста. Подробности — все остальные блоки.
-  const splitAnswerBlocks = (blocks) => {
-    let lead = 0;
-    while (lead < blocks.length && /^<h[1-6]>/.test(blocks[lead])) lead += 1;
-    lead = Math.min(lead + 1, blocks.length);
-    return { lead: blocks.slice(0, lead), more: blocks.slice(lead) };
+  // Ответ делится на пояснение и подробности. Пояснение — текст: вердикт, факты, адреса и выводы (абзацы, заголовки,
+  // списки, цитаты); оно видно в свёрнутом ответе. Подробности — таблицы, код и картинки: они стоят на своих местах
+  // и показываются кнопкой «Развернуть ответ». Ответ без текста целиком считается пояснением.
+  const ANSWER_DETAIL = /^(?:<pre\b|<div class="md-table-wrap")|<img\b/;
+  const answerDetailFlags = (blocks) => {
+    const flags = blocks.map((block) => ANSWER_DETAIL.test(block));
+    return flags.every(Boolean) ? flags.map(() => false) : flags;
   };
 
-  // Вердикт агента читается из первой фразы ответа: общая инструкция велит начинать ответ с вердикта.
-  // Образцы проверяются по порядку — от частного к общему: «соответствует частично» раньше «соответствует»,
-  // «не соответствует» раньше него же. Возвращает pass | partial | fail | na или пустую строку без вердикта.
+  // Вердикт агента — первое вердиктное слово первого абзаца ответа: общая инструкция велит начинать ответ
+  // с вердикта, и подпись с номером записи перед ним не мешают («Вердикт: …», «ТЗ5-0002 — соответствует частично»).
+  // Совпадения идут слева направо, и при одной позиции выигрывает частный вердикт: «соответствует частично»
+  // раньше «соответствует», «не соответствует» раньше него же. Возвращает pass | partial | fail | na
+  // или пустую строку без вердикта.
   const AGENT_VERDICT_PATTERNS = [
-    ['partial', /соответствует\s+частично|частично\s+(?:не\s+)?(?:соответствует|выполнено)/],
+    ['partial', /частично\s+(?:не\s+)?(?:соответствует|выполнено)|(?:не\s+)?соответствует\s+частично/],
     ['fail', /не\s+(?:соответствует|выполнено)|несоответств|отклонени|противоречит/],
     ['pass', /соответствует|выполнено/],
     ['na', /не\s+проверен/],
   ];
-  // Подпись перед вердиктом в начале ответа: слово подписи («Вердикт», «Итог проверки»), до двух поясняющих слов
-  // и двоеточие, тире или конец строки; перед подписью может стоять маркер списка.
-  const AGENT_VERDICT_LABEL = /^\s*[-+]?[ \t]*(?:вердикт|итог|результ\w*|вывод|заключ\w*|статус)(?:[ \t]+\p{L}+){0,2}?(?:[ \t]*[:—–]|[ \t]*\n)[ \t]*/iu;
+  const AGENT_VERDICT = new RegExp(AGENT_VERDICT_PATTERNS.map(([verdict, pattern]) => `(?<${verdict}>${pattern.source})`).join('|'));
   const agentVerdict = (answer) => {
-    // Первый блок ответа без разметки и подписи, до конца первой фразы.
-    const phrase = String(answer ?? '')
+    const groups = String(answer ?? '')
       .split(/\n\s*\n/, 1)[0]
       .replace(/[*_`#>|]/g, ' ')
-      .replace(AGENT_VERDICT_LABEL, '')
-      .split(/[.!?…](?=\s|$)|[:—–]|\n/, 1)[0]
-      .toLowerCase();
-    return AGENT_VERDICT_PATTERNS.find(([, pattern]) => pattern.test(phrase))?.[0] ?? '';
+      .toLowerCase()
+      .match(AGENT_VERDICT)?.groups;
+    return AGENT_VERDICT_PATTERNS.find(([verdict]) => groups?.[verdict])?.[0] ?? '';
   };
 
   /* ---------- Проверка агентом ---------- */
@@ -2929,14 +2927,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   // Колонка «Статус» отражает настоящее задание. Пока оно в очереди или агент работает — подпись
   // и движущаяся полоса без выдуманного процента; после ответа — вердикт агента текстом, цвет метки —
-  // по вердикту, рядом время проверки; при сбое — «Ошибка».
+  // по вердикту, рядом время проверки; ответ без вердикта — «Вердикт не распознан»; при сбое — «Ошибка».
   const REAL_RUN_ACTIVE = { queued: 'В очереди', sent: 'Передано агенту', running: 'Агент работает' };
   const AGENT_STATUS = {
     pass: { label: 'Соответствует' },
     partial: { label: 'Соответствует частично' },
     fail: { label: 'Не соответствует' },
     na: { label: 'Не проверено' },
-    done: { label: 'Готово' },
+    done: { label: 'Вердикт не распознан' },
     error: { label: 'Ошибка', tone: 'fail' },
   };
   const realRunStatus = (entry) => {
@@ -3197,24 +3195,29 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     syncAnswerToggles();
   }
 
-  // Ответ агента в разметке: основной вывод виден сразу, подробности скрыты; кнопка с подписью
-  // «Развернуть ответ» внизу блока показывает ответ целиком и возвращает его обратно.
+  // Ответ агента в разметке: пояснение видно сразу, подробности скрыты; кнопка с подписью «Развернуть ответ»
+  // внизу блока показывает ответ целиком и возвращает его обратно.
   const ANSWER_TOGGLE_LABEL = { open: 'Свернуть ответ', closed: 'Развернуть ответ' };
   const setAnswerToggleLabel = (button, open) => {
     button.setAttribute('aria-expanded', String(open));
     button.querySelector('.pkg-answer-toggle-label').textContent = ANSWER_TOGGLE_LABEL[open ? 'open' : 'closed'];
   };
+  // Подробность стоит на своём месте в обёртке: свёрнутый ответ скрывает обёртку, а не переносит блок в конец.
+  const answerDetail = (block, open) => `<div class="pkg-answer-more"${open ? '' : ' hidden'}>${block}</div>`;
+  const setAnswerDetails = (body, open) => {
+    body.querySelectorAll('.pkg-answer-more').forEach((node) => { node.hidden = !open; });
+  };
   function answerBlock(id, text) {
     const open = state.answersOpen.has(id);
-    const { lead, more } = splitAnswerBlocks(renderMarkdownBlocks(text));
+    const blocks = renderMarkdownBlocks(text);
+    const flags = answerDetailFlags(blocks);
     return `
       <div class="pkg-answer" data-id="${id}">
         <div class="pkg-answer-head">
           <small>Ответ агента</small>
         </div>
         <div class="pkg-answer-body${open ? '' : ' is-clamped'}" id="answer-${id}">
-          <div class="md">${lead.join('')}</div>
-          ${more.length ? `<div class="md pkg-answer-more"${open ? '' : ' hidden'}>${more.join('')}</div>` : ''}
+          <div class="md">${blocks.map((block, index) => (flags[index] ? answerDetail(block, open) : block)).join('')}</div>
         </div>
         <div class="pkg-answer-foot">
           <button type="button" class="btn btn-sm pkg-answer-toggle" data-action="toggle-answer" data-id="${id}" aria-expanded="${open}" aria-controls="answer-${id}"><span class="pkg-answer-toggle-label">${ANSWER_TOGGLE_LABEL[open ? 'open' : 'closed']}</span>${CHEVRON_ICON}</button>
@@ -3224,17 +3227,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   const answerMotions = new WeakMap();
 
-  // Основной вывод длиннее свёрнутой высоты: в свёрнутом ответе он обрезан. Высота берётся у основной разметки —
+  // Пояснение длиннее свёрнутой высоты: в свёрнутом ответе оно обрезано. Высота берётся у разметки —
   // она не обрезана свёрнутым блоком и не зависит от момента измерения.
   const answerOverflows = (body) => {
     const collapsedHeight = parseFloat(getComputedStyle(body).getPropertyValue('--pkg-answer-collapsed'));
-    const lead = body.querySelector('.md');
-    return lead !== null && lead.getBoundingClientRect().height > collapsedHeight + 2;
+    const content = body.querySelector('.md');
+    return content !== null && content.getBoundingClientRect().height > collapsedHeight + 2;
   };
-  // Раскрывать есть что при скрытых подробностях или при обрезанном основном выводе; короткий ответ без подробностей виден целиком.
+  // Раскрывать есть что при скрытых подробностях или при обрезанном пояснении; короткий ответ без подробностей виден целиком.
   const answerExpandable = (body) => body.querySelector('.pkg-answer-more') !== null || answerOverflows(body);
 
-  // Раскрытие показывает подробности ответа и снимает обрезку основного вывода, свёртывание возвращает их обратно.
+  // Раскрытие показывает подробности ответа и снимает обрезку пояснения, свёртывание возвращает их обратно.
   // Высота блока анимируется: соседние строки сдвигаются вместе с ответом. Панель не перерисовывается, поэтому
   // прокрутка списка и текущий ответ сохраняются.
   function setAnswerOpen(root, open) {
@@ -3255,15 +3258,20 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
     // Подпись кнопки меняется сразу, а не после анимации высоты.
     setAnswerToggleLabel(button, open);
-    // Развёрнутый ответ доступен, пока идёт анимация; подробности показываются с её началом.
+    // Развёрнутый ответ доступен, пока идёт анимация.
     body.inert = false;
     body.removeAttribute('aria-hidden');
-    const more = body.querySelector('.pkg-answer-more');
-    if (more) more.hidden = false;
     const collapsedHeight = parseFloat(getComputedStyle(body).getPropertyValue('--pkg-answer-collapsed'));
+    // Высота пояснения читается со скрытыми подробностями: развёрнутый ответ содержит и их.
+    setAnswerDetails(body, false);
     const leadHeight = body.querySelector('.md').getBoundingClientRect().height;
-    // Развёрнутый ответ — целиком, свёрнутый — основной вывод не выше свёрнутой высоты.
-    const targetHeight = open ? body.scrollHeight : Math.min(collapsedHeight, leadHeight);
+    // Развёрнутый ответ — целиком, подробности показываются с её началом; свёрнутый — пояснение
+    // не выше свёрнутой высоты.
+    let targetHeight = Math.min(collapsedHeight, leadHeight);
+    if (open) {
+      setAnswerDetails(body, true);
+      targetHeight = body.scrollHeight;
+    }
     body.style.removeProperty('overflow');
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(targetHeight - startHeight) < 1) {
       syncAnswerToggles(false);
@@ -3312,8 +3320,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   document.addEventListener('focusin', (event) => {
     if (event.target.closest?.('.pkg-answer')) scheduleAnswerSync();
   });
-  // Свёрнутый ответ показывает основной вывод, подробности скрыты; обрезанный основной вывод исключён из Tab
-  // и accessibility tree. Кнопка видна, пока есть подробности или основной вывод обрезан.
+  // Свёрнутый ответ показывает пояснение, подробности скрыты; обрезанное пояснение исключено из Tab
+  // и accessibility tree. Кнопка видна, пока есть подробности или пояснение обрезано.
   function syncAnswerToggles(observe = true) {
     if (observe) answerResizeObserver.disconnect();
     for (const block of document.querySelectorAll('.pkg-answer')) {
@@ -3326,8 +3334,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const expandable = answerExpandable(body);
       button.hidden = !expandable;
       setAnswerToggleLabel(button, open && expandable);
-      const more = body.querySelector('.pkg-answer-more');
-      if (more) more.hidden = !open;
+      setAnswerDetails(body, open);
       const clamped = !open && answerOverflows(body);
       body.classList.toggle('is-clamped', clamped);
       body.inert = clamped;
