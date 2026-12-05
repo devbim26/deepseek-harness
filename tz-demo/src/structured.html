@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NW · Структурированное ТЗ — Глава 1</title>
+<title>NW · Структурированное ТЗ</title>
 <style>
 :root {
   --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
@@ -14,6 +14,7 @@
   --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
   --na-bg: #eceff3; --na-ink: #4d5c70;
   --warn: #e07b39; --warn-strong: #c2611d;
+  --mark: #ffe066;
   --c-a-bg: #e6f2fd; --c-a-ink: #1565c0; --c-b-bg: #e2f5ee; --c-b-ink: #13835f;
   --c-c-bg: #eceff3; --c-c-ink: #56657a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
   --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
@@ -46,8 +47,47 @@ a { color: inherit; }
 .page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
 .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-strong); }
 h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
-.lead { color: var(--ink-2); max-width: 65ch; }
-.summary { margin-top: var(--s2); color: var(--ink-3); font-size: 13px; letter-spacing: .01em; }
+/* Шапка документа: слайдер глав. */
+.document-header { margin-top: var(--s2); }
+.chapter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.chapter-nav { display: flex; align-items: center; gap: var(--s2); }
+.chapter-pos { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slide-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); box-shadow: var(--shadow); cursor: pointer; }
+.slide-btn svg { width: 18px; height: 18px; }
+.slide-btn:disabled { opacity: .35; cursor: default; }
+.chapter-slider { margin-top: var(--s3); }
+.chapter-track { display: flex; gap: var(--s4); overflow-x: auto; padding: 2px 0 var(--s3); scroll-snap-type: x mandatory; scrollbar-width: none; }
+.chapter-track::-webkit-scrollbar { display: none; }
+.chapter-card { display: grid; flex: 0 0 clamp(320px, 64vw, 1040px); grid-template-columns: minmax(150px, 22%) minmax(0, 1fr); min-height: 232px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; scroll-snap-align: start; transition: border-color .2s ease, box-shadow .2s ease; }
+.chapter-card.is-active { border-color: var(--accent); box-shadow: 0 10px 28px rgba(15, 27, 45, .1); cursor: default; }
+.chapter-cover { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: var(--s4); background-color: var(--ink-3); background-image: linear-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .08) 1px, transparent 1px); background-size: 100% 26px, 26px 100%; color: #fff; }
+.chapter-card.is-active .chapter-cover { background-color: var(--ink); }
+.chapter-cover::after { content: ''; position: absolute; top: 26%; right: -30%; width: 160%; height: 1px; background: var(--accent); opacity: .75; transform: rotate(-36deg); transform-origin: right top; }
+.chapter-cover-kicker { position: relative; z-index: 1; color: rgba(255, 255, 255, .62); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.chapter-cover-num { position: relative; z-index: 1; font-size: clamp(54px, 6vw, 92px); font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.04em; line-height: .9; }
+.chapter-body { display: flex; flex-direction: column; justify-content: center; gap: var(--s3); min-width: 0; padding: var(--s5) var(--s6); }
+.chapter-title { font-size: clamp(24px, 2.2vw, 36px); letter-spacing: -.02em; line-height: 1.15; }
+.chapter-select { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.chapter-card:not(.is-active) .chapter-select { color: var(--ink-2); }
+.chapter-details { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .24s ease, opacity .18s ease; visibility: hidden; }
+.chapter-card.is-active .chapter-details { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.chapter-details > div { display: grid; gap: var(--s2); min-height: 0; overflow: hidden; }
+.chapter-summary { display: grid; gap: var(--s3); }
+.chapter-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s3) var(--s5); }
+.chapter-metric { display: grid; gap: 2px; }
+.chapter-metric b { font-size: clamp(24px, 2vw, 30px); font-variant-numeric: tabular-nums; font-weight: 500; line-height: 1; }
+.chapter-metric span { color: var(--ink-3); font-size: 12px; letter-spacing: .01em; }
+.chapter-metric.is-accent b { color: var(--accent-strong); }
+.chapter-metric.is-muted b { color: var(--ink-2); }
+.chapter-status { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.chapter-status-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.chapter-status-chip b { font-variant-numeric: tabular-nums; font-weight: 500; }
+.chapter-status-chip.is-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.chapter-status-chip.is-partial { background: var(--manual-bg); color: var(--manual-ink); }
+.chapter-status-chip.is-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.chapter-status-chip.is-na, .chapter-status-chip.is-nd { background: var(--na-bg); color: var(--na-ink); }
+.chapter-status-chip.is-pending { background: var(--accent-tint); color: var(--accent-strong); }
+.chapter-empty { color: var(--ink-3); font-size: 13px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .toolbar { margin-top: var(--s5); padding: var(--s3); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); }
 .search { position: relative; flex: 1 1 280px; max-width: 460px; }
@@ -70,7 +110,8 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .split::before { content: ''; width: 3px; height: 44px; border-radius: 2px; background: var(--ink-3); opacity: .6; }
 .split:focus-visible::before, .split.is-dragging::before { width: 4px; background: var(--accent); opacity: 1; }
 body.col-drag { cursor: col-resize; user-select: none; }
-.outline { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow: auto; padding: var(--s3) var(--s2); scrollbar-gutter: stable; }
+.outline { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow: clip; padding: 0; }
+.outline-scroll { max-height: inherit; overflow: auto; padding: var(--s3) var(--s2); scrollbar-gutter: stable; }
 .outline-title { padding: 0 var(--s2) var(--s2); font-size: 13px; font-weight: 500; }
 .outline-hints { display: grid; gap: 2px; padding: 0 var(--s2) var(--s3); }
 .outline-hint { color: var(--ink-3); font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
@@ -130,7 +171,7 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .req-proof { border-top: 1px solid var(--accent); background: var(--accent-tint); }
 .req-proof-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); width: 100%; padding: var(--s2) var(--s4); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .req-proof-agent { display: inline-flex; align-items: baseline; flex: none; gap: var(--s2); }
-.req-proof-agent small, .req-answer > small { color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-proof-agent small { color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .req-proof-agent b { font-weight: 500; }
 .req-proof-fact { display: flex; align-items: baseline; flex: 1 1 260px; flex-wrap: wrap; gap: 2px var(--s2); min-width: 0; overflow-wrap: anywhere; }
 .req-proof-fact b { font-weight: 500; }
@@ -145,13 +186,47 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 .req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
 .req-answer { display: grid; gap: var(--s3); color: var(--ink-2); font-size: 15px; line-height: 1.55; }
-.req-answer b { color: var(--ink); font-weight: 500; }
+.req-answer b, .req-answer strong { color: var(--ink); font-weight: 500; }
 .req-answer-label { display: block; margin-bottom: var(--s1); color: var(--ink-2); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--s1) var(--s3); }
+.req-answer-head small { color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-job { display: inline-flex; align-items: baseline; gap: var(--s2); color: var(--ink-3); font-size: 12px; }
+.req-answer-job code { padding: 1px 6px; font-size: 11px; }
+/* Ответ агента приходит разметкой: блоки идут стопкой с общим шагом. */
+.md { display: grid; gap: var(--s3); }
+.md p { margin: 0; overflow-wrap: anywhere; }
+.md h4, .md h5, .md h6 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 500; }
+.md ul, .md ol { display: grid; gap: 4px; margin: 0; padding-left: 22px; }
+.md li::marker { color: var(--ink-3); }
+/* Жёлтый маркер ключевых слов: вердикт, отклонение, незакрытое условие, запрос, статус строки. */
+.md mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.md a { color: var(--accent-strong); }
+.md code { font-size: 13px; }
+.md pre { margin: 0; padding: var(--s3); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md pre code { padding: 0; background: none; }
+.md blockquote { margin: 0; padding-left: var(--s3); border-left: 3px solid var(--line-strong); }
+.md hr { margin: 0; border: 0; border-top: 1px solid var(--line-strong); }
+.md-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.md th, .md td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+/* Первая колонка таблицы — идентификатор строки: она не переносится по дефису. */
+.md td:first-child { white-space: nowrap; }
+.md thead th { background: var(--bg); color: var(--ink); font-weight: 500; white-space: nowrap; }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md figure { margin: 0; display: grid; gap: var(--s1); }
+.md img { display: block; width: 100%; max-height: 460px; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md figcaption { color: var(--ink-3); font-size: 13px; }
+.md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+/* Ссылка на PDF-отчёт — кнопка в «Итоги проверок», а не голый адрес файла. */
+.md-file { display: inline-flex; align-items: center; gap: var(--s2); max-width: 100%; padding: 3px 10px 3px 4px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; vertical-align: middle; }
+.md-file-icon { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--fail-bg); color: var(--fail-ink); font-size: 9px; font-weight: 500; letter-spacing: .02em; }
+.md-file-name { min-width: 0; max-width: 220px; overflow: hidden; color: var(--ink-3); font-family: var(--mono); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.md-file svg { flex: none; width: 14px; height: 14px; color: var(--ink-3); }
 code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .req-original { line-height: 1.55; overflow-wrap: anywhere; }
+.req-basis { display: grid; gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line-strong); }
 .req-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); color: var(--ink-2); font-size: 12px; }
 .req-note { color: var(--ink-2); font-size: 15px; }
-.req-answer-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .req-crops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--s3); }
 .req-crops figure { margin: 0; display: grid; gap: var(--s1); }
 .req-crops img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
@@ -181,10 +256,15 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .req-proof-head:hover { background: var(--accent-tint); }
   .tree-row:hover { background: var(--bg); }
   .split:hover::before { width: 4px; background: var(--accent); opacity: 1; }
+  .md-file:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .md-file:hover svg { color: var(--accent-strong); }
+  .chapter-card:not(.is-active):hover { border-color: var(--line-strong); }
+  .slide-btn:not(:disabled):hover { border-color: var(--accent); color: var(--accent-strong); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .req-proof-head svg { transition: none; }
+  .chapter-card, .chapter-details { transition: none; }
 }
 @media (pointer: coarse) { .search input { font-size: 16px; } }
 @media (max-width: 1180px) {
@@ -192,11 +272,26 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .layout > .split { display: none; }
   .outline { position: static; max-height: 320px; }
 }
+@media (max-width: 900px) {
+  .chapter-card { flex-basis: min(100%, 82vw); grid-template-columns: minmax(110px, 20%) minmax(0, 1fr); min-height: 200px; }
+  .chapter-body { padding: var(--s4) var(--s5); }
+  .chapter-cover { padding: var(--s3); }
+  .chapter-cover-num { font-size: clamp(44px, 9vw, 64px); }
+}
 @media (max-width: 720px) {
   .topbar { padding: 0 var(--s4); gap: var(--s3); }
   .brand-name { font-size: 15px; }
   .brand-product, .brand-sep { display: none; }
-  .page { padding: var(--s4) var(--s3) 32px; }
+  .page { padding: var(--s4) var(--s4) 32px; }
+  .chapter-head { align-items: flex-start; }
+  .chapter-card { flex-basis: min(100%, 88vw); grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .chapter-cover { flex-direction: row; align-items: flex-end; justify-content: space-between; min-height: 76px; padding: var(--s3) var(--s4); }
+  .chapter-cover-num { font-size: 42px; }
+  .chapter-cover::after { top: 34%; }
+  .chapter-body { gap: var(--s2); padding: var(--s4); }
+  .chapter-title { font-size: 22px; }
+  .chapter-metric b { font-size: 22px; }
+  .chapter-pos { display: none; }
   .search { max-width: none; flex-basis: 100%; }
   .count { order: 3; }
   .btn-ghost { margin-left: 0; }
@@ -213,24 +308,41 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .req-toolbar-end .btn { flex: 1 1 160px; }
   .report-content dl { grid-template-columns: minmax(0, 1fr); gap: 0 var(--s2); }
   .report-content dd { margin-bottom: var(--s2); }
+  /* На узком экране у кнопки PDF-отчёта остаётся название: имя файла уводит её во вторую строку. */
+  .md-file-name { display: none; }
 }
 @media (max-width: 520px) {
   .brand-name { display: none; }
   .page-nav { gap: var(--s1); }
+  .slide-btn { width: 34px; height: 34px; }
+  .chapter-track { gap: var(--s3); }
 }
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
-  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Отчёты</a></nav>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a></nav>
 </header>
 <main class="page">
-  <section aria-labelledby="part-title" data-od-id="document-header">
-    <p class="eyebrow" id="revision-label"></p>
-    <h1 id="part-title"></h1>
-    <p class="lead">Сначала — нормализованная формулировка и правило проверки. Дословная формулировка исходного ТЗ раскрывается у каждого требования. В правую часть переносятся только настроенные проверки.</p>
-    <p class="summary" id="part-summary"></p>
+  <h1 class="visually-hidden">Структурированное ТЗ</h1>
+  <section class="document-header" data-od-id="document-header">
+    <div class="chapter-head">
+      <p class="eyebrow" id="revision-label"></p>
+      <div class="chapter-nav">
+        <span class="chapter-pos" id="chapter-pos" aria-hidden="true"></span>
+        <button type="button" class="slide-btn" id="chapter-prev" aria-label="Предыдущая глава">
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-5 5 5 5"/></svg>
+        </button>
+        <button type="button" class="slide-btn" id="chapter-next" aria-label="Следующая глава">
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="chapter-slider">
+      <div class="chapter-track" id="chapter-track" role="region" aria-roledescription="карусель" aria-label="Главы ТЗ"></div>
+    </div>
+    <p class="visually-hidden" id="chapter-live" aria-live="polite"></p>
   </section>
   <div class="panel toolbar" aria-label="Поиск и фильтры" data-od-id="document-filters">
     <label class="search">
@@ -243,13 +355,15 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     <button type="button" class="btn btn-ghost" data-action="reset" title="Очистить правую часть и сбросить фильтры">Сбросить</button>
   </div>
   <div class="layout">
-    <aside class="panel outline" id="outline" aria-label="Оглавление Главы 1" data-od-id="document-outline">
-      <div class="outline-title">Оглавление главы</div>
-      <div class="outline-hints">
-        <div class="outline-hint">Перетащите пункт в правую часть — появятся его настроенные проверки.</div>
-        <div class="outline-hint">Enter — добавить с клавиатуры. Стрелки ↑ ↓ ← → работают в дереве.</div>
+    <aside class="panel outline" id="outline" aria-label="Оглавление главы 1" data-od-id="document-outline">
+      <div class="outline-scroll">
+        <div class="outline-title" id="outline-title">Оглавление главы 1</div>
+        <div class="outline-hints">
+          <div class="outline-hint">Перетащите пункт в правую часть — появятся его настроенные проверки.</div>
+          <div class="outline-hint">Enter — добавить с клавиатуры. Стрелки ↑ ↓ ← → работают в дереве.</div>
+        </div>
+        <div id="outline-tree" role="tree" aria-label="Пункты главы 1" aria-multiselectable="true"></div>
       </div>
-      <div id="outline-tree" role="tree" aria-label="Пункты Главы 1" aria-multiselectable="true"></div>
     </aside>
     <div class="split" id="split-outline" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="outline" aria-label="Ширина оглавления" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
     <div class="doc-pane" data-od-id="document-content">
@@ -307,54 +421,368 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
-  const records = DATA.records;
-  // В правую часть переносятся только настроенные проверки: у ненастроенной записи нет задачи агента.
-  const configured = records.filter((record) => record.configured);
-  const root = DATA.outline;
-  // added — пункты оглавления, перетащенные в правую часть; пустой набор — правая часть пуста.
-  const state = { classes: new Set(), removed: new Set(), query: '', open: new Set([root.key]), added: new Set(), focus: root.key };
+
+  /* ---------- Разметка ответа агента ---------- */
+
+  // Ответ агента приходит в markdown: заголовки, списки, таблицы, цитаты, код, ссылки и картинки.
+  // Текст агента недоверенный — HTML в нём экранируется, адреса ограничены http(s) и файлами вложений сайта.
+  const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+  const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  const MD_QUOTE = /^>\s?(.*)$/;
+  const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+
+  // Файл вложения на диске сайта NW: путь вида <корень>/attachments/v1/objects/<папка>/<файл>.
+  const attachmentSource = (value) => {
+    const text = String(value ?? '').trim().replace(/\\/g, '/');
+    const at = text.lastIndexOf('/attachments/v1/objects/');
+    if (at < 0) return '';
+    const rest = text.slice(at + '/attachments/v1/objects/'.length);
+    return /^[^\/]+\/[^\/]+$/.test(rest) ? text : '';
+  };
+  // Адрес файла вложения в демо: сервер отдаёт файл вложения в браузер.
+  const attachmentUrl = (file) => `/api/nw/attachment?path=${encodeURIComponent(file)}`;
+  // «Итоги проверок» рядом со страницей: адрес считается от текущей страницы, поэтому работает и из file://, и с сервера.
+  const reportsHref = (() => {
+    const href = typeof location === 'undefined' ? '' : location.href;
+    return href ? new URL('TZ-reports.html', href).href : 'TZ-reports.html';
+  })();
+
+  // Жирный и курсив в уже экранированном тексте.
+  const mdEmphasis = (text) => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<em>$2</em>');
+
+  // Ключевые слова ответа под жёлтый маркер: вердикт, отклонение, незакрытое условие и запрос.
+  // Основы слов — без привязки к окончанию.
+  const MD_MARK = /(соответствует\s+частично|не\s+соответствует|соответствует|несоответств\p{L}*|отклонени\p{L}*|противоречи\p{L}*|не\s+подтвержд\p{L}*|не\s+применим\p{L}*|неприменим\p{L}*|не\s+проверен\p{L}*|не\s+закрыт\p{L}*|не\s+признан\p{L}*|не\s+установлен\p{L}*|ниже\s+требовани\p{L}*|выше\s+требовани\p{L}*|запросить|ограничение)/giu;
+  // Статус строки таблицы: в ячейке отмечаются статусы в верхнем регистре — OK, NO, НЕТ, PART…;
+  // слово «нет» в тексте статусом не считается.
+  const MD_STATUS = /(PART\([^)]*\)|(?<![A-Za-zА-Яа-яЁё])(?:OK|NO|НЕТ)(?![A-Za-zА-Яа-яЁё]))/g;
+  const MD_STATUS_ONLY = /^(?:PART\([^)]*\)|OK|NO|НЕТ)$/;
+
+  // Маркер ставится в тексте между тегами: код, ссылки и разметка вложений остаются как есть.
+  const mdMark = (html) => html.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(MD_MARK, '<mark>$1</mark>'))).join('');
+  // Ячейка таблицы: статус отмечается целиком и не разбирается как текст — иначе маркер попал бы внутрь скобок PART(…).
+  const mdCell = (text) => String(text ?? '').split(MD_STATUS).map((part) => (MD_STATUS_ONLY.test(part) ? `<mark>${esc(part)}</mark>` : mdInline(part))).join('');
+
+  // Адрес в ссылке: в угловых скобках — с пробелами, без них — до пробела или закрывающей скобки.
+  const mdTarget = (raw) => {
+    const text = String(raw ?? '').trim();
+    const angled = /^<([^<>]*)>$/.exec(text);
+    return (angled ? angled[1] : text).trim();
+  };
+
+  // PDF-отчёт прогона: подпись ссылки остаётся текстом, файл показывается кнопкой и открывается в «Итогах проверок».
+  // Имя файла не повторяет подпись, если ссылка подписана самим именем.
+  const mdFile = (label, address) => {
+    const name = label.trim() === address ? '' : `<span class="md-file-name">${esc(address)}</span>`;
+    return `<a class="md-file" href="${esc(reportsHref)}" target="_blank" rel="noopener" title="PDF-отчёт прогона — «Итоги проверок»"><span class="md-file-icon" aria-hidden="true">PDF</span><span>${mdEmphasis(esc(label))}</span>${name}${OPEN_ICON}</a>`;
+  };
+
+  // Ссылка: http(s) открывается в новой вкладке, файл вложения — через сервер демо, PDF-отчёт — кнопкой,
+  // иной адрес остаётся текстом с путём.
+  const mdLink = (label, target) => {
+    const text = mdEmphasis(esc(label));
+    const address = mdTarget(target);
+    if (/^https?:\/\//i.test(address)) return `<a href="${esc(address)}" target="_blank" rel="noopener">${text}</a>`;
+    const file = attachmentSource(address);
+    if (file) return `<a href="${attachmentUrl(file)}" target="_blank" rel="noopener">${text}</a>`;
+    if (/\.pdf$/i.test(address)) return mdFile(label, address);
+    const hint = label.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Адрес картинки: файл вложения отдаёт сервер демо, http(s) — как есть, иной адрес не показывается.
+  const mdImageSource = (target) => {
+    const address = mdTarget(target);
+    const file = attachmentSource(address);
+    return file ? attachmentUrl(file) : /^https?:\/\//i.test(address) ? address : '';
+  };
+
+  // Картинка в строке: иной адрес остаётся текстом с путём.
+  const mdImage = (alt, target) => {
+    const source = mdImageSource(target);
+    if (source) return `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    const text = mdEmphasis(esc(alt));
+    const hint = alt.trim() === mdTarget(target) ? '' : `<span class="md-path">${esc(mdTarget(target))}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Картинка отдельным блоком: подпись (alt) выносится под неё названием рисунка.
+  const mdFigure = (alt, target) => {
+    const source = mdImageSource(target);
+    if (!source) return '';
+    const picture = `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    return alt.trim() ? `<figure class="md-figure">${picture}<figcaption>${mdEmphasis(esc(alt))}</figcaption></figure>` : `<figure class="md-figure">${picture}</figure>`;
+  };
+
+  // Разбор строки: код, картинки, ссылки, жирный и курсив.
+  const mdInline = (text) => {
+    const codes = [];
+    const images = [];
+    const links = [];
+    let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}c\u0000`;
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+      images.push({ alt, target });
+      return `\u0000${images.length - 1}i\u0000`;
+    });
+    out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+      links.push({ label, target });
+      return `\u0000${links.length - 1}l\u0000`;
+    });
+    out = mdEmphasis(esc(out));
+    out = mdMark(out);
+    return out.replace(/\u0000(\d+)([cil])\u0000/g, (_, index, kind) => {
+      const at = Number(index);
+      if (kind === 'c') return `<code>${esc(codes[at])}</code>`;
+      if (kind === 'i') return mdImage(images[at].alt, images[at].target);
+      return mdLink(links[at].label, links[at].target);
+    });
+  };
+
+  // Ячейки строки таблицы: крайние вертикальные черты не входят в ячейки.
+  const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  // Выравнивание колонок из строки разделителя: по краям — двоеточия.
+  const mdAlign = (line) => mdCells(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+
+  // Таблица: заголовок, выравнивание и строки тела.
+  const mdTable = (head, align, rows) => {
+    const th = head.map((cell, index) => `<th${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(cell)}</th>`).join('');
+    const body = rows.map((row) => `<tr>${head.map((_, index) => `<td${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(row[index] ?? '')}</td>`).join('')}</tr>`).join('');
+    return `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+
+  // Список: строки с отступом — вложенные пункты; нумерация и маркер задают вид списка.
+  const mdList = (rows) => {
+    let index = 0;
+    const build = (level) => {
+      const out = [];
+      while (index < rows.length) {
+        const row = rows[index];
+        if (row.indent > level) {
+          // Вложенный список без своей строки — показывается отдельным списком.
+          out.push(build(row.indent));
+          continue;
+        }
+        if (row.indent < level) break;
+        // Маркер и нумерация задают вид списка; смена вида на том же уровне начинает новый список.
+        const tag = row.ordered ? 'ol' : 'ul';
+        const items = [];
+        while (index < rows.length && rows[index].indent === level && rows[index].ordered === row.ordered) {
+          const item = { text: rows[index].text, sub: '' };
+          index += 1;
+          if (index < rows.length && rows[index].indent > level) item.sub = build(rows[index].indent);
+          items.push(item);
+        }
+        out.push(`<${tag}>${items.map((item) => `<li>${mdInline(item.text)}${item.sub}</li>`).join('')}</${tag}>`);
+      }
+      return out.join('');
+    };
+    return rows.length ? build(rows[0].indent) : '';
+  };
+
+  // Ответ агента в разметке: блоки по очереди — код, заголовок, разделитель, цитата, таблица, список, абзац.
+  const renderMarkdownBlocks = (text) => {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      if (!line.trim()) {
+        index += 1;
+        continue;
+      }
+      if (/^```/.test(line.trim())) {
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index].trim())) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        index += 1;
+        out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const heading = MD_HEADING.exec(line);
+      if (heading) {
+        const level = Math.min(heading[1].length + 3, 6);
+        out.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+        index += 1;
+        continue;
+      }
+      if (MD_RULE.test(line)) {
+        out.push('<hr>');
+        index += 1;
+        continue;
+      }
+      if (MD_QUOTE.test(line)) {
+        const quote = [];
+        while (index < lines.length && MD_QUOTE.test(lines[index])) {
+          quote.push(MD_QUOTE.exec(lines[index])[1]);
+          index += 1;
+        }
+        out.push(`<blockquote>${mdInline(quote.join(' '))}</blockquote>`);
+        continue;
+      }
+      if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+        const head = mdCells(line);
+        const align = mdAlign(lines[index + 1]);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+          rows.push(mdCells(lines[index]));
+          index += 1;
+        }
+        out.push(mdTable(head, align, rows));
+        continue;
+      }
+      if (MD_ITEM.test(line)) {
+        const rows = [];
+        while (index < lines.length) {
+          const item = MD_ITEM.exec(lines[index]);
+          if (item) {
+            rows.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) break;
+          if (rows.length && /^\s+/.test(lines[index])) {
+            rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+            index += 1;
+            continue;
+          }
+          break;
+        }
+        out.push(mdList(rows));
+        continue;
+      }
+      const paragraph = [];
+      while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+        && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+        && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+        paragraph.push(lines[index].trim());
+        index += 1;
+      }
+      if (paragraph.length) {
+        const source = paragraph.join(' ');
+        // Картинка отдельной строкой — рисунок с подписью, а не картинка внутри абзаца.
+        const picture = /^!\[([^\]]*)\]\(([^)]*)\)$/.exec(source.trim());
+        const figure = picture ? mdFigure(picture[1], picture[2]) : '';
+        out.push(figure || `<p>${mdInline(source)}</p>`);
+      } else index += 1;
+    }
+    return out;
+  };
+  const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
+
+  /* ---------- Детали записи ---------- */
+
+  // Битая картинка вложения: вместо картинки — подпись файла и его путь.
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.dataset.attachment) return;
+    const label = document.createElement('span');
+    label.className = 'md-path';
+    label.textContent = image.alt || 'файл вложения';
+    const link = image.closest('a');
+    if (link) link.replaceChildren(label);
+    else image.replaceWith(label);
+  }, true);
+
+  // Главы ТЗ: слайдер в шапке переключает оглавление, документ и фильтры.
+  const CHAPTERS = DATA.chapters;
+  const CHAPTER_BY_ID = new Map(CHAPTERS.map((chapter) => [chapter.part.id, chapter]));
   const nodeAnchor = (node) => `node-${node.key}`;
   const recordAnchor = (record) => `record-${record.id}`;
-  const NODES = [];
-  const NODE_BY_KEY = new Map();
-  const PARENT = new Map();
-  const OWN = new Map();
+  // added — пункты оглавления, перетащенные в правую часть; пустой набор — правая часть пуста.
+  const state = { classes: new Set(), removed: new Set(), query: '', open: new Set(), added: new Set(), focus: '' };
+  let activePartId = DATA.defaultPart;
+  let records = [];
+  let configured = [];
+  let root = null;
+  let NODES = [];
+  let NODE_BY_KEY = new Map();
+  let PARENT = new Map();
+  let OWN = new Map();
+  let COUNTS = new Map();
+  let ARTICLES = [];
+  let SECTIONS = [];
+  // Счётчики «всего (настроено)» считает сборка по всему поддереву узла; страница их только показывает.
+  const COUNT_TITLE = 'Всего требований (с настройкой проверки)';
+  const countHtml = (key) => `${COUNTS.get(key).total} <span class="count-configured">(${COUNTS.get(key).configured})</span>`;
 
-  for (const record of configured) {
-    const key = `${DATA.part.id}|${record.section}`;
-    if (!OWN.has(key)) OWN.set(key, []);
-    OWN.get(key).push(record);
+  // Владельцы узлов и записей для ссылок из других страниц: по ним слайдер открывает нужную главу.
+  const NODE_OWNER = new Map();
+  const RECORD_OWNER = new Map();
+  const NODE_BY_HASH = new Map();
+  for (const chapter of CHAPTERS) {
+    const walk = (node) => {
+      NODE_OWNER.set(node.key, chapter.part.id);
+      const id = nodeAnchor(node);
+      NODE_BY_HASH.set(id, node.key);
+      NODE_BY_HASH.set(encodeURIComponent(id), node.key);
+      for (const child of node.children) walk(child);
+    };
+    walk(chapter.outline);
+    for (const record of chapter.records) RECORD_OWNER.set(record.id, chapter.part.id);
   }
+
   function indexTree(node, parent = null) {
     NODES.push(node);
     NODE_BY_KEY.set(node.key, node);
     PARENT.set(node.key, parent);
     for (const child of node.children) indexTree(child, node.key);
   }
-  indexTree(root);
-  // Счётчики «всего (настроено)» считает сборка по всему поддереву узла; страница их только показывает.
-  const COUNTS = new Map(Object.entries(DATA.counts));
-  const countHtml = (key) => `${COUNTS.get(key).total} <span class="count-configured">(${COUNTS.get(key).configured})</span>`;
-  const COUNT_TITLE = 'Всего требований (с настройкой проверки)';
-  const NODE_BY_HASH = new Map(NODES.flatMap((node) => {
-    const id = nodeAnchor(node);
-    return [[id, node.key], [encodeURIComponent(id), node.key]];
-  }));
+
+  function summaryText(stats) {
+    return `${stats.total} ${plural(stats.total, 'требование', 'требования', 'требований')}; проверено ${stats.checked}; без проверки ${stats.unchecked}`;
+  }
+  function summaryHtml(stats) {
+    const metrics = [
+      { value: stats.total, label: plural(stats.total, 'требование', 'требования', 'требований'), tone: '' },
+      { value: stats.checked, label: 'проверено', tone: 'accent' },
+      { value: stats.unchecked, label: 'без проверки', tone: 'muted' },
+    ];
+    const statuses = [
+      { tone: 'pass', label: 'соответствует', value: stats.pass },
+      { tone: 'partial', label: 'частично', value: stats.partial },
+      { tone: 'fail', label: 'не соответствует', value: stats.fail },
+      { tone: 'na', label: 'неприменимо', value: stats.na },
+      { tone: 'nd', label: 'нет данных', value: stats.nd },
+      { tone: 'pending', label: 'ожидает', value: stats.pending },
+    ].filter((status) => status.value > 0 || status.tone === 'pass');
+    return `<div class="chapter-summary">
+      <div class="chapter-metrics">${metrics.map((metric) => `<div class="chapter-metric${metric.tone ? ` is-${metric.tone}` : ''}"><b>${metric.value}</b><span>${metric.label}</span></div>`).join('')}</div>
+      ${stats.configured
+        ? `<div class="chapter-status">${statuses.map((status) => `<span class="chapter-status-chip is-${status.tone}"><b>${status.value}</b> ${status.label}</span>`).join('')}</div>`
+        : '<p class="chapter-empty">Проверки ещё не настроены</p>'}
+    </div>`;
+  }
+  function chapterCardHtml(chapter) {
+    const active = chapter.part.id === activePartId;
+    const number = (chapter.part.short.match(/\d+/) ?? [''])[0];
+    return `<article class="chapter-card${active ? ' is-active' : ''}" data-part="${esc(chapter.part.id)}">
+      <div class="chapter-cover" aria-hidden="true"><span class="chapter-cover-kicker">Глава</span><span class="chapter-cover-num">${esc(number ? number.padStart(2, '0') : '—')}</span></div>
+      <div class="chapter-body">
+        <h2 class="chapter-title"><button type="button" class="chapter-select" data-part="${esc(chapter.part.id)}"${active ? ' aria-current="true"' : ''}>${esc(chapter.part.short)}. ${esc(chapter.part.topic)}</button></h2>
+        <div class="chapter-details"><div>${summaryHtml(chapter.stats)}</div></div>
+      </div>
+    </article>`;
+  }
 
   $('#revision-label').textContent = `${DATA.revision.name} · ревизия ${DATA.revision.n} от ${DATA.revision.date}`;
-  $('#part-title').textContent = `${DATA.part.short}. ${DATA.part.topic}`;
-  const sections = new Set(records.map((record) => record.section)).size;
-  const firstPage = Math.min(...records.map((record) => record.page));
-  const lastPage = Math.max(...records.map((record) => record.page));
-  $('#part-summary').textContent = `${records.length} ${plural(records.length, 'требование', 'требования', 'требований')} · ${sections} ${plural(sections, 'пункт', 'пункта', 'пунктов')} · страницы ${firstPage}–${lastPage}`;
-
-  $('#class-filters').innerHTML = [
-    '<button type="button" class="chip" data-class="" aria-pressed="true">Все</button>',
-    ...CLASS_ORDER.map((cls) => {
-      const count = configured.filter((record) => record.cls === cls).length;
-      return `<button type="button" class="chip" data-class="${cls}" aria-pressed="false">${cls} · ${CLASSES[cls].short}<small>${count}</small></button>`;
-    }),
-  ].join('');
 
   function cropsHtml(result) {
     if (!result?.crops.length) return '';
@@ -384,7 +812,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
           <span class="req-proof-agent"><small>${result ? 'Результат проверки' : 'Состояние проверки'}</small><b>Проверки ТЗ</b></span>
           <span class="req-proof-fact">${fact}</span>
           <span class="verdict verdict-${status.tone}">${status.label}</span>
-          <span class="req-proof-more"><span data-proof-label>Подробнее</span>${CHEVRON_ICON}</span>
+          <span class="req-proof-more"><span data-proof-label>Подробнее</span></span>
           ${CHEVRON_ICON}
         </button>
         <div class="req-proof-region" id="${esc(proofId)}" hidden>
@@ -396,16 +824,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
             </span>
           </div>` : ''}
           <div class="req-answer">
-            <small>Детали проверки</small>
-            <p><b>${status.label}</b></p>
-            <p>${fact}</p>
-            ${result ? `<p><span class="req-answer-label">Ответ агента</span><span class="req-answer-text">${esc(result.answer)}</span></p>
-            <p class="req-note">Задание агента: ${esc(result.jobId)}</p>` : ''}
-            <p><span class="req-answer-label">Правило</span><code>${esc(record.rule)}</code></p>
-            <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
-            <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
-            ${result?.note ? `<p class="req-note">${esc(result.note)}</p>` : ''}
-            ${cropsHtml(result)}
+            ${result ? `<div class="req-answer-head"><small>Ответ агента</small><span class="req-answer-job">Задание <code>${esc(result.jobId)}</code></span></div>
+            <div class="md">${renderMarkdown(result.answer)}</div>
+            ${cropsHtml(result)}` : `<p class="req-note">${status.text}</p>`}
+            <div class="req-basis">
+              <div><span class="req-answer-label">Правило проверки</span><code>${esc(record.rule)}</code></div>
+              <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
+              ${result?.note ? `<p class="req-note"><span class="req-answer-label">Примечание</span>${esc(result.note)}</p>` : ''}
+              <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
+            </div>
           </div>
         </div>
       </div>
@@ -423,8 +850,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   const documentNode = $('#document');
-  documentNode.id = nodeAnchor(root);
-  documentNode.innerHTML = `${(OWN.get(root.key) ?? []).map(recordHtml).join('')}${root.children.map((node) => sectionHtml(node, 0)).join('')}`;
 
   function treeNodeHtml(node, level) {
     const branch = node.children.length > 0;
@@ -455,7 +880,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderOutline();
     focusNode(key);
   }
-  renderOutline();
 
   // Оглавление: значок сворачивает или раскрывает ветку; клик по названию ничего не меняет — пункт добавляется перетаскиванием.
   outlineNode.addEventListener('click', (event) => {
@@ -656,18 +1080,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     max: () => Math.min(560, $('.layout').clientWidth - 16 - 480),
   });
 
-  const ARTICLES = configured.map((record) => {
-    const key = `${DATA.part.id}|${record.section}`;
-    const node = NODE_BY_KEY.get(key);
-    return {
-      record,
-      key,
-      node: document.getElementById(recordAnchor(record)),
-      text: fold([record.id, record.section, node?.num, node?.title, record.title, record.short, record.rule, record.quote, record.domain].join(' ')),
-    };
-  });
-  const SECTIONS = [...documentNode.querySelectorAll('[data-section]')].reverse();
-
   // Запись или пункт входят в правую часть, если их узел или один из его родителей добавлен перетаскиванием.
   const inAdded = (key) => {
     for (let current = key; current; current = PARENT.get(current)) if (state.added.has(current)) return true;
@@ -704,6 +1116,156 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
   }
 
+  // Переключение главы: состояние правой части и фильтров начинается заново, оглавление и документ пересобираются.
+  function loadChapter(partId) {
+    const chapter = CHAPTER_BY_ID.get(partId) ?? CHAPTERS[0];
+    const part = chapter.part;
+    activePartId = part.id;
+    records = chapter.records;
+    // В правую часть переносятся только настроенные проверки: у ненастроенной записи нет задачи агента.
+    configured = records.filter((record) => record.configured);
+    root = chapter.outline;
+    NODES = [];
+    NODE_BY_KEY = new Map();
+    PARENT = new Map();
+    OWN = new Map();
+    for (const record of configured) {
+      const key = `${part.id}|${record.section}`;
+      if (!OWN.has(key)) OWN.set(key, []);
+      OWN.get(key).push(record);
+    }
+    indexTree(root);
+    COUNTS = new Map(Object.entries(chapter.counts));
+    state.open = new Set([root.key]);
+    state.focus = root.key;
+    state.added.clear();
+    state.removed.clear();
+    state.classes.clear();
+    state.query = '';
+    $('#search').value = '';
+
+    const number = (part.short.match(/\d+/) ?? [''])[0];
+    const label = number ? `главы ${number}` : part.short.toLocaleLowerCase('ru');
+    $('#outline-title').textContent = `Оглавление ${label}`;
+    $('#outline').setAttribute('aria-label', `Оглавление ${label}`);
+    $('#outline-tree').setAttribute('aria-label', `Пункты ${label}`);
+    document.title = `NW · Структурированное ТЗ — ${part.short}`;
+
+    $('#class-filters').innerHTML = [
+      '<button type="button" class="chip" data-class="" aria-pressed="true">Все</button>',
+      ...CLASS_ORDER.map((cls) => {
+        const count = configured.filter((record) => record.cls === cls).length;
+        return `<button type="button" class="chip" data-class="${cls}" aria-pressed="false">${cls} · ${CLASSES[cls].short}<small>${count}</small></button>`;
+      }),
+    ].join('');
+
+    documentNode.id = nodeAnchor(root);
+    documentNode.innerHTML = `${(OWN.get(root.key) ?? []).map(recordHtml).join('')}${root.children.map((node) => sectionHtml(node, 0)).join('')}`;
+    ARTICLES = configured.map((record) => {
+      const key = `${part.id}|${record.section}`;
+      const node = NODE_BY_KEY.get(key);
+      return {
+        record,
+        key,
+        node: document.getElementById(recordAnchor(record)),
+        text: fold([record.id, record.section, node?.num, node?.title, record.title, record.short, record.rule, record.quote, record.domain].join(' ')),
+      };
+    });
+    SECTIONS = [...documentNode.querySelectorAll('[data-section]')].reverse();
+
+    renderOutline();
+    applyFilters();
+    syncChapterCards();
+    $('#chapter-live').textContent = `${part.short}. ${part.topic}. ${summaryText(chapter.stats)}`;
+  }
+
+  const chapterTrack = $('#chapter-track');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const chapterIndex = () => CHAPTERS.findIndex((chapter) => chapter.part.id === activePartId);
+
+  function syncChapterCards() {
+    for (const card of chapterTrack.querySelectorAll('.chapter-card')) {
+      const active = card.dataset.part === activePartId;
+      card.classList.toggle('is-active', active);
+      const button = card.querySelector('.chapter-select');
+      if (active) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+    const index = chapterIndex();
+    $('#chapter-pos').textContent = `${index + 1} / ${CHAPTERS.length}`;
+    $('#chapter-prev').disabled = index === 0;
+    $('#chapter-next').disabled = index === CHAPTERS.length - 1;
+  }
+
+  // Прокрутка к активной карточке: начало карточки встаёт к левому краю полосы, следующая остаётся видимой.
+  function animateChapterScroll(left, animate) {
+    if (!animate || reduceMotion.matches) {
+      chapterTrack.scrollLeft = left;
+      return;
+    }
+    const from = chapterTrack.scrollLeft;
+    const distance = left - from;
+    if (!distance) return;
+    const started = performance.now();
+    const step = (now) => {
+      const progress = Math.min((now - started) / 240, 1);
+      chapterTrack.scrollLeft = from + distance * (1 - (1 - progress) ** 3);
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function scrollChapterCard(animate = true) {
+    const card = chapterTrack.querySelector(`.chapter-card[data-part="${CSS.escape(activePartId)}"]`);
+    if (!card) return;
+    const offset = card.getBoundingClientRect().left - chapterTrack.getBoundingClientRect().left;
+    animateChapterScroll(chapterTrack.scrollLeft + offset, animate);
+  }
+
+  function selectChapter(partId, { scroll = true } = {}) {
+    if (!CHAPTER_BY_ID.has(partId) || partId === activePartId) return;
+    loadChapter(partId);
+    if (scroll) scrollChapterCard();
+  }
+
+  function stepChapter(delta) {
+    const next = CHAPTERS[chapterIndex() + delta];
+    if (next) selectChapter(next.part.id);
+  }
+
+  // Слайдер: карточки листаются стрелками, кликом и прокруткой; после прокрутки выбирается ближайшая карточка.
+  function initChapterSlider() {
+    chapterTrack.innerHTML = CHAPTERS.map((chapter) => chapterCardHtml(chapter)).join('');
+    $('#chapter-prev').addEventListener('click', () => stepChapter(-1));
+    $('#chapter-next').addEventListener('click', () => stepChapter(1));
+    chapterTrack.addEventListener('click', (event) => {
+      const card = event.target.closest('.chapter-card');
+      if (card) selectChapter(card.dataset.part);
+    });
+    chapterTrack.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      stepChapter(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    let settle = 0;
+    chapterTrack.addEventListener('scroll', () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        const middle = chapterTrack.scrollLeft + chapterTrack.clientWidth / 2;
+        let nearest = null;
+        let distance = Infinity;
+        for (const card of chapterTrack.querySelectorAll('.chapter-card')) {
+          const delta = Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle);
+          if (delta < distance) {
+            distance = delta;
+            nearest = card;
+          }
+        }
+        if (nearest && nearest.dataset.part !== activePartId) selectChapter(nearest.dataset.part, { scroll: false });
+      }, 160);
+    }, { passive: true });
+  }
+
   $('#class-filters').addEventListener('click', (event) => {
     const button = event.target.closest('[data-class]');
     if (!button) return;
@@ -732,12 +1294,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       ${result?.note ? `<dt>Примечание</dt><dd>${esc(result.note)}</dd>` : ''}
     </dl>
     <h3>Ответ агента</h3>
-    <p class="req-answer-text">${esc(result?.answer ?? 'Ответ агента ещё не получен')}</p>
+    <div class="md">${renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен')}</div>
     ${cropsHtml(result)}`;
   }
 
   function reportDocument(record) {
-    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.req-answer-text{white-space:pre-wrap;overflow-wrap:anywhere}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${record.result ? `Сформирован локально из сохранённого ответа агента (задание ${esc(record.result.jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${record.result ? `Сформирован локально из сохранённого ответа агента (задание ${esc(record.result.jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
   }
 
   const reportUrls = new Set();
@@ -830,20 +1392,50 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
 
   function syncHash() {
-    const key = NODE_BY_HASH.get(location.hash.slice(1));
-    if (!key) return;
-    const restoreFocus = outlineNode.contains(document.activeElement);
-    // Ссылка на пункт главы показывает его список в правой части, как перетаскивание.
-    state.added.add(key);
-    state.focus = key;
-    openBranch(key);
-    renderOutline();
-    applyFilters();
-    if (restoreFocus) focusNode(key);
+    const hash = location.hash.slice(1);
+    const key = NODE_BY_HASH.get(hash);
+    if (key) {
+      const restoreFocus = outlineNode.contains(document.activeElement);
+      const owner = NODE_OWNER.get(key);
+      if (owner && owner !== activePartId) {
+        loadChapter(owner);
+        scrollChapterCard(false);
+      }
+      // Ссылка на пункт главы показывает его список в правой части, как перетаскивание.
+      state.added.add(key);
+      state.focus = key;
+      openBranch(key);
+      renderOutline();
+      applyFilters();
+      if (restoreFocus) focusNode(key);
+      return;
+    }
+    // Ссылка на запись из «Итогов проверок» открывает её главу, пункт и карточку.
+    if (hash.startsWith('record-')) {
+      const id = decodeURIComponent(hash.slice('record-'.length));
+      const owner = RECORD_OWNER.get(id);
+      if (!owner) return;
+      if (owner !== activePartId) {
+        loadChapter(owner);
+        scrollChapterCard(false);
+      }
+      const record = records.find((item) => item.id === id);
+      if (!record) return;
+      const recordKey = `${owner}|${record.section}`;
+      state.added.add(recordKey);
+      state.focus = recordKey;
+      openBranch(recordKey);
+      renderOutline();
+      applyFilters();
+      document.getElementById(recordAnchor(record))?.scrollIntoView({ block: 'start' });
+    }
   }
   window.addEventListener('hashchange', syncHash);
-  applyFilters();
+  initChapterSlider();
+  loadChapter(DATA.defaultPart);
   syncHash();
+  // Ссылка на пункт другой главы открывает её слайд после раскладки: до неё ширина полосы ещё нулевая.
+  window.addEventListener('load', () => scrollChapterCard(false), { once: true });
 })();
 </script>
 </body>

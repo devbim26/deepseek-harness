@@ -39,7 +39,7 @@ test('проецируются прогон, два документа, стат
   const data = payloadOf(reportsHtml(TEMPLATE, [input]));
   assert.equal(data.runs.length, 1);
   const run = data.runs[0];
-  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'documents']);
+  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents']);
   assert.equal(run.checks, 4);
   assert.equal(run.hasRemarks, true);
   assert.deepEqual(run.statusCounts, [
@@ -148,4 +148,37 @@ for (const [name, mutate, template, expected] of invalidCases) {
 
 test('константа маркера не меняется', () => {
   assert.equal(REPORTS_MARKER, '/*__REPORTS_DATA__*/');
+});
+
+test('итоги: KPI, покрытие, домены, классы и проблемные проверки', () => {
+  const input = makeInput();
+  input.data.checks = [
+    { id: 'П-1', status: 'соответствует', domain: 'АР', section: '1.1', registry: [{ id: 'ТЗ5-0116' }] },
+    { id: 'П-2', status: 'не соответствует', domain: 'ОВ', section: '2.1', registry: [{ id: 'ТЗ5-0117' }] },
+  ];
+  const registry = [
+    { id: 'ТЗ5-0116', cls: 'D', severity: 'approval', domain: 'АР', section: '1.1' },
+    { id: 'ТЗ5-0117', cls: 'A', severity: 'blocking', domain: 'АР', section: '1.1' },
+  ];
+  const run = payloadOf(reportsHtml(TEMPLATE, [input], { registry, configuredIds: ['ТЗ5-0116'] })).runs[0];
+  assert.equal(run.passRate, 50);
+  assert.deepEqual(run.coverage, { checked: 2, registry: 2, blocking: 1, blockingChecked: 1, blockingCoverage: 100, configured: 1 });
+  assert.deepEqual(run.byDomain, [
+    { domain: 'АР', total: 1, pass: 1, fail: 0, partial: 0, unchecked: 0 },
+    { domain: 'ОВ', total: 1, pass: 0, fail: 1, partial: 0, unchecked: 0 },
+  ]);
+  assert.deepEqual(run.byClass, [
+    { cls: 'A', total: 1, pass: 0, fail: 1, partial: 0, unchecked: 0 },
+    { cls: 'D', total: 1, pass: 1, fail: 0, partial: 0, unchecked: 0 },
+  ]);
+  assert.deepEqual(run.problems.map((problem) => [problem.id, problem.tone]), [['П-2', 'fail']]);
+});
+
+test('итоги: ссылка на запись вне реестра останавливает сборку', () => {
+  const input = makeInput();
+  input.data.checks = [{ id: 'П-1', status: 'соответствует', domain: 'АР', section: '1.1', registry: [{ id: 'нет-такой' }] }];
+  assert.throws(
+    () => reportsHtml(TEMPLATE, [input], { registry: [{ id: 'ТЗ5-0116', cls: 'D', severity: 'approval', domain: 'АР', section: '1.1' }], configuredIds: [] }),
+    /которой нет в реестре/,
+  );
 });

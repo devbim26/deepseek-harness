@@ -7,6 +7,8 @@ const MANIFEST = { n: 5, name: 'ТЗ по жилым домам', date: '06.08.2
 const FIELDS = ['id', 'section', 'title', 'page', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote'];
 const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'answer', 'crops'];
 const RESULT_ID = 'ТЗ5-0116';
+const SECOND_PART = 'R3-2';
+const SECOND_ID = 'ТЗ5-0900';
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 
 function makeRecord(overrides = {}) {
@@ -19,6 +21,15 @@ function makeRecord(overrides = {}) {
     quote: 'Объемно-планировочные решения согласовать с Заказчиком',
     ...overrides,
   };
+}
+
+function makeSecondRecord(overrides = {}) {
+  return makeRecord({
+    id: SECOND_ID, section: '2.1', title: 'Требования к конструктивным решениям',
+    part: SECOND_PART, partName: 'Глава 2. Конструктивные решения', page: 32,
+    short: 'Конструктивные решения согласованы с Заказчиком',
+    ...overrides,
+  });
 }
 
 function makeResult(overrides = {}) {
@@ -46,14 +57,22 @@ function makeOutline() {
   };
 }
 
-function makeRevision(records = [makeRecord()]) {
+function makeSecondOutline() {
+  return {
+    key: SECOND_PART, num: 'Глава 2', title: 'Конструктивные решения', page: 32,
+    children: [{ key: `${SECOND_PART}|2.1`, num: '2.1', title: 'Общие требования', page: 32, children: [] }],
+  };
+}
+
+function makeRevision(records = [makeRecord()], { second = false } = {}) {
   return {
     n: 5,
     parts: [
       { id: 'R1', name: 'Раздел 1 «Общие данные»', short: 'Раздел 1', topic: 'Общие данные' },
       { id: STRUCTURED_PART, name: 'Глава 1. Архитектурные решения', short: 'Глава 1', topic: 'Архитектурные решения' },
+      ...(second ? [{ id: SECOND_PART, name: 'Глава 2. Конструктивные решения', short: 'Глава 2', topic: 'Конструктивные решения' }] : []),
     ],
-    outline: [makeOutline()],
+    outline: second ? [makeOutline(), makeSecondOutline()] : [makeOutline()],
     records,
   };
 }
@@ -76,47 +95,71 @@ test('проецируются настройка и reviewed-результат
 
   const data = payloadOf(structuredHtml(TEMPLATE, revision, MANIFEST, options));
   assert.deepEqual(data.revision, MANIFEST);
-  assert.deepEqual(data.part, { id: STRUCTURED_PART, name: 'Глава 1. Архитектурные решения', short: 'Глава 1', topic: 'Архитектурные решения' });
-  assert.equal(data.outline.key, STRUCTURED_PART);
-  assert.deepEqual(data.records.map((record) => record.id), [RESULT_ID, 'ТЗ5-0117']);
-  assert.deepEqual(Object.keys(data.records[0]), [...FIELDS, 'configured', 'result']);
-  assert.deepEqual(Object.keys(data.records[1]), [...FIELDS, 'configured']);
-  assert.equal(data.records[0].configured, true);
-  assert.equal(data.records[1].configured, false);
-  assert.equal('demo' in data.records[0], false);
-  assert.equal('demo' in data.records[1], false);
-  assert.equal('part' in data.records[0], false);
-  assert.deepEqual(Object.keys(data.records[0].result), RESULT_FIELDS);
-  assert.deepEqual(data.records[0].result, Object.fromEntries(RESULT_FIELDS.map((field) => [field, reviewed[field]])));
-  assert.equal('result' in data.records[1], false);
-  assert.deepEqual(data.counts[`${STRUCTURED_PART}|1.1`], { total: 1, configured: 1 });
-  assert.deepEqual(data.counts[`${STRUCTURED_PART}|1.1.1`], { total: 1, configured: 0 });
-  assert.deepEqual(data.counts[`${STRUCTURED_PART}|1.2`], { total: 0, configured: 0 });
-  assert.deepEqual(data.counts[STRUCTURED_PART], { total: 2, configured: 1 });
+  assert.equal(data.defaultPart, STRUCTURED_PART);
+  assert.equal(data.chapters.length, 1);
+  const chapter = data.chapters[0];
+  assert.deepEqual(chapter.part, { id: STRUCTURED_PART, name: 'Глава 1. Архитектурные решения', short: 'Глава 1', topic: 'Архитектурные решения' });
+  assert.equal(chapter.outline.key, STRUCTURED_PART);
+  assert.deepEqual(chapter.records.map((record) => record.id), [RESULT_ID, 'ТЗ5-0117']);
+  assert.deepEqual(Object.keys(chapter.records[0]), [...FIELDS, 'configured', 'result']);
+  assert.deepEqual(Object.keys(chapter.records[1]), [...FIELDS, 'configured']);
+  assert.equal(chapter.records[0].configured, true);
+  assert.equal(chapter.records[1].configured, false);
+  assert.equal('demo' in chapter.records[0], false);
+  assert.equal('demo' in chapter.records[1], false);
+  assert.equal('part' in chapter.records[0], false);
+  assert.deepEqual(Object.keys(chapter.records[0].result), RESULT_FIELDS);
+  assert.deepEqual(chapter.records[0].result, Object.fromEntries(RESULT_FIELDS.map((field) => [field, reviewed[field]])));
+  assert.equal('result' in chapter.records[1], false);
+  assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.1`], { total: 1, configured: 1 });
+  assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.1.1`], { total: 1, configured: 0 });
+  assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.2`], { total: 0, configured: 0 });
+  assert.deepEqual(chapter.counts[STRUCTURED_PART], { total: 2, configured: 1 });
+  assert.deepEqual(chapter.stats, { total: 2, configured: 1, checked: 1, pending: 0, unchecked: 1, pass: 0, partial: 1, fail: 0, na: 0, nd: 0 });
   assert.deepEqual(revision, revisionBefore);
   assert.deepEqual(options, optionsBefore);
 });
 
+test('главы проецируются в порядке частей со своей статистикой и счётчиками', () => {
+  const revision = makeRevision([makeRecord(), makeSecondRecord()], { second: true });
+  const result = makeResult({ id: SECOND_ID, fact: 'Плита 200 мм', evidence: 'КР · лист 7' });
+  const data = payloadOf(structuredHtml(TEMPLATE, revision, MANIFEST, {
+    configuredIds: [RESULT_ID, SECOND_ID],
+    results: [makeResult(), result],
+  }));
+  assert.deepEqual(data.chapters.map((chapter) => chapter.part.id), [STRUCTURED_PART, SECOND_PART]);
+  const [first, second] = data.chapters;
+  assert.deepEqual(first.stats, { total: 1, configured: 1, checked: 1, pending: 0, unchecked: 0, pass: 0, partial: 1, fail: 0, na: 0, nd: 0 });
+  assert.deepEqual(second.stats, { total: 1, configured: 1, checked: 1, pending: 0, unchecked: 0, pass: 0, partial: 1, fail: 0, na: 0, nd: 0 });
+  assert.equal(second.part.short, 'Глава 2');
+  assert.equal(second.records[0].configured, true);
+  assert.equal(second.records[0].result.fact, 'Плита 200 мм');
+  assert.deepEqual(second.counts[`${SECOND_PART}|2.1`], { total: 1, configured: 1 });
+  assert.deepEqual(second.counts[SECOND_PART], { total: 1, configured: 1 });
+});
+
 test('по умолчанию нет настроенных записей и результатов, а пустые узлы имеют нулевые counts', () => {
   const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST));
-  assert.equal(data.records[0].configured, false);
-  assert.equal('result' in data.records[0], false);
-  assert.deepEqual(data.counts[STRUCTURED_PART], { total: 1, configured: 0 });
-  assert.deepEqual(data.counts[`${STRUCTURED_PART}|1.1.1`], { total: 0, configured: 0 });
-  assert.deepEqual(data.counts[`${STRUCTURED_PART}|1.2`], { total: 0, configured: 0 });
+  const chapter = data.chapters[0];
+  assert.equal(chapter.records[0].configured, false);
+  assert.equal('result' in chapter.records[0], false);
+  assert.deepEqual(chapter.counts[STRUCTURED_PART], { total: 1, configured: 0 });
+  assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.1.1`], { total: 0, configured: 0 });
+  assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.2`], { total: 0, configured: 0 });
+  assert.deepEqual(chapter.stats, { total: 1, configured: 0, checked: 0, pending: 0, unchecked: 1, pass: 0, partial: 0, fail: 0, na: 0, nd: 0 });
 });
 
 test('устаревшее demo игнорируется и не проецируется', () => {
   const data = payloadOf(structuredHtml(TEMPLATE, makeRevision([makeRecord({ demo: null })]), MANIFEST));
-  assert.equal('demo' in data.records[0], false);
-  assert.equal('result' in data.records[0], false);
+  assert.equal('demo' in data.chapters[0].records[0], false);
+  assert.equal('result' in data.chapters[0].records[0], false);
 });
 
 for (const verdict of ['pass', 'partial', 'fail', 'na', 'nd']) {
   test(`проецируется вердикт ${verdict}`, () => {
     const options = { configuredIds: [RESULT_ID], results: [makeResult({ verdict })] };
     const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options));
-    assert.equal(data.records[0].result.verdict, verdict);
+    assert.equal(data.chapters[0].records[0].result.verdict, verdict);
   });
 }
 
@@ -125,7 +168,7 @@ test('кропы проецируются без служебных полей �
   const options = { configuredIds: [RESULT_ID], results: [makeResult({ crops: [crop] })] };
   const before = structuredClone(options);
   const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options));
-  assert.deepEqual(data.records[0].result.crops, [{ caption: 'План < 1', source: 'АР · лист 14', image: PNG }]);
+  assert.deepEqual(data.chapters[0].records[0].result.crops, [{ caption: 'План < 1', source: 'АР · лист 14', image: PNG }]);
   assert.deepEqual(options, before);
 });
 
@@ -145,13 +188,19 @@ test('символ < не попадает во встроенный JSON без
 
 test('пустой title допустим', () => {
   const data = payloadOf(structuredHtml(TEMPLATE, makeRevision([makeRecord({ title: '' })]), MANIFEST));
-  assert.equal(data.records[0].title, '');
+  assert.equal(data.chapters[0].records[0].title, '');
 });
 
 const invalidRevisionCases = [
   ['нет части', (revision) => { revision.parts = []; }, TEMPLATE, /нет части R3-1/],
+  ['нет глав ТЗ', (revision) => { revision.parts[1].short = 'Раздел 1'; revision.parts[2].short = 'Раздел 2'; }, TEMPLATE, /нет глав ТЗ/],
+  ['часть R3-1 не глава', (revision) => { revision.parts[1].short = 'Раздел 1'; }, TEMPLATE, /не является главой/],
+  ['нет темы главы', (revision) => { revision.parts[1].topic = ''; }, TEMPLATE, /нет темы/],
   ['нет корня оглавления', (revision) => { revision.outline = []; }, TEMPLATE, /нет корня оглавления R3-1/],
   ['нет записей', (revision) => { revision.records = [makeRecord({ part: 'R1' })]; }, TEMPLATE, /нет записей части R3-1/],
+  ['запись без пункта в оглавлении', (revision) => { revision.records[0].section = '9.9'; }, TEMPLATE, /отсутствует в оглавлении R3-1/],
+  ['нет корня оглавления второй главы', (revision) => { revision.outline = [makeOutline()]; }, TEMPLATE, /нет корня оглавления R3-2/],
+  ['нет записей второй главы', (revision) => { revision.records = [makeRecord()]; }, TEMPLATE, /нет записей части R3-2/],
   ['нет маркера', () => {}, '<script></script>', /нет маркера/],
   ['title не строка', (revision) => { revision.records[0].title = null; }, TEMPLATE, /title/],
   ['page не положительное целое', (revision) => { revision.records[0].page = 0; }, TEMPLATE, /page/],
@@ -161,7 +210,7 @@ const invalidRevisionCases = [
 ];
 for (const [name, mutate, template, expected] of invalidRevisionCases) {
   test(`сборка отклоняется: ${name}`, () => {
-    const revision = makeRevision();
+    const revision = makeRevision([makeRecord(), makeSecondRecord()], { second: true });
     mutate(revision);
     assert.throws(() => structuredHtml(template, revision, MANIFEST), expected);
   });

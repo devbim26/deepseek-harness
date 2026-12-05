@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>NW · Отчёты прогонов</title>
+<title>NW · Итоги проверок</title>
 <style>
 :root {
   --accent: #1e88e5; --accent-strong: #1565c0; --accent-deep: #0d47a1; --accent-tint: #e6f2fd;
@@ -77,6 +77,24 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .status-fail { background: var(--fail-bg); color: var(--fail-ink); }
 .status-warn { background: var(--manual-bg); color: var(--manual-ink); }
 .status-nd { background: var(--na-bg); color: var(--na-ink); }
+.summary-grid { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); padding: 0 var(--s5) var(--s4); color: var(--ink-2); font-size: 13px; }
+.summary-grid b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.coverage-bar { flex: 1 1 200px; min-width: 160px; max-width: 360px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.coverage-bar span { display: block; height: 100%; background: var(--accent-strong); }
+.breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s4); padding: 0 var(--s5) var(--s4); }
+.breakdown { min-width: 0; overflow-x: auto; }
+.breakdown h4, .problems h4 { margin: 0 0 var(--s2); font-size: 13px; font-weight: 500; }
+.breakdown table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.breakdown th, .breakdown td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.breakdown th:first-child, .breakdown td:first-child { text-align: left; }
+.breakdown th { color: var(--ink-3); font-weight: 500; }
+.breakdown-note { margin-top: var(--s2); color: var(--ink-3); font-size: 12px; }
+.problems { padding: 0 var(--s5) var(--s5); }
+.problems ul { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.problems li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); font-size: 13px; }
+.problems a { color: var(--accent-strong); text-decoration: none; }
+.problems a:hover { text-decoration: underline; }
+.problem-meta { color: var(--ink-3); font-size: 12px; }
 .documents { border-top: 1px solid var(--line); }
 .document-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s4); padding: var(--s4) var(--s5); }
 .document-row + .document-row { border-top: 1px solid var(--line); }
@@ -111,6 +129,9 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   .run-head { padding: var(--s4) var(--s4) var(--s3); flex-direction: column; }
   .run-meta { padding: 0 var(--s4); }
   .status-list { padding: var(--s3) var(--s4) var(--s4); }
+  .summary-grid { padding: 0 var(--s4) var(--s4); }
+  .breakdowns { padding: 0 var(--s4) var(--s4); }
+  .problems { padding: 0 var(--s4) var(--s4); }
   .document-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: var(--s4); }
   .document-actions { grid-column: 1 / -1; justify-content: flex-start; }
   .document-actions .btn { flex: 1 1 150px; }
@@ -127,13 +148,13 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
-  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html">Структурированное ТЗ</a><a href="TZ-reports.html" aria-current="page">Отчёты</a></nav>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html">Структурированное ТЗ</a><a href="TZ-reports.html" aria-current="page">Итоги</a></nav>
 </header>
 <main class="page">
   <section aria-labelledby="reports-title" data-od-id="reports-header">
     <p class="eyebrow">Проверки проектной документации</p>
-    <h1 id="reports-title">Отчёты прогонов</h1>
-    <p class="lead">PDF-файлы сохранены в папках прогонов; реестр обновляется при сборке страниц.</p>
+    <h1 id="reports-title">Итоги проверок</h1>
+    <p class="lead">Статусы проверок, покрытие реестра и записи, требующие внимания. PDF-файлы прогонов — ниже.</p>
     <p class="summary" id="reports-summary"></p>
   </section>
   <div class="panel toolbar" id="report-filters" aria-label="Поиск и фильтры" data-od-id="reports-filters">
@@ -177,8 +198,20 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
     return `<section class="document-row" data-document="${doc.kind}"><div class="document-copy"><span class="document-kind">${doc.kindLabel}</span><h3>${esc(doc.title)}</h3><p class="file-name">${esc(doc.name)} · ${doc.ready ? sizeText(doc.size) : 'файл отсутствует'}</p></div><span class="file-state ${doc.ready ? 'ready' : 'missing'}">${doc.ready ? 'PDF готов' : 'PDF не создан'}</span><div class="document-actions">${actions}</div></section>`;
   }
 
+  function breakdownHtml(title, rows, key, label, note = '') {
+    return `<div class="breakdown"><h4>${title}</h4><table><thead><tr><th>${label}</th><th>Всего</th><th>Соотв.</th><th>Не соотв.</th><th>Частично</th><th>Не пров.</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row[key])}</td><td>${row.total}</td><td>${row.pass}</td><td>${row.fail}</td><td>${row.partial}</td><td>${row.unchecked}</td></tr>`).join('')}</tbody></table>${note ? `<p class="breakdown-note">${note}</p>` : ''}</div>`;
+  }
+
+  function summaryHtml(run) {
+    const coverage = run.coverage;
+    const problems = run.problems.length
+      ? `<div class="problems"><h4>Требуют внимания</h4><ul>${run.problems.map((problem) => `<li><span class="status status-${problem.tone}">${esc(problem.status)}</span><a href="TZ-structured.html#record-${encodeURIComponent(problem.id)}">${esc(problem.id)}</a><span>${esc(problem.title)}</span><span class="problem-meta">п. ${esc(problem.section)} · ${esc(problem.domain)}</span></li>`).join('')}</ul></div>`
+      : '';
+    return `<div class="summary-grid"><span>Соответствие <b>${run.passRate}%</b></span><span>Проверено <b>${coverage.checked}</b> из ${coverage.registry} требований</span><span>Настроено <b>${coverage.configured}</b></span><span>Blocking <b>${coverage.blockingChecked}</b> из ${coverage.blocking}${coverage.blocking ? ` · ${coverage.blockingCoverage}%` : ''}</span><span class="coverage-bar" aria-hidden="true"><span style="width:${coverage.blockingCoverage}%"></span></span></div><div class="breakdowns">${breakdownHtml('Домены', run.byDomain, 'domain', 'Домен')}${breakdownHtml('Классы', run.byClass, 'cls', 'Класс', 'Проверка учитывается в каждом классе своих записей.')}</div>${problems}`;
+  }
+
   function runHtml(run) {
-    return `<article class="panel run" data-run="${esc(run.id)}" data-remarks="${run.hasRemarks}" data-od-id="run-${esc(run.id)}"><div class="run-head"><div><h2>${esc(run.object)}</h2><p class="run-complex">${esc(run.complex)}</p></div><span class="run-verdict ${run.hasRemarks ? 'warn' : 'pass'}">${run.hasRemarks ? 'С замечаниями' : 'Без замечаний'}</span></div><div class="run-meta"><span>ID <code>${esc(run.id)}</code></span><span>${esc(run.date)}</span><span>ТЗ, ревизия ${run.rev}</span><span>${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</span><span class="run-tz">${esc(run.tz)}</span></div><div class="status-list" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div><div class="documents">${run.documents.map(documentHtml).join('')}</div></article>`;
+    return `<article class="panel run" data-run="${esc(run.id)}" data-remarks="${run.hasRemarks}" data-od-id="run-${esc(run.id)}"><div class="run-head"><div><h2>${esc(run.object)}</h2><p class="run-complex">${esc(run.complex)}</p></div><span class="run-verdict ${run.hasRemarks ? 'warn' : 'pass'}">${run.hasRemarks ? 'С замечаниями' : 'Без замечаний'}</span></div><div class="run-meta"><span>ID <code>${esc(run.id)}</code></span><span>${esc(run.date)}</span><span>ТЗ, ревизия ${run.rev}</span><span>${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</span><span class="run-tz">${esc(run.tz)}</span></div><div class="status-list" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div>${summaryHtml(run)}<div class="documents">${run.documents.map(documentHtml).join('')}</div></article>`;
   }
 
   $('#runs').innerHTML = DATA.runs.map(runHtml).join('');
@@ -189,7 +222,7 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   const views = DATA.runs.map((run) => ({
     run,
     node: [...document.querySelectorAll('[data-run]')].find((node) => node.dataset.run === run.id),
-    text: fold([run.id, run.object, run.complex, run.tz, ...run.documents.flatMap((doc) => [doc.title, doc.name])].join(' ')),
+    text: fold([run.id, run.object, run.complex, run.tz, ...run.documents.flatMap((doc) => [doc.title, doc.name]), ...run.problems.flatMap((problem) => [problem.id, problem.title])].join(' ')),
   }));
   $('#report-filters').hidden = DATA.runs.length === 0;
   $('#archive-empty').hidden = DATA.runs.length !== 0;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо, структурированная Глава 1 и реестр PDF-отчётов.
+// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо, структурированные главы ТЗ и реестр PDF-отчётов.
 // Для рабочего демо по каждой ревизии ТЗ манифеста — реестр с деревом оглавления,
 // фрагментами оригинала, демонстрационными результатами и согласованиями; общие для ревизий — манифест и данные здания.
 // Вход: data/tz-revisions.json, data/buildings.json, data/revisions/<ревизия>/{config.json, registry.json, orig.json,
@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { readTasks } from './agent-tasks.mjs';
 import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { loadStructuredResults } from './structured-results.mjs';
-import { STRUCTURED_PART, structuredHtml } from './structured.mjs';
+import { structuredHtml } from './structured.mjs';
 import { reportOutputFiles, reportsHtml } from './reports.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
@@ -278,7 +278,8 @@ let reportInputs;
 try {
   structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), { configuredIds, results });
   reportInputs = collectReports();
-  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs);
+  const registry = records.map(({ id, cls, severity, domain, section }) => ({ id, cls, severity, domain, section }));
+  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds });
 } catch (error) {
   fail(error.message);
 }
@@ -309,8 +310,9 @@ const houseFiles = house.sections.reduce((sum, section) => sum + section.files.l
 const houseSheets = house.sections.reduce((sum, section) => sum + section.files.reduce((pages, file) => pages + file.sheets, 0), 0);
 console.log(`${buildings[0].name} → ${house.name} — ${house.sections.length} ${plural(house.sections.length, 'раздел', 'раздела', 'разделов')}, ${houseFiles} ${plural(houseFiles, 'файл', 'файла', 'файлов')}, ${houseSheets} ${plural(houseSheets, 'страница', 'страницы', 'страниц')}; обеспечено ${providedChecks} машинных проверок из ${machineRecords.length}, без комплектов ${machineRecords.length - providedChecks}`);
 console.log(`Собрано: ${OUTPUT} (${(readFileSync(OUTPUT).length / 1024).toFixed(0)} КБ)`);
-const structuredCount = current.records.filter((record) => record.part === STRUCTURED_PART).length;
-console.log(`Структурированное ТЗ: Глава 1 — ${structuredCount} записей; настроено ${configuredIds.length}; подтверждённых результатов ${results.length}; ${STRUCTURED_OUTPUT} (${(readFileSync(STRUCTURED_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const structuredChapters = current.parts.filter((part) => /^Глава \d+$/.test(part.short));
+const structuredCounts = structuredChapters.map((part) => `${part.short}: ${current.records.filter((record) => record.part === part.id).length}`).join(', ');
+console.log(`Структурированное ТЗ: ${structuredChapters.length} ${plural(structuredChapters.length, 'глава', 'главы', 'глав')}; записей по главам — ${structuredCounts}; настроено ${configuredIds.length}; подтверждённых результатов ${results.length}; ${STRUCTURED_OUTPUT} (${(readFileSync(STRUCTURED_OUTPUT).length / 1024).toFixed(0)} КБ)`);
 const reportFiles = reportInputs.flatMap((input) => Object.values(reportOutputFiles(input.data, input.directory)).map((name) => ({ input, name })));
 const reportReady = reportFiles.filter(({ input, name }) => Object.hasOwn(input.files, name)).length;
 const reportChecks = reportInputs.reduce((sum, input) => sum + input.data.checks.length, 0);
