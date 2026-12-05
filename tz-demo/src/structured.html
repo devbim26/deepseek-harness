@@ -70,10 +70,18 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 body.col-drag { cursor: col-resize; user-select: none; }
 .outline { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow: auto; padding: var(--s3) var(--s2); scrollbar-gutter: stable; }
 .outline-title { padding: 0 var(--s2) var(--s2); font-size: 13px; font-weight: 500; }
-.outline-hint { padding: 0 var(--s2) var(--s3); color: var(--ink-3); font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
+.outline-hints { display: grid; gap: 2px; padding: 0 var(--s2) var(--s3); }
+.outline-hint { color: var(--ink-3); font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
 .tree-group { margin-left: 12px; }
-.tree-row { display: flex; align-items: center; gap: 2px; min-height: 30px; border-radius: var(--radius-sm); }
+/* Строка берётся левой кнопкой мыши и перетаскивается в правую часть; клик по названию ничего не меняет. */
+.tree-row { display: flex; align-items: center; gap: 2px; min-height: 30px; border-radius: var(--radius-sm); cursor: grab; user-select: none; }
 .tree-node[aria-selected="true"] > .tree-row { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+/* Перетаскивание пункта: курсор «grabbing» на всё время, строка-источник приглушена, у указателя — название и подсказка. */
+body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag .tree-link { cursor: grabbing; user-select: none; }
+.tree-node.is-dragging > .tree-row { opacity: .45; }
+.tree-drag-tip { position: fixed; z-index: 40; display: grid; gap: 6px; max-width: 320px; pointer-events: none; }
+.tree-drag-ghost { padding: 6px 10px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 6px 18px rgba(15, 27, 45, .18); color: var(--ink); font-size: 13px; font-weight: 500; }
+.tree-drag-hint { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--ink); color: #fff; font-size: 12px; line-height: 1.4; }
 .twisty { flex: none; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--ink-3); cursor: pointer; }
 .twisty-spacer { flex: none; width: 24px; }
 .tree-link { flex: 1; min-width: 0; padding: 5px 2px; color: var(--ink-2); font-size: 13px; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere; }
@@ -81,6 +89,10 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .tree-num { margin-right: 4px; font-weight: 500; }
 .tree-count { flex: none; padding-right: 6px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .document { min-width: 0; display: grid; gap: var(--s4); scroll-margin-top: 80px; }
+/* Правая часть — зона сброса: занимает видимую колонку под шапкой и обводится рамкой при перетаскивании. */
+.doc-pane { min-height: calc(100vh - 96px); border-radius: var(--radius); }
+.doc-pane.is-drop-ready { outline: 2px dashed var(--line-strong); outline-offset: 6px; }
+.doc-pane.is-drop-target { outline: 2px dashed var(--accent); outline-offset: 6px; }
 .doc-section { min-width: 0; scroll-margin-top: 80px; }
 .section-head { display: flex; align-items: baseline; gap: var(--s3); margin: var(--s3) 0; }
 .section-head h2 { font-size: 22px; line-height: 1.3; }
@@ -214,18 +226,22 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     </label>
     <div class="filters" id="class-filters" role="group" aria-label="Класс требования"></div>
     <span class="count" id="result-count" aria-live="polite"></span>
-    <button type="button" class="btn btn-ghost" data-action="reset">Сбросить</button>
+    <button type="button" class="btn btn-ghost" data-action="reset" title="Очистить правую часть и сбросить фильтры">Сбросить</button>
   </div>
   <div class="layout">
     <aside class="panel outline" id="outline" aria-label="Оглавление Главы 1" data-od-id="document-outline">
       <div class="outline-title">Оглавление главы</div>
-      <div class="outline-hint">Клик по пункту ведёт к его требованиям. Стрелки ↑ ↓ ← → работают в дереве.</div>
-      <div id="outline-tree" role="tree" aria-label="Пункты Главы 1"></div>
+      <div class="outline-hints">
+        <div class="outline-hint">Перетащите пункт в правую часть — появится его список.</div>
+        <div class="outline-hint">Enter — добавить с клавиатуры. Стрелки ↑ ↓ ← → работают в дереве.</div>
+      </div>
+      <div id="outline-tree" role="tree" aria-label="Пункты Главы 1" aria-multiselectable="true"></div>
     </aside>
     <div class="split" id="split-outline" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="outline" aria-label="Ширина оглавления" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
-    <div data-od-id="document-content">
+    <div class="doc-pane" data-od-id="document-content">
       <div class="document" id="document"></div>
-      <div class="panel empty-state" id="empty" hidden><b>По этим условиям требований нет</b><span>Измените запрос или сбросьте фильтры.</span><button type="button" class="btn" data-action="reset">Сбросить фильтры</button></div>
+      <div class="panel empty-state" id="drop-empty"><b>В правой части пока нет ни одной группы</b><span>Перетащите пункт из оглавления сюда — появится его список требований.</span></div>
+      <div class="panel empty-state" id="empty" hidden><b>По этим условиям требований нет</b><span>Измените запрос или сбросьте фильтры.</span><button type="button" class="btn" data-action="reset-filters">Сбросить фильтры</button></div>
     </div>
   </div>
 </main>
@@ -274,7 +290,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
   const records = DATA.records;
   const root = DATA.outline;
-  const state = { classes: new Set(), removed: new Set(), query: '', open: new Set([root.key]), active: root.key, focus: root.key };
+  // added — пункты оглавления, перетащенные в правую часть; пустой набор — правая часть пуста.
+  const state = { classes: new Set(), removed: new Set(), query: '', open: new Set([root.key]), added: new Set(), focus: root.key };
   const nodeAnchor = (node) => `node-${node.key}`;
   const recordAnchor = (record) => `record-${record.id}`;
   const NODES = [];
@@ -386,10 +403,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function treeNodeHtml(node, level) {
     const branch = node.children.length > 0;
     const expanded = state.open.has(node.key);
-    return `<div class="tree-node" role="treeitem" aria-level="${level}" aria-selected="${state.active === node.key}"${branch ? ` aria-expanded="${expanded}"` : ''}>
-      <div class="tree-row">
+    return `<div class="tree-node" role="treeitem" aria-level="${level}" aria-selected="${state.added.has(node.key)}"${branch ? ` aria-expanded="${expanded}"` : ''}>
+      <div class="tree-row" title="${esc(`${node.num} ${node.title}`)}">
         ${branch ? `<button type="button" class="twisty" tabindex="-1" data-toggle="${esc(node.key)}" aria-label="${expanded ? 'Свернуть' : 'Развернуть'}: ${esc(node.num)} ${esc(node.title)}">${expanded ? '▾' : '▸'}</button>` : '<span class="twisty-spacer" aria-hidden="true"></span>'}
-        <a class="tree-link" tabindex="${state.focus === node.key ? 0 : -1}" href="#${encodeURIComponent(nodeAnchor(node))}" data-node="${esc(node.key)}"><span class="tree-num">${esc(node.num)}</span>${esc(node.title)}</a>
+        <a class="tree-link" tabindex="${state.focus === node.key ? 0 : -1}" data-node="${esc(node.key)}"><span class="tree-num">${esc(node.num)}</span>${esc(node.title)}</a>
         <span class="tree-count">${COUNTS.get(node.key)}</span>
       </div>
       ${branch && expanded ? `<div class="tree-group" role="group">${node.children.map((child) => treeNodeHtml(child, level + 1)).join('')}</div>` : ''}
@@ -414,27 +431,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
   renderOutline();
 
+  // Оглавление: значок сворачивает или раскрывает ветку; клик по названию ничего не меняет — пункт добавляется перетаскиванием.
   outlineNode.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-toggle]');
-    if (toggle) {
-      const key = toggle.dataset.toggle;
-      if (state.open.has(key)) state.open.delete(key);
-      else state.open.add(key);
-      renderAndFocus(key);
-      return;
-    }
-    const link = event.target.closest('a[data-node]');
-    if (!link) return;
-    event.preventDefault();
-    const key = link.dataset.node;
-    state.active = key;
-    openBranch(key);
-    const target = document.getElementById(nodeAnchor(NODE_BY_KEY.get(key)));
-    if (target) {
-      location.hash = encodeURIComponent(target.id);
-      target.scrollIntoView({ block: 'start' });
-    }
-    // Переход по hash сбрасывает фокус на body; восстанавливаем его после навигации и прокрутки.
+    if (!toggle) return;
+    const key = toggle.dataset.toggle;
+    if (state.open.has(key)) state.open.delete(key);
+    else state.open.add(key);
     renderAndFocus(key);
   });
 
@@ -456,14 +459,113 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     } else if (event.key === 'ArrowLeft') {
       if (state.open.has(key) && node.children.length) state.open.delete(key);
       else next = PARENT.get(key);
-    } else if (event.key === ' ') {
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      link.click();
+      addNode(key);
       return;
     } else return;
     event.preventDefault();
     renderAndFocus(next ?? key);
   });
+
+  // Перетаскивание пункта в правую часть (и Enter с клавиатуры) добавляет его к показанным; клик мышью ничего не меняет.
+  // Пункт, который уже в правой части, повторным сбросом не дублируется.
+  function addNode(key) {
+    if (state.added.has(key)) return;
+    state.added.add(key);
+    openBranch(key);
+    renderAndFocus(key);
+    applyFilters();
+    document.getElementById(nodeAnchor(NODE_BY_KEY.get(key)))?.scrollIntoView({ block: 'start' });
+  }
+
+  // Перетаскивание пункта оглавления в правую часть. Клик по названию ничего не меняет: строка берётся левой кнопкой
+  // мыши, курсор становится «grabbing», у указателя появляется подсказка, правая часть обводится рамкой зоны сброса.
+  // Отпускание над правой частью добавляет пункт; отпускание мимо, Esc и потеря фокуса отменяют перетаскивание.
+  function initTreeDrag() {
+    const zone = $('.doc-pane');
+    const HINT_AWAY = 'Тяните в правую часть — там появится список пункта';
+    const HINT_OVER = 'Отпустите — в правой части появится список пункта';
+    let drag = null;
+
+    // Подсказка с названием пункта следует за указателем и не выходит за правый и нижний край окна.
+    const place = (event) => {
+      drag.box.style.left = `${Math.max(8, Math.min(event.clientX + 14, window.innerWidth - 340))}px`;
+      drag.box.style.top = `${Math.max(8, Math.min(event.clientY + 18, window.innerHeight - 96))}px`;
+    };
+
+    const stop = () => {
+      if (!drag) return;
+      drag.node.classList.remove('is-dragging');
+      drag.box.remove();
+      zone.classList.remove('is-drop-ready', 'is-drop-target');
+      document.body.classList.remove('tree-drag');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', stop);
+      document.removeEventListener('keydown', escape, true);
+      drag = null;
+    };
+
+    const escape = (event) => {
+      if (event.key === 'Escape') stop();
+    };
+
+    const move = (event) => {
+      // Название пункта и рамка зоны появляются после первых пикселей движения: нажатие без движения — это клик.
+      if (!drag.moved) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+        drag.moved = true;
+        drag.node.classList.add('is-dragging');
+        drag.ghost.hidden = false;
+        zone.classList.add('is-drop-ready');
+      }
+      const rect = zone.getBoundingClientRect();
+      const over = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (over !== drag.over) {
+        drag.over = over;
+        zone.classList.toggle('is-drop-target', over);
+        drag.hint.textContent = over ? HINT_OVER : HINT_AWAY;
+      }
+      place(event);
+    };
+
+    const drop = () => {
+      const { key, moved, over } = drag;
+      stop();
+      if (moved && over) addNode(key);
+    };
+
+    outlineNode.addEventListener('pointerdown', (event) => {
+      if (drag || event.button !== 0 || event.target.closest('[data-toggle]')) return;
+      const node = event.target.closest('.tree-node');
+      const row = node?.querySelector(':scope > .tree-row');
+      const link = row?.querySelector('[data-node]');
+      if (!link) return;
+      const box = document.createElement('div');
+      box.className = 'tree-drag-tip';
+      const ghost = document.createElement('div');
+      ghost.className = 'tree-drag-ghost';
+      ghost.textContent = `${row.title} · ${row.querySelector('.tree-count').textContent.trim()}`;
+      ghost.hidden = true;
+      const hint = document.createElement('div');
+      hint.className = 'tree-drag-hint';
+      hint.textContent = HINT_AWAY;
+      box.append(ghost, hint);
+      document.body.append(box);
+      drag = { key: link.dataset.node, node, x: event.clientX, y: event.clientY, moved: false, over: false, box, ghost, hint };
+      document.body.classList.add('tree-drag');
+      place(event);
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', drop);
+      window.addEventListener('pointercancel', stop);
+      window.addEventListener('blur', stop);
+      document.addEventListener('keydown', escape, true);
+    });
+  }
+
+  initTreeDrag();
 
   // Ручка занимает прежний зазор сетки; слушатели на окне не обрывают жест, когда указатель ушёл с неё.
   function initSplitter(handle, { pane, grid, prop, min, max }) {
@@ -529,26 +631,37 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
 
   const ARTICLES = records.map((record) => {
-    const node = NODE_BY_KEY.get(`${DATA.part.id}|${record.section}`);
+    const key = `${DATA.part.id}|${record.section}`;
+    const node = NODE_BY_KEY.get(key);
     return {
       record,
+      key,
       node: document.getElementById(recordAnchor(record)),
       text: fold([record.id, record.section, node?.num, node?.title, record.title, record.short, record.rule, record.quote, record.domain].join(' ')),
     };
   });
   const SECTIONS = [...documentNode.querySelectorAll('[data-section]')].reverse();
 
+  // Запись или пункт входят в правую часть, если их узел или один из его родителей добавлен перетаскиванием.
+  const inAdded = (key) => {
+    for (let current = key; current; current = PARENT.get(current)) if (state.added.has(current)) return true;
+    return false;
+  };
+
   function applyFilters() {
     const query = fold(state.query);
     let visible = 0;
     for (const item of ARTICLES) {
-      const show = !state.removed.has(item.record.id) && (!state.classes.size || state.classes.has(item.record.cls)) && (!query || item.text.includes(query));
+      const show = inAdded(item.key) && !state.removed.has(item.record.id) && (!state.classes.size || state.classes.has(item.record.cls)) && (!query || item.text.includes(query));
       item.node.hidden = !show;
       if (show) visible += 1;
     }
-    for (const section of SECTIONS) section.hidden = !section.querySelector('.requirement:not([hidden])');
-    documentNode.hidden = visible === 0;
-    $('#empty').hidden = visible !== 0;
+    for (const section of SECTIONS) section.hidden = !inAdded(section.dataset.section) || !section.querySelector('.requirement:not([hidden])');
+    // Пока ни один пункт не добавлен, вместо документа — поле для сброса; при фильтрах без совпадений — подсказка про фильтры.
+    const blank = state.added.size === 0;
+    documentNode.hidden = blank || visible === 0;
+    $('#drop-empty').hidden = !blank;
+    $('#empty').hidden = blank || visible !== 0;
     $('#result-count').textContent = `Показано ${visible} из ${records.length}`;
     for (const button of $('#class-filters').querySelectorAll('[data-class]')) {
       const cls = button.dataset.class;
@@ -617,11 +730,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   document.addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]');
     if (!action) return;
-    if (action.dataset.action === 'reset') {
+    if (action.dataset.action === 'reset' || action.dataset.action === 'reset-filters') {
       state.classes.clear();
       state.removed.clear();
       state.query = '';
       $('#search').value = '';
+      // «Сбросить» в панели фильтров очищает и правую часть; кнопка пустого списка возвращает только фильтры.
+      if (action.dataset.action === 'reset') {
+        state.added.clear();
+        renderOutline();
+      }
       applyFilters();
       return;
     }
@@ -675,10 +793,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const key = NODE_BY_HASH.get(location.hash.slice(1));
     if (!key) return;
     const restoreFocus = outlineNode.contains(document.activeElement);
-    state.active = key;
+    // Ссылка на пункт главы показывает его список в правой части, как перетаскивание.
+    state.added.add(key);
     state.focus = key;
     openBranch(key);
     renderOutline();
+    applyFilters();
     if (restoreFocus) focusNode(key);
   }
   window.addEventListener('hashchange', syncHash);
