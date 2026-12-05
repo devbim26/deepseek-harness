@@ -50,12 +50,11 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 /* Шапка документа: слайдер глав. */
 .document-header { margin-top: var(--s2); }
 .chapter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.chapter-nav { display: flex; align-items: center; gap: var(--s2); }
 .chapter-pos { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.slide-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); box-shadow: var(--shadow); cursor: pointer; }
+.slide-btn { position: absolute; top: 50%; z-index: 2; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); box-shadow: 0 4px 12px rgba(15, 27, 45, .16); cursor: pointer; transform: translateY(-50%); }
 .slide-btn svg { width: 18px; height: 18px; }
 .slide-btn:disabled { opacity: .35; cursor: default; }
-.chapter-slider { margin-top: var(--s3); }
+.chapter-slider { position: relative; margin-top: var(--s3); }
 .chapter-track { display: flex; gap: var(--s4); overflow-x: auto; padding: 2px 0 var(--s3); scroll-snap-type: x mandatory; scrollbar-width: none; }
 .chapter-track::-webkit-scrollbar { display: none; }
 .chapter-card { display: grid; flex: 0 0 clamp(320px, 64vw, 1040px); grid-template-columns: minmax(150px, 22%) minmax(0, 1fr); min-height: 232px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; scroll-snap-align: start; transition: border-color .2s ease, box-shadow .2s ease; }
@@ -291,7 +290,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .chapter-body { gap: var(--s2); padding: var(--s4); }
   .chapter-title { font-size: 22px; }
   .chapter-metric b { font-size: 22px; }
-  .chapter-pos { display: none; }
+  .slide-btn { top: 38px; }
   .search { max-width: none; flex-basis: 100%; }
   .count { order: 3; }
   .btn-ghost { margin-left: 0; }
@@ -329,18 +328,16 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   <section class="document-header" data-od-id="document-header">
     <div class="chapter-head">
       <p class="eyebrow" id="revision-label"></p>
-      <div class="chapter-nav">
-        <span class="chapter-pos" id="chapter-pos" aria-hidden="true"></span>
-        <button type="button" class="slide-btn" id="chapter-prev" aria-label="Предыдущая глава">
-          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-5 5 5 5"/></svg>
-        </button>
-        <button type="button" class="slide-btn" id="chapter-next" aria-label="Следующая глава">
-          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>
-        </button>
-      </div>
+      <span class="chapter-pos" id="chapter-pos" aria-hidden="true"></span>
     </div>
     <div class="chapter-slider">
+      <button type="button" class="slide-btn slide-prev" id="chapter-prev" aria-label="Предыдущая глава">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-5 5 5 5"/></svg>
+      </button>
       <div class="chapter-track" id="chapter-track" role="region" aria-roledescription="карусель" aria-label="Главы ТЗ"></div>
+      <button type="button" class="slide-btn slide-next" id="chapter-next" aria-label="Следующая глава">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
     </div>
     <p class="visually-hidden" id="chapter-live" aria-live="polite"></p>
   </section>
@@ -1180,6 +1177,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   const chapterTrack = $('#chapter-track');
+  const chapterSlider = $('.chapter-slider');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const chapterIndex = () => CHAPTERS.findIndex((chapter) => chapter.part.id === activePartId);
 
@@ -1195,6 +1193,22 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     $('#chapter-pos').textContent = `${index + 1} / ${CHAPTERS.length}`;
     $('#chapter-prev').disabled = index === 0;
     $('#chapter-next').disabled = index === CHAPTERS.length - 1;
+    positionChapterArrows();
+  }
+
+  // Левая стрелка стоит у левого края активной карточки, правая — у правого края видимой полосы.
+  function positionChapterArrows() {
+    const card = chapterTrack.querySelector(`.chapter-card[data-part="${CSS.escape(activePartId)}"]`);
+    if (!card) return;
+    const slider = chapterSlider.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    const prev = $('#chapter-prev');
+    const next = $('#chapter-next');
+    const width = prev.offsetWidth;
+    const inset = 12;
+    const clamp = (value) => Math.max(0, Math.min(value, slider.width - width));
+    prev.style.left = `${clamp(rect.left - slider.left + inset)}px`;
+    next.style.left = `${clamp(slider.width - width - inset)}px`;
   }
 
   // Прокрутка к активной карточке: начало карточки встаёт к левому краю полосы, следующая остаётся видимой.
@@ -1249,6 +1263,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     });
     let settle = 0;
     chapterTrack.addEventListener('scroll', () => {
+      positionChapterArrows();
       clearTimeout(settle);
       settle = window.setTimeout(() => {
         const middle = chapterTrack.scrollLeft + chapterTrack.clientWidth / 2;
@@ -1434,8 +1449,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   initChapterSlider();
   loadChapter(DATA.defaultPart);
   syncHash();
+  window.addEventListener('resize', positionChapterArrows);
   // Ссылка на пункт другой главы открывает её слайд после раскладки: до неё ширина полосы ещё нулевая.
-  window.addEventListener('load', () => scrollChapterCard(false), { once: true });
+  window.addEventListener('load', () => {
+    scrollChapterCard(false);
+    positionChapterArrows();
+  }, { once: true });
 })();
 </script>
 </body>
