@@ -46,6 +46,9 @@ a { color: inherit; }
 .page-nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
 .page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
 .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-strong); }
+/* Заглавие страницы над главой крупнее подписи экрана на широком окне — те же пороги, что у «Обзора». */
+@media (min-width: 1280px) { #revision-label { font-size: 15px; } }
+@media (min-width: 1440px) { #revision-label { font-size: 16px; } }
 h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
 /* Шапка документа: слайдер глав. */
 .document-header { margin-top: var(--s2); }
@@ -779,7 +782,8 @@ const DATA = {"revision":{"n":5,"name":"ТЗ по жилым домам","date":
     </article>`;
   }
 
-  $('#revision-label').textContent = `${DATA.revision.name} · ревизия ${DATA.revision.n} от ${DATA.revision.date}`;
+  // Заглавие страницы над главой: «Система контроля проектной документации согласно ТЗ (rev5 от 06.08.2026)».
+  $('#revision-label').textContent = `Система контроля проектной документации согласно ТЗ (rev${DATA.revision.n} от ${DATA.revision.date})`;
 
   function cropsHtml(result) {
     if (!result?.crops.length) return '';

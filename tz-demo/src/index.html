@@ -115,6 +115,10 @@ main { flex: 1; min-height: 0; overflow: hidden; }
 .muted { color: var(--ink-3); }
 .note { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
 .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
+/* Заглавие страницы над заголовком «Обзора» крупнее подписи экрана на широком окне: 15 px помещается
+   в колонку уже с 1280 px, 16 px — с 1440 px. */
+@media (min-width: 1280px) { #overview-eyebrow { font-size: 15px; } }
+@media (min-width: 1440px) { #overview-eyebrow { font-size: 16px; } }
 .screen-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); }
 .screen-head .desc { margin-top: var(--s1); color: var(--ink-2); max-width: 84ch; }
 .keyhint { flex: none; padding: var(--s1) 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
@@ -1300,8 +1304,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   // Выбранная ревизия ТЗ: позиция в DATA.tzRevisions.
   const revision = () => tzRevisions[state.tz];
-  // Надпись ревизии над заголовком «Обзора»: «ТЗ по жилым домам · ревизия 5 от 06.08.2026».
-  const revisionLabel = (rev) => `${rev.name} · ревизия ${rev.n} от ${rev.date}`;
+  // Заглавие страницы над заголовком «Обзора»: «Система контроля проектной документации согласно ТЗ (rev5 от 06.08.2026)».
+  const overviewTitle = (rev) => `Система контроля проектной документации согласно ТЗ (rev${rev.n} от ${rev.date})`;
   // Надпись варианта списка «ТЗ»: «Ревизия 5 от 06.08.2026».
   const revisionOption = (rev) => `Ревизия ${rev.n} от ${rev.date}`;
   // Надпись экрана: «ТЗ ревизия 5».
@@ -1384,7 +1388,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   function renderOverview() {
     const rev = revision();
-    $('#overview-eyebrow').textContent = revisionLabel(rev);
+    $('#overview-eyebrow').textContent = overviewTitle(rev);
     $('#source-line').textContent = sourceLine(rev);
     $('#kpis').innerHTML = [
       { value: rev.pages, label: 'страниц в ТЗ' },
