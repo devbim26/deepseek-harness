@@ -40,7 +40,9 @@ a { color: inherit; }
 .brand-name { font-weight: 500; font-size: 17px; }
 .brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
 .brand-product { color: var(--ink-2); font-size: 14px; }
-.demo-badge { margin-left: auto; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.page-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border-radius: 999px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.page-nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
 .page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
 .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-strong); }
 h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
@@ -87,7 +89,7 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .tree-link { flex: 1; min-width: 0; padding: 5px 2px; color: var(--ink-2); font-size: 13px; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere; }
 .tree-node[aria-selected="true"] > .tree-row .tree-link { color: var(--accent-strong); font-weight: 500; }
 .tree-num { margin-right: 4px; font-weight: 500; }
-.tree-count { flex: none; padding-right: 6px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tree-count { flex: none; padding-right: 6px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .document { min-width: 0; display: grid; gap: var(--s4); scroll-margin-top: 80px; }
 /* Правая часть — зона сброса: занимает видимую колонку под шапкой и обводится рамкой при перетаскивании. */
 .doc-pane { min-height: calc(100vh - 96px); border-radius: var(--radius); }
@@ -99,7 +101,8 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .section-head h3 { font-size: 18px; line-height: 1.35; }
 .section-head h4 { font-size: 16px; line-height: 1.4; }
 .section-num { color: var(--accent-strong); font-weight: 500; }
-.section-count { flex: none; color: var(--ink-3); font-size: 12px; }
+.section-count { flex: none; color: var(--ink-2); font-size: 12px; }
+.count-configured { color: var(--accent-strong); font-weight: 500; }
 .doc-children { display: grid; gap: var(--s2); margin-left: var(--s4); }
 .requirements { display: grid; gap: var(--s2); }
 .requirement { overflow: hidden; scroll-margin-top: 80px; }
@@ -122,6 +125,7 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .verdict-pass { background: var(--pass-bg); color: var(--pass-ink); }
 .verdict-fail { background: var(--fail-bg); color: var(--fail-ink); }
 .verdict-na { background: var(--na-bg); color: var(--na-ink); }
+.verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
 .verdict-nd { border: 1px dashed var(--line-strong); background: var(--surface); color: var(--ink-3); }
 .req-proof { border-top: 1px solid var(--accent); background: var(--accent-tint); }
 .req-proof-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); width: 100%; padding: var(--s2) var(--s4); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -142,11 +146,17 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
 .req-answer { display: grid; gap: var(--s3); color: var(--ink-2); font-size: 15px; line-height: 1.55; }
 .req-answer b { color: var(--ink); font-weight: 500; }
-.req-answer-label { display: block; margin-bottom: var(--s1); color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-label { display: block; margin-bottom: var(--s1); color: var(--ink-2); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .req-original { line-height: 1.55; overflow-wrap: anywhere; }
 .req-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); color: var(--ink-2); font-size: 12px; }
-.req-note { color: var(--ink-2); font-size: 13px; }
+.req-note { color: var(--ink-2); font-size: 15px; }
+.req-answer-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.req-crops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--s3); }
+.req-crops figure { margin: 0; display: grid; gap: var(--s1); }
+.req-crops img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.req-crops figcaption { color: var(--ink-2); font-size: 13px; }
+.req-crops figcaption span { display: block; color: var(--ink-3); }
 .report-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
 .report-dialog::backdrop { background: rgba(15, 27, 45, .35); }
 .report-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
@@ -163,6 +173,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .template-note { max-width: 720px; margin: 48px auto; padding: var(--s5); }
 .template-note p + p { margin-top: var(--s3); }
 @media (hover: hover) {
+  .page-nav a:hover { background: var(--bg); color: var(--accent-strong); }
   .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
   .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
   .btn-primary:hover { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
@@ -185,7 +196,6 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .topbar { padding: 0 var(--s4); gap: var(--s3); }
   .brand-name { font-size: 15px; }
   .brand-product, .brand-sep { display: none; }
-  .demo-badge { padding-inline: var(--s2); }
   .page { padding: var(--s4) var(--s3) 32px; }
   .search { max-width: none; flex-basis: 100%; }
   .count { order: 3; }
@@ -204,18 +214,22 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .report-content dl { grid-template-columns: minmax(0, 1fr); gap: 0 var(--s2); }
   .report-content dd { margin-bottom: var(--s2); }
 }
+@media (max-width: 520px) {
+  .brand-name { display: none; }
+  .page-nav { gap: var(--s1); }
+}
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
-  <span class="demo-badge">Структурированное ТЗ</span>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Отчёты</a></nav>
 </header>
 <main class="page">
   <section aria-labelledby="part-title" data-od-id="document-header">
     <p class="eyebrow" id="revision-label"></p>
     <h1 id="part-title"></h1>
-    <p class="lead">Сначала — нормализованная формулировка и правило проверки. Дословная формулировка исходного ТЗ раскрывается у каждого требования.</p>
+    <p class="lead">Сначала — нормализованная формулировка и правило проверки. Дословная формулировка исходного ТЗ раскрывается у каждого требования. В правую часть переносятся только настроенные проверки.</p>
     <p class="summary" id="part-summary"></p>
   </section>
   <div class="panel toolbar" aria-label="Поиск и фильтры" data-od-id="document-filters">
@@ -232,7 +246,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     <aside class="panel outline" id="outline" aria-label="Оглавление Главы 1" data-od-id="document-outline">
       <div class="outline-title">Оглавление главы</div>
       <div class="outline-hints">
-        <div class="outline-hint">Перетащите пункт в правую часть — появится его список.</div>
+        <div class="outline-hint">Перетащите пункт в правую часть — появятся его настроенные проверки.</div>
         <div class="outline-hint">Enter — добавить с клавиатуры. Стрелки ↑ ↓ ← → работают в дереве.</div>
       </div>
       <div id="outline-tree" role="tree" aria-label="Пункты Главы 1" aria-multiselectable="true"></div>
@@ -240,13 +254,14 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     <div class="split" id="split-outline" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="outline" aria-label="Ширина оглавления" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
     <div class="doc-pane" data-od-id="document-content">
       <div class="document" id="document"></div>
-      <div class="panel empty-state" id="drop-empty"><b>В правой части пока нет ни одной группы</b><span>Перетащите пункт из оглавления сюда — появится его список требований.</span></div>
+      <div class="panel empty-state" id="drop-empty"><b>В правой части пока нет ни одной группы</b><span>Перетащите пункт из оглавления сюда — появятся его настроенные проверки.</span></div>
+      <div class="panel empty-state" id="empty-unconfigured" hidden><b>В выбранных пунктах нет настроенных проверок</b><span>Число в скобках у пункта показывает, сколько проверок в нём настроено.</span><button type="button" class="btn" data-action="reset">Очистить правую часть</button></div>
       <div class="panel empty-state" id="empty" hidden><b>По этим условиям требований нет</b><span>Измените запрос или сбросьте фильтры.</span><button type="button" class="btn" data-action="reset-filters">Сбросить фильтры</button></div>
     </div>
   </div>
 </main>
 <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
-  <div class="report-head"><h2 id="report-title">Демо-отчёт</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
+  <div class="report-head"><h2 id="report-title">Отчёт проверки</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
   <div class="report-body report-content" id="report-body"></div>
 </dialog>
 <script>
@@ -280,15 +295,21 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const SEVERITY = { blocking: 'Обязательное', recommended: 'Рекомендательное', approval: 'Согласование' };
   const VERDICTS = {
     pass: { label: 'Соответствует', tone: 'pass' },
+    partial: { label: 'Соответствует частично', tone: 'partial' },
     fail: { label: 'Не соответствует', tone: 'fail' },
     na: { label: 'Неприменимо', tone: 'na' },
-    nd: { label: 'Нет данных', tone: 'nd' },
+    nd: { label: 'Не проверено', tone: 'nd' },
   };
+  // Запись настроена, но подтверждённого результата ещё нет.
+  const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
+  const statusOf = (record) => (record.result ? VERDICTS[record.result.verdict] : PENDING);
   const CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
   const records = DATA.records;
+  // В правую часть переносятся только настроенные проверки: у ненастроенной записи нет задачи агента.
+  const configured = records.filter((record) => record.configured);
   const root = DATA.outline;
   // added — пункты оглавления, перетащенные в правую часть; пустой набор — правая часть пуста.
   const state = { classes: new Set(), removed: new Set(), query: '', open: new Set([root.key]), added: new Set(), focus: root.key };
@@ -297,10 +318,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const NODES = [];
   const NODE_BY_KEY = new Map();
   const PARENT = new Map();
-  const COUNTS = new Map();
   const OWN = new Map();
 
-  for (const record of records) {
+  for (const record of configured) {
     const key = `${DATA.part.id}|${record.section}`;
     if (!OWN.has(key)) OWN.set(key, []);
     OWN.get(key).push(record);
@@ -311,13 +331,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     PARENT.set(node.key, parent);
     for (const child of node.children) indexTree(child, node.key);
   }
-  function countTree(node) {
-    const count = (OWN.get(node.key)?.length ?? 0) + node.children.reduce((sum, child) => sum + countTree(child), 0);
-    COUNTS.set(node.key, count);
-    return count;
-  }
   indexTree(root);
-  countTree(root);
+  // Счётчики «всего (настроено)» считает сборка по всему поддереву узла; страница их только показывает.
+  const COUNTS = new Map(Object.entries(DATA.counts));
+  const countHtml = (key) => `${COUNTS.get(key).total} <span class="count-configured">(${COUNTS.get(key).configured})</span>`;
+  const COUNT_TITLE = 'Всего требований (с настройкой проверки)';
   const NODE_BY_HASH = new Map(NODES.flatMap((node) => {
     const id = nodeAnchor(node);
     return [[id, node.key], [encodeURIComponent(id), node.key]];
@@ -333,53 +351,61 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   $('#class-filters').innerHTML = [
     '<button type="button" class="chip" data-class="" aria-pressed="true">Все</button>',
     ...CLASS_ORDER.map((cls) => {
-      const count = records.filter((record) => record.cls === cls).length;
+      const count = configured.filter((record) => record.cls === cls).length;
       return `<button type="button" class="chip" data-class="${cls}" aria-pressed="false">${cls} · ${CLASSES[cls].short}<small>${count}</small></button>`;
     }),
   ].join('');
 
+  function cropsHtml(result) {
+    if (!result?.crops.length) return '';
+    return `<div class="req-crops">${result.crops.map((crop) => `<figure><img src="${esc(crop.image)}" alt="${esc(crop.caption)}" loading="lazy"><figcaption>${esc(crop.caption)}<span>${esc(crop.source)}</span></figcaption></figure>`).join('')}</div>`;
+  }
+
   function recordHtml(record) {
     const cls = CLASSES[record.cls];
-    const demo = record.demo;
-    const verdict = VERDICTS[demo?.verdict ?? 'nd'];
+    const result = record.result;
+    const status = statusOf(record);
     const resultId = `result-${record.id}`;
     const proofId = `proof-${record.id}`;
-    const fact = demo
-      ? `<b>${esc(demo.fact)}</b><span class="req-proof-source"> · ${esc(demo.evidence)}</span>`
-      : '<b>Демонстрационный результат не задан</b>';
+    const fact = result
+      ? `<b>${esc(result.fact)}</b><span class="req-proof-source"> · ${esc(result.evidence)}</span>`
+      : `<b>${status.text}</b>`;
     return `<article class="panel requirement" id="${esc(recordAnchor(record))}" data-record="${esc(record.id)}">
       <div class="req-line">
         <div class="req-head"><span class="detail-id">${esc(record.id)}</span><span class="req-severity">${esc(SEVERITY[record.severity])}</span>${record.approval ? '<span class="tag approval">Требует согласования</span>' : ''}</div>
         <p class="req-title">${esc(record.short)}</p>
         <div class="req-actions">
-          <button type="button" class="btn btn-sm btn-primary" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" title="Показать записанный демонстрационный результат">Проверить</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" title="Показать состояние или сохранённый результат проверки">Проверить</button>
           <button type="button" class="btn btn-sm btn-trash" data-action="remove" data-id="${esc(record.id)}" aria-label="Скрыть требование ${esc(record.id)} до сброса" title="Скрыть требование до сброса">${TRASH_ICON}</button>
         </div>
       </div>
       <div class="req-proof" id="${esc(resultId)}" hidden>
         <button type="button" class="req-proof-head" data-action="toggle-proof" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(proofId)}">
-          <span class="req-proof-agent"><small>Демо-результат</small><b>Проверки ТЗ</b></span>
+          <span class="req-proof-agent"><small>${result ? 'Результат проверки' : 'Состояние проверки'}</small><b>Проверки ТЗ</b></span>
           <span class="req-proof-fact">${fact}</span>
-          <span class="verdict verdict-${verdict.tone}">${verdict.label}</span>
+          <span class="verdict verdict-${status.tone}">${status.label}</span>
           <span class="req-proof-more"><span data-proof-label>Подробнее</span>${CHEVRON_ICON}</span>
           ${CHEVRON_ICON}
         </button>
         <div class="req-proof-region" id="${esc(proofId)}" hidden>
-          <div class="req-toolbar">
+          ${result ? `<div class="req-toolbar">
             <button type="button" class="btn btn-sm" data-action="show-report" data-id="${esc(record.id)}">Показать отчёт</button>
             <span class="req-toolbar-end">
               <button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}">${OPEN_ICON}<span>Открыть отчёт</span></button>
               <button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать отчёт</span></button>
             </span>
-          </div>
+          </div>` : ''}
           <div class="req-answer">
             <small>Детали проверки</small>
-            <p><b>${verdict.label}</b></p>
+            <p><b>${status.label}</b></p>
             <p>${fact}</p>
+            ${result ? `<p><span class="req-answer-label">Ответ агента</span><span class="req-answer-text">${esc(result.answer)}</span></p>
+            <p class="req-note">Задание агента: ${esc(result.jobId)}</p>` : ''}
             <p><span class="req-answer-label">Правило</span><code>${esc(record.rule)}</code></p>
             <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
             <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
-            ${demo?.note ? `<p class="req-note">${esc(demo.note)}</p>` : ''}
+            ${result?.note ? `<p class="req-note">${esc(result.note)}</p>` : ''}
+            ${cropsHtml(result)}
           </div>
         </div>
       </div>
@@ -390,7 +416,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const tag = depth === 0 ? 'h2' : depth === 1 ? 'h3' : 'h4';
     const own = OWN.get(node.key) ?? [];
     return `<section class="doc-section" id="${esc(nodeAnchor(node))}" data-section="${esc(node.key)}" data-od-id="${esc(node.key)}">
-      <div class="section-head"><${tag}><span class="section-num">${esc(node.num)}</span> ${esc(node.title)}</${tag}><span class="section-count">${COUNTS.get(node.key)}</span></div>
+      <div class="section-head"><${tag}><span class="section-num">${esc(node.num)}</span> ${esc(node.title)}</${tag}><span class="section-count" title="${COUNT_TITLE}">${countHtml(node.key)}</span></div>
       ${own.length ? `<div class="requirements">${own.map(recordHtml).join('')}</div>` : ''}
       ${node.children.length ? `<div class="doc-children">${node.children.map((child) => sectionHtml(child, depth + 1)).join('')}</div>` : ''}
     </section>`;
@@ -407,7 +433,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="tree-row" title="${esc(`${node.num} ${node.title}`)}">
         ${branch ? `<button type="button" class="twisty" tabindex="-1" data-toggle="${esc(node.key)}" aria-label="${expanded ? 'Свернуть' : 'Развернуть'}: ${esc(node.num)} ${esc(node.title)}">${expanded ? '▾' : '▸'}</button>` : '<span class="twisty-spacer" aria-hidden="true"></span>'}
         <a class="tree-link" tabindex="${state.focus === node.key ? 0 : -1}" data-node="${esc(node.key)}"><span class="tree-num">${esc(node.num)}</span>${esc(node.title)}</a>
-        <span class="tree-count">${COUNTS.get(node.key)}</span>
+        <span class="tree-count" title="${COUNT_TITLE}">${countHtml(node.key)}</span>
       </div>
       ${branch && expanded ? `<div class="tree-group" role="group">${node.children.map((child) => treeNodeHtml(child, level + 1)).join('')}</div>` : ''}
     </div>`;
@@ -630,7 +656,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     max: () => Math.min(560, $('.layout').clientWidth - 16 - 480),
   });
 
-  const ARTICLES = records.map((record) => {
+  const ARTICLES = configured.map((record) => {
     const key = `${DATA.part.id}|${record.section}`;
     const node = NODE_BY_KEY.get(key);
     return {
@@ -656,13 +682,22 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       item.node.hidden = !show;
       if (show) visible += 1;
     }
-    for (const section of SECTIONS) section.hidden = !inAdded(section.dataset.section) || !section.querySelector('.requirement:not([hidden])');
-    // Пока ни один пункт не добавлен, вместо документа — поле для сброса; при фильтрах без совпадений — подсказка про фильтры.
+    // Раздел виден, если добавлен сам или добавлен один из его вложенных пунктов: скрытый родитель прятал бы добавленный пункт.
+    const shown = new Set();
+    for (const section of SECTIONS) {
+      const hasShownChild = [...section.querySelectorAll(':scope > .doc-children > [data-section]')].some((child) => shown.has(child.dataset.section));
+      const show = hasShownChild || (inAdded(section.dataset.section) && Boolean(section.querySelector('.requirement:not([hidden])')));
+      section.hidden = !show;
+      if (show) shown.add(section.dataset.section);
+    }
+    // Пока ни один пункт не добавлен, вместо документа — поле для сброса; в добавленных пунктах без настроенных проверок — подсказка об этом; при фильтрах без совпадений — подсказка про фильтры.
     const blank = state.added.size === 0;
+    const addedConfigured = ARTICLES.filter((item) => inAdded(item.key)).length;
     documentNode.hidden = blank || visible === 0;
     $('#drop-empty').hidden = !blank;
-    $('#empty').hidden = blank || visible !== 0;
-    $('#result-count').textContent = `Показано ${visible} из ${records.length}`;
+    $('#empty-unconfigured').hidden = blank || addedConfigured !== 0;
+    $('#empty').hidden = blank || addedConfigured === 0 || visible !== 0;
+    $('#result-count').textContent = `Показано ${visible} из ${configured.length}`;
     for (const button of $('#class-filters').querySelectorAll('[data-class]')) {
       const cls = button.dataset.class;
       button.setAttribute('aria-pressed', String(cls ? state.classes.has(cls) : state.classes.size === 0));
@@ -683,21 +718,26 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     applyFilters();
   });
   function reportContent(record) {
-    const verdict = VERDICTS[record.demo?.verdict ?? 'nd'];
+    const result = record.result;
+    const status = statusOf(record);
     return `<h3>${esc(record.short)}</h3><dl>
       <dt>ID</dt><dd>${esc(record.id)}</dd>
-      <dt>Вердикт</dt><dd>${verdict.label} · демонстрационные данные</dd>
-      <dt>Факт</dt><dd>${esc(record.demo?.fact ?? 'Демонстрационный результат не задан')}</dd>
-      <dt>Источник факта</dt><dd>${esc(record.demo?.evidence ?? '—')}</dd>
+      <dt>Вердикт</dt><dd>${status.label}</dd>
+      <dt>Факт</dt><dd>${esc(result?.fact ?? status.text)}</dd>
+      <dt>Источник факта</dt><dd>${esc(result?.evidence ?? '—')}</dd>
+      <dt>Задание агента</dt><dd>${esc(result?.jobId ?? '—')}</dd>
       <dt>Требование</dt><dd>п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</dd>
       <dt>Правило</dt><dd><code>${esc(record.rule)}</code></dd>
       <dt>Дословно в ТЗ</dt><dd>«${esc(record.quote)}»</dd>
-      ${record.demo?.note ? `<dt>Примечание</dt><dd>${esc(record.demo.note)}</dd>` : ''}
-    </dl>`;
+      ${result?.note ? `<dt>Примечание</dt><dd>${esc(result.note)}</dd>` : ''}
+    </dl>
+    <h3>Ответ агента</h3>
+    <p class="req-answer-text">${esc(result?.answer ?? 'Ответ агента ещё не получен')}</p>
+    ${cropsHtml(result)}`;
   }
 
   function reportDocument(record) {
-    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Демо-отчёт · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Демо-отчёт · ${esc(record.id)}</h1><p>Сформирован локально из демонстрационных данных structured-страницы; это не отчёт агента.</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.req-answer-text{white-space:pre-wrap;overflow-wrap:anywhere}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${record.result ? `Сформирован локально из сохранённого ответа агента (задание ${esc(record.result.jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
   }
 
   const reportUrls = new Set();
@@ -711,7 +751,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
 
   function showReport(record) {
-    $('#report-title').textContent = `Демо-отчёт · ${record.id}`;
+    $('#report-title').textContent = `Отчёт проверки · ${record.id}`;
     $('#report-body').innerHTML = reportContent(record);
     $('#report-dialog').showModal();
   }
@@ -763,7 +803,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (action.dataset.action === 'download-report') {
       const link = document.createElement('a');
       link.href = reportUrl(record);
-      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_демо-отчёт.html`;
+      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_отчёт-проверки.html`;
       document.body.append(link);
       link.click();
       link.remove();
