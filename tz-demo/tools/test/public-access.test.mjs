@@ -173,3 +173,15 @@ test('чужое имя хоста проходит мимо замка и от�
   const page = await raw(base, { host: `evil.example:${port}` });
   assert.equal(page.status, 200);
 });
+
+test('статический PDF прогона отдаётся для просмотра и сохраняет сигнатуру', async (t) => {
+  const { base } = await startDemo(t);
+  const directory = '2026-11-26-7.3-demo';
+  const name = '01_Протокол_прогона_Дом-7.3.pdf';
+  const path = `/runs/${encodeURIComponent(directory)}/${encodeURIComponent(name)}`;
+  const response = await fetch(`${base}${path}`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/pdf');
+  const body = Buffer.from(await response.arrayBuffer());
+  assert.equal(body.subarray(0, 4).toString('latin1'), '%PDF');
+});
