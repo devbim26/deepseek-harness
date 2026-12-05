@@ -38,15 +38,37 @@ const readJson = (path, label) => {
   }
 };
 
-function pdfSignature(path) {
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function headBytes(path, length) {
   const descriptor = openSync(path, 'r');
   try {
-    const head = Buffer.alloc(4);
-    const read = readSync(descriptor, head, 0, 4, 0);
-    return head.subarray(0, read).toString('latin1');
+    const head = Buffer.alloc(length);
+    const read = readSync(descriptor, head, 0, length, 0);
+    return head.subarray(0, read);
   } finally {
     closeSync(descriptor);
   }
+}
+
+function pdfSignature(path) {
+  return headBytes(path, 4).toString('latin1');
+}
+
+// Вырезки прогона: PNG из каталога crops; страница ссылается на файлы и грузит их при раскрытии проверки.
+function collectCrops(runDir, directory) {
+  const cropsDir = resolve(runDir, 'crops');
+  if (!existsSync(cropsDir)) return {};
+  const crops = {};
+  for (const entry of readdirSync(cropsDir, { withFileTypes: true })) {
+    if (!entry.name.endsWith('.png')) continue;
+    const path = resolve(cropsDir, entry.name);
+    const info = statSync(path);
+    if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: ${entry.name} не является обычным файлом`);
+    if (!headBytes(path, 8).equals(PNG_SIGNATURE)) throw new Error(`Реестр отчётов: прогон ${directory}: ${entry.name} не начинается с сигнатуры PNG`);
+    crops[entry.name.slice(0, -4)] = { size: info.size, signature: 'PNG' };
+  }
+  return crops;
 }
 
 function collectReports() {
@@ -68,7 +90,7 @@ function collectReports() {
       if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: ${name} не является обычным файлом`);
       files[name] = { size: info.size, signature: pdfSignature(path) };
     }
-    inputs.push({ directory, data, files });
+    inputs.push({ directory, data, files, crops: collectCrops(runDir, directory) });
   }
   return inputs;
 }

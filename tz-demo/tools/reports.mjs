@@ -27,8 +27,12 @@ function validateRun(data, directory) {
   if (!object(run.outputs)) fail(`${label}: нет объекта run.outputs`);
   if (!Array.isArray(run.statuses) || !run.statuses.length || run.statuses.some((status) => typeof status !== 'string' || !status.trim()) || new Set(run.statuses).size !== run.statuses.length) fail(`${label}: run.statuses должен быть непустым списком уникальных строк`);
   if (!Array.isArray(data.checks) || !data.checks.length) fail(`${label}: checks должен быть непустым массивом`);
+  const ids = new Set();
   for (const [index, check] of data.checks.entries()) {
     if (!object(check) || !run.statuses.includes(check.status)) fail(`${label}: проверка ${index + 1} имеет неизвестный status ${check?.status}`);
+    if (typeof check.id !== 'string' || !check.id.trim()) fail(`${label}: проверка ${index + 1} имеет пустой или нетекстовый id`);
+    if (ids.has(check.id)) fail(`${label}: id проверки ${check.id} повторяется`);
+    ids.add(check.id);
   }
   return { run, checks: data.checks };
 }
@@ -62,6 +66,45 @@ export function reportOutputFiles(data, directory) {
   return outputFiles(run, `прогон ${directory}`);
 }
 
+/** Возвращает дату последнего прогона, в котором упоминается запись реестра.
+ * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
+ * @returns {Map<string, string>} Даты в формате ДД.ММ.ГГГГ по идентификаторам записей.
+ */
+export function lastCheckDates(inputs) {
+  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
+  const latest = new Map();
+  for (const input of inputs) {
+    const { directory, data } = object(input) ? input : {};
+    const label = `прогон ${directory ?? '?'}`;
+    const { run, checks } = validateRun(data, directory);
+    const order = dateOrder(run.date, label);
+    for (const check of checks) {
+      for (const item of checkRegistry(check, label)) {
+        const current = latest.get(item.id);
+        if (!current || order > current.order) latest.set(item.id, { order, date: run.date });
+      }
+    }
+  }
+  return new Map([...latest].map(([id, { date }]) => [id, date]));
+}
+
+/** Проверяет и проецирует ссылки проверки на записи реестра.
+ * @param {object} check Проверка из checks.json.
+ * @param {string} label Метка прогона для сообщений.
+ * @returns {Array<{id: string, quote: string}>} Ссылки с дословными цитатами.
+ */
+function checkRegistry(check, label) {
+  const value = check.registry;
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) fail(`${label}: проверка ${check.id} имеет некорректный registry`);
+  return value.map((item) => {
+    if (!object(item) || typeof item.id !== 'string' || !item.id) fail(`${label}: проверка ${check.id} имеет некорректную ссылку реестра`);
+    const quote = item.quote;
+    if (quote !== undefined && typeof quote !== 'string') fail(`${label}: проверка ${check.id} имеет нетекстовую цитату реестра`);
+    return { id: item.id, quote: quote ?? '' };
+  });
+}
+
 function validateContext(context) {
   const registry = context?.registry ?? [];
   const configuredIds = context?.configuredIds ?? [];
@@ -79,8 +122,7 @@ function summaryOf(checks, context, label) {
   const { byId, configuredIds } = context;
   const checked = new Set();
   for (const check of checks) {
-    for (const item of check.registry ?? []) {
-      if (!object(item) || typeof item.id !== 'string') fail(`${label}: проверка ${check.id ?? '?'} имеет некорректную ссылку реестра`);
+    for (const item of checkRegistry(check, label)) {
       if (byId.size > 0 && !byId.has(item.id)) fail(`${label}: проверка ${check.id ?? '?'} ссылается на запись ${item.id}, которой нет в реестре`);
       if (byId.has(item.id)) checked.add(item.id);
     }
@@ -101,7 +143,7 @@ function summaryOf(checks, context, label) {
   }
   const classes = new Map();
   for (const check of checks) {
-    const labels = new Set((check.registry ?? []).map((item) => byId.get(item.id)?.cls).filter((cls) => typeof cls === 'string' && cls));
+    const labels = new Set(checkRegistry(check, label).map((item) => byId.get(item.id)?.cls).filter((cls) => typeof cls === 'string' && cls));
     for (const cls of labels) {
       if (!classes.has(cls)) classes.set(cls, { cls, total: 0, pass: 0, fail: 0, partial: 0, unchecked: 0 });
       const row = classes.get(cls);
@@ -117,7 +159,7 @@ function summaryOf(checks, context, label) {
     .map((check) => ({
       id: check.id, title: check.title ?? '', status: check.status, tone: toneOf(check.status),
       domain: check.domain ?? '—', section: check.section ?? '',
-      cls: (check.registry ?? []).map((item) => byId.get(item.id)?.cls).find((cls) => typeof cls === 'string' && cls) ?? '',
+      cls: checkRegistry(check, label).map((item) => byId.get(item.id)?.cls).find((cls) => typeof cls === 'string' && cls) ?? '',
       order: TONE_ORDER[toneOf(check.status)] ?? 2,
     }))
     .sort((a, b) => a.order - b.order || a.domain.localeCompare(b.domain, 'ru') || a.section.localeCompare(b.section, 'ru') || String(a.id).localeCompare(String(b.id), 'ru'))
@@ -134,12 +176,98 @@ function summaryOf(checks, context, label) {
   };
 }
 
+const CHECK_TEXT_FIELDS = ['title', 'domain', 'section', 'requirement', 'found', 'conclusion', 'sheets'];
+const CHECK_LIST_FIELDS = ['remarks', 'request'];
+const CROP_ID = /^[A-Za-z0-9_-]+$/;
+
+function checkText(check, field, label) {
+  const value = check[field];
+  if (value === undefined) return '';
+  if (typeof value !== 'string') fail(`${label}: проверка ${check.id} имеет нетекстовое ${field}`);
+  return value;
+}
+
+function checkStrings(check, field, label) {
+  const value = check[field];
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) fail(`${label}: проверка ${check.id} имеет некорректный ${field}`);
+  return [...value];
+}
+
+function checkCrops(fact, check, index, label) {
+  const value = fact.crops;
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) fail(`${label}: факт ${index + 1} проверки ${check.id} имеет некорректный crops`);
+  return value.map((crop) => {
+    if (!object(crop) || typeof crop.id !== 'string' || !CROP_ID.test(crop.id)) fail(`${label}: факт ${index + 1} проверки ${check.id} имеет некорректный идентификатор вырезки`);
+    if (crop.caption !== undefined && typeof crop.caption !== 'string') fail(`${label}: вырезка ${crop.id} проверки ${check.id} имеет нетекстовую подпись`);
+    return { id: crop.id, caption: crop.caption ?? '' };
+  });
+}
+
+function checkFacts(check, label) {
+  const value = check.facts;
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) fail(`${label}: проверка ${check.id} имеет некорректный facts`);
+  return value.map((fact, index) => {
+    if (!object(fact) || typeof fact.sheet !== 'string' || typeof fact.text !== 'string') fail(`${label}: факт ${index + 1} проверки ${check.id} должен содержать sheet и text`);
+    return { sheet: fact.sheet, text: fact.text, crops: checkCrops(fact, check, index, label) };
+  });
+}
+
+function comparisonOf(check, label) {
+  const value = check.comparison;
+  if (value === undefined) return null;
+  if (!object(value)) fail(`${label}: проверка ${check.id} имеет некорректный comparison`);
+  const { header, rows } = value;
+  if (!Array.isArray(header) || !header.length || header.some((cell) => typeof cell !== 'string' || !cell.trim())) fail(`${label}: сверка проверки ${check.id} имеет некорректную шапку`);
+  if (!Array.isArray(rows)) fail(`${label}: сверка проверки ${check.id} имеет некорректные строки`);
+  const checkedRows = rows.map((row) => {
+    if (!Array.isArray(row) || row.length !== header.length || row.some((cell) => typeof cell !== 'string')) fail(`${label}: строка сверки проверки ${check.id} должна содержать ${header.length} текстовых ячеек`);
+    return [...row];
+  });
+  return { header: [...header], rows: checkedRows };
+}
+
+function cropOf(crop, directory, cropFiles, label) {
+  const name = `${crop.id}.png`;
+  const file = cropFiles[crop.id];
+  if (file !== undefined) {
+    if (!object(file) || !Number.isInteger(file.size) || file.size < 0) fail(`${label}: ${name} имеет некорректный size`);
+    if (file.signature !== 'PNG') fail(`${label}: ${name} не является PNG`);
+  }
+  return {
+    ...crop,
+    href: `runs/${encodeURIComponent(directory)}/crops/${encodeURIComponent(name)}`,
+    ready: file !== undefined,
+  };
+}
+
+function projectCheck(check, label, directory, cropFiles) {
+  const facts = checkFacts(check, label).map((fact) => ({
+    ...fact,
+    crops: fact.crops.map((crop) => cropOf(crop, directory, cropFiles, label)),
+  }));
+  return {
+    id: check.id,
+    status: check.status,
+    tone: toneOf(check.status),
+    ...Object.fromEntries(CHECK_TEXT_FIELDS.map((field) => [field, checkText(check, field, label)])),
+    facts,
+    comparison: comparisonOf(check, label),
+    ...Object.fromEntries(CHECK_LIST_FIELDS.map((field) => [field, checkStrings(check, field, label)])),
+    registry: checkRegistry(check, label),
+  };
+}
+
 function projectRun(input, context) {
   if (!object(input)) fail('запись прогона не является объектом');
-  const { directory, data, files } = input;
+  const { directory, data, files, crops } = input;
   const label = `прогон ${directory ?? '?'}`;
   const { run, checks } = validateRun(data, directory);
   if (!object(files)) fail(`${label}: files должен быть объектом существующих PDF`);
+  const cropFiles = crops ?? {};
+  if (!object(cropFiles)) fail(`${label}: crops должен быть объектом файлов вырезок`);
   const names = outputFiles(run, label);
   const documents = DOCUMENTS.map(({ kind, kindLabel }) => {
     const name = names[kind];
@@ -160,6 +288,7 @@ function projectRun(input, context) {
       id: run.id, date: run.date, rev: run.rev, object: run.object, complex: run.complex, tz: run.tz,
       checks: checks.length, hasRemarks: checks.some((check) => check.status !== 'соответствует'),
       statusCounts: run.statuses.map((label) => ({ label, count: checks.filter((check) => check.status === label).length, tone: toneOf(label) })),
+      checkItems: checks.map((check) => projectCheck(check, label, directory, cropFiles)),
       ...summaryOf(checks, context, label),
       documents,
     },
