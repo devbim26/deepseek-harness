@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NW · TZ control — демо</title>
-<link rel="icon" href="data:,">
+<!-- Ярлык вкладки: «TZ» в стиле знака «NW» шапки — синий квадрат (--accent #1e88e5), белые буквы; буквы — контуры, без шрифтов. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%20viewBox='0,0,32,32'%3E%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%231e88e5'/%3E%3Cpath%20fill='%23fff'%20d='M4.5,8H15v3.6h-3.45V24h-3.6V11.6H4.5zM17.5,8h10v3.6l-5.7,8.8h5.7V24h-10v-3.6l5.7,-8.8h-5.7z'/%3E%3C/svg%3E">
 <style>
 :root {
   --accent: #1e88e5;
@@ -30,6 +31,8 @@
   --c-d: #e2982a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
   --c-e: #55657a; --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
   --warn: #e07b39; --warn-strong: #c2611d;
+  /* Оранжевый для текста на светлом фоне: 5.0:1 на --accent-tint выбранной строки; сам --warn текстом даёт 2.6:1. */
+  --warn-ink: #9c5412;
   --radius: 10px;
   --radius-sm: 6px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
@@ -285,6 +288,13 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .reg-short { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reg-rule { font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reg-meta { display: grid; justify-items: end; gap: var(--s1); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+/* Строка реестра — контейнер role="option" с выбором кликом, Enter и Space: внутри неё кнопка действия, а кнопку в кнопку вложить нельзя. */
+.reg-check { padding: 0; border: 0; background: none; color: var(--warn-ink); font-size: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.reg-check:hover { text-decoration: underline; }
+/* Выбранная строка записи, входящей в пакет: зелёное «ок» и рядом ссылка «перейти к проверке →» на экран «Проверки». */
+.reg-added { display: inline-flex; align-items: baseline; gap: var(--s2); }
+.reg-ok { color: var(--pass-ink); font-weight: 700; }
+.reg-go { font-weight: 600; }
 .reg-detail { padding: var(--s5); overflow: auto; display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
 .detail-id { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
@@ -1130,7 +1140,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
   // tip — подсказка шага шапки при наведении: что делает экран, без повтора названия; \n — граница строки подсказки.
   const SCREENS = [
     { id: 'overview', label: 'Обзор', tip: 'Общая картина объекта: квартал, здание и ревизия ТЗ, число требований в реестре, загруженные комплекты разделов и итог последнего прогона.\nВидно, сколько требований закрыто машиной, согласованиями и экспертизой и что осталось проверить.' },
-    { id: 'registry', label: 'Реестр', tip: 'Все требования ТЗ — по одной записи на требование: дословная цитата, адрес в документе, класс и правило проверки.\nОглавление, поиск и фильтры сужают список; клик по строке показывает цитату, правило и источник данных.\n«Добавить показанные» собирает записи в пакет — он уходит на «Проверки».' },
+    { id: 'registry', label: 'Реестр', tip: 'Все требования ТЗ — по одной записи на требование: дословная цитата, адрес в документе, класс и правило проверки.\nОглавление, поиск и фильтры сужают список; клик по строке показывает цитату, правило и источник данных, а её «проверить →» добавляет запись в пакет и предлагает перейти к проверке.\n«Добавить показанные» собирает в пакет все показанные записи — он уходит на «Проверки».' },
     { id: 'checks', label: 'Проверки', tip: 'Пакет записей, отмеченных в «Реестре», — единый список задач агенту сайта NW.\nПрогон идёт по всему пакету или по одной записи; у проверенной записи появляются вердикт, время, ответ агента и файлы отчёта.\n«Настройка» задаёт агента и задачи по записям, «Сводка по прогону» собирает все проверки.' },
     { id: 'trace', label: 'Трассировка', tip: 'Разделы ТЗ по классам проверяемости: A — параметры, B — наличие, C — документы, D — согласования, E — экспертиза.\nВ ячейке — число записей и их вердикты; клик открывает эти записи в «Реестре».\nПод таблицей — цепочка одной записи: пункт ТЗ, требование, правило, факт и вердикт.' },
     { id: 'approvals', label: 'Согласования', tip: 'Чек-лист Заказчика: пункты Раздела 4 ТЗ, требующие согласования, со статусами «Согласовано», «На согласовании» и «Ожидает».\nВверху — сколько пунктов закрыто; в строке — цитата ТЗ, число записей в реестре со ссылкой на них, статус и комментарий.' },
@@ -1640,13 +1650,21 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     add.disabled = !fresh;
     add.title = fresh ? 'Добавить в пакет все записи, показанные в списке' : view.length ? 'Все показанные записи уже в пакете' : 'Нет показанных записей';
     $('#reg-list').innerHTML = view.length
-      ? view.map((r) => `
-        <button type="button" class="reg-row${state.package.has(r.id) ? ' in-package' : ''}" role="option" aria-selected="${r.id === state.selectedId}" data-id="${r.id}">
-          <span class="reg-id"><span class="reg-id-line">${state.package.has(r.id) ? '<i class="reg-mark" title="В пакете проверки" aria-hidden="true"></i>' : ''}${esc(r.id)}</span>${revTag(r)}</span>
+      ? view.map((r) => {
+        const inPackage = state.package.has(r.id);
+        const selected = r.id === state.selectedId;
+        // Вторая строка адреса выбранной записи: «проверить →» добавляет её в пакет; запись в пакете — «ок» и переход на «Проверки».
+        const metaLine = !selected ? `<span>${esc(r.domain)}${r.approval ? ' · согласование' : ''}</span>`
+          : inPackage ? `<span class="reg-added"><b class="reg-ok" title="Запись добавлена в пакет проверки">ок</b><button type="button" class="link-btn reg-go" data-go="checks" title="Открыть экран «Проверки»">перейти к проверке →</button></span>`
+          : `<button type="button" class="reg-check" data-action="row-add" data-id="${r.id}" title="Добавить запись в пакет проверки">проверить →</button>`;
+        return `
+        <div class="reg-row${inPackage ? ' in-package' : ''}" role="option" aria-selected="${selected}" tabindex="0" data-id="${r.id}">
+          <span class="reg-id"><span class="reg-id-line">${inPackage ? '<i class="reg-mark" title="В пакете проверки" aria-hidden="true"></i>' : ''}${esc(r.id)}</span>${revTag(r)}</span>
           ${clsBadge(r.cls)}
           <span class="reg-main"><span class="reg-short">${esc(r.short)}</span><span class="reg-rule">${esc(r.rule)}</span></span>
-          <span class="reg-meta"><span>${placeLabel(r)}</span><span>${esc(r.domain)}${r.approval ? ' · согласование' : ''}</span></span>
-        </button>`).join('')
+          <span class="reg-meta"><span>${placeLabel(r)}</span>${metaLine}</span>
+        </div>`;
+      }).join('')
       : `<div class="empty-state"><b>По этим условиям записей нет</b><span>Сбросьте фильтры или измените запрос.</span><button type="button" class="btn" data-action="reset-filters">Сбросить фильтры</button></div>`;
     renderRegistryDetail(view);
   }
@@ -1914,6 +1932,23 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     else state.package.add(id);
     syncPackageFilter();
     renderPackage();
+  }
+
+  // Кнопка «проверить →» выбранной строки реестра: запись входит в пакет; фокус возвращается строке —
+  // кнопка перерисовалась в «ок» и ссылку «перейти к проверке →».
+  function addToPackage(id) {
+    state.package.add(id);
+    syncPackageFilter();
+    renderPackage();
+    $(`.reg-row[data-id="${id}"]`)?.focus({ preventScroll: true });
+  }
+
+  // Выбор строки реестра кликом, Enter или Space. Строка — контейнер, а не кнопка (в ней кнопка «проверить →»),
+  // поэтому после перерисовки фокус возвращается ей: Tab с неё ведёт к кнопке строки.
+  function selectRow(id) {
+    state.selectedId = id;
+    renderRegistryList();
+    $(`.reg-row[data-id="${id}"]`)?.focus({ preventScroll: true });
   }
 
   // «Очистить пакет» на «Проверках»: результаты и журнал прогона от пакета не зависят.
@@ -3707,6 +3742,7 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
         'save-agent': () => saveAgent(),
         'retry-agents': () => loadAgents(),
         'add-shown': addShown,
+        'row-add': () => addToPackage(id),
         'toggle-package': () => togglePackage(id),
         'toggle-answer': () => {
           const block = action.closest('.pkg-answer');
@@ -3742,14 +3778,17 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
       openInRegistry({ nodes: new Set([cell.dataset.part]), cls: new Set([cell.dataset.cls]) });
       return;
     }
-    const row = event.target.closest('.reg-row[data-id]');
-    if (row) {
-      state.selectedId = row.dataset.id;
-      renderRegistryList();
+    // Переход по data-go стоит раньше выбора строки: ссылка «перейти к проверке →» лежит внутри строки реестра.
+    const go = event.target.closest('[data-go]');
+    if (go) {
+      show(go.dataset.go);
       return;
     }
-    const go = event.target.closest('[data-go]');
-    if (go) show(go.dataset.go);
+    const row = event.target.closest('.reg-row[data-id]');
+    if (row) {
+      selectRow(row.dataset.id);
+      return;
+    }
   });
 
   $('#reg-search').addEventListener('input', (event) => {
@@ -3842,6 +3881,11 @@ const DATA = {"tzRevisions":[{"n":5,"name":"ТЗ по жилым домам","da
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && state.screen === 'registry' && !typing && !inTree) {
       event.preventDefault();
       moveSelection(event.key === 'ArrowDown' ? 1 : -1);
+    }
+    // Строка реестра — контейнер role="option": Enter и Space выбирают её, как выбирали кнопкой.
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('.reg-row')) {
+      event.preventDefault();
+      selectRow(event.target.dataset.id);
     }
     if (event.key === 'Escape' && state.outlineOpen) setOutlineOpen(false);
     if (event.key === 'Escape' && typing) {

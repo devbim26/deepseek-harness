@@ -241,6 +241,7 @@ function loginPage(wrongPassword) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>TZ control — вход</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%20viewBox='0,0,32,32'%3E%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%231e88e5'/%3E%3Cpath%20fill='%23fff'%20d='M4.5,8H15v3.6h-3.45V24h-3.6V11.6H4.5zM17.5,8h10v3.6l-5.7,8.8h5.7V24h-10v-3.6l5.7,-8.8h-5.7z'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: light dark; }
 * { box-sizing: border-box; }
