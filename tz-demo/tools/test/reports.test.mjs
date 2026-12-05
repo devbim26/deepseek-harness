@@ -39,7 +39,7 @@ test('проецируются прогон, два документа, стат
   const data = payloadOf(reportsHtml(TEMPLATE, [input]));
   assert.equal(data.runs.length, 1);
   const run = data.runs[0];
-  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents']);
+  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'sections', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents']);
   assert.equal(run.checks, 4);
   assert.equal(run.hasRemarks, true);
   assert.deepEqual(run.statusCounts, [
@@ -114,7 +114,49 @@ test('итоги проверки проецируются с разделом, 
     comparison: { header: ['Требование ТЗ', 'Проект', 'Итог'], rows: [['Оцинкованная сталь', 'Подтверждено', 'Соответствует']] },
     remarks: ['Окраска не указана'], request: ['Уточнение проектировщика'],
     registry: [{ id: 'ТЗ5-0807', quote: 'Дефлекторы на кровле' }],
+    targets: [],
   });
+});
+
+test('ссылки на страницы документа проецируются по каждой записи реестра', () => {
+  const input = makeInput();
+  input.data.checks = [{
+    id: 'П-05', status: 'соответствует', conclusion: 'Требование выполнено',
+    registry: [{ id: 'ТЗ5-0748' }, { id: 'ТЗ5-0750' }, { id: 'ТЗ5-0748' }, { id: 'ТЗ5-0698' }],
+  }];
+  const registry = [
+    { id: 'ТЗ5-0748', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0750', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0698', page: 36, domain: 'ОВ', section: '3.2.2', part: 'R3-3', topic: 'Инженерные системы' },
+  ];
+  const run = payloadOf(reportsHtml(TEMPLATE, [input], { registry })).runs[0];
+  assert.deepEqual(run.checkItems[0].targets, [
+    { id: 'ТЗ5-0748', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0750', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0698', page: 36, domain: 'ОВ', section: '3.2.2', part: 'R3-3', topic: 'Инженерные системы' },
+  ]);
+  assert.deepEqual(run.sections, [{ key: 'R3-3', label: 'Инженерные системы', count: 1 }]);
+});
+
+test('вкладки по разделам собираются в порядке частей документа, проверки без записей идут в «Без раздела»', () => {
+  const input = makeInput();
+  input.data.checks = [
+    { id: 'П-01', status: 'соответствует', registry: [{ id: 'ТЗ5-0161' }] },
+    { id: 'П-02', status: 'соответствует', registry: [{ id: 'ТЗ5-0352' }] },
+    { id: 'П-03', status: 'соответствует', registry: [{ id: 'ТЗ5-0698' }] },
+    { id: 'П-04', status: 'соответствует' },
+  ];
+  const registry = [
+    { id: 'ТЗ5-0161', page: 14, domain: 'АР', section: '1.3.1', part: 'R3-1', topic: 'Архитектурные решения' },
+    { id: 'ТЗ5-0352', page: 22, domain: 'АР', section: '1.4', part: 'R3-1', topic: 'Архитектурные решения' },
+    { id: 'ТЗ5-0698', page: 36, domain: 'ОВ', section: '3.2.2', part: 'R3-3', topic: 'Инженерные системы' },
+  ];
+  const run = payloadOf(reportsHtml(TEMPLATE, [input], { registry })).runs[0];
+  assert.deepEqual(run.sections, [
+    { key: 'R3-1', label: 'Архитектурные решения', count: 2 },
+    { key: 'R3-3', label: 'Инженерные системы', count: 1 },
+    { key: 'none', label: 'Без раздела', count: 1 },
+  ]);
 });
 
 test('вырезки проецируются со ссылками на PNG прогона', () => {
@@ -139,7 +181,7 @@ test('необязательные итоги проверки проециру�
   const item = payloadOf(reportsHtml(TEMPLATE, [makeInput()])).runs[0].checkItems[0];
   assert.deepEqual(item, {
     id: 'П-соответствует', status: 'соответствует', tone: 'pass', title: '', domain: '', section: '',
-    requirement: '', found: '', conclusion: '', sheets: '', facts: [], comparison: null, remarks: [], request: [], registry: [],
+    requirement: '', found: '', conclusion: '', sheets: '', facts: [], comparison: null, remarks: [], request: [], registry: [], targets: [],
   });
 });
 
@@ -241,7 +283,7 @@ test('итоги: KPI, покрытие, домены, классы и проб�
     { cls: 'A', total: 1, pass: 0, fail: 1, partial: 0, unchecked: 0 },
     { cls: 'D', total: 1, pass: 1, fail: 0, partial: 0, unchecked: 0 },
   ]);
-  assert.deepEqual(run.problems.map((problem) => [problem.id, problem.tone]), [['П-2', 'fail']]);
+  assert.deepEqual(run.problems.map((problem) => [problem.id, problem.tone, problem.recordId]), [['П-2', 'fail', 'ТЗ5-0117']]);
 });
 
 test('итоги: ссылка на запись вне реестра останавливает сборку', () => {

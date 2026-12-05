@@ -113,9 +113,40 @@ function validateContext(context) {
   const byId = new Map();
   for (const record of registry) {
     if (!object(record) || typeof record.id !== 'string' || !record.id) fail('запись реестра без id');
+    if (record.page !== undefined && (!Number.isInteger(record.page) || record.page <= 0)) fail(`запись реестра ${record.id}: некорректная страница`);
+    if (record.part !== undefined && (typeof record.part !== 'string' || !record.part)) fail(`запись реестра ${record.id}: некорректная часть документа`);
+    if (record.topic !== undefined && (typeof record.topic !== 'string' || !record.topic)) fail(`запись реестра ${record.id}: некорректное название части документа`);
     byId.set(record.id, record);
   }
   return { byId, configuredIds };
+}
+
+/** Проецирует все ссылки проверки на страницы документа, где находится ответ.
+ * Повторная ссылка на ту же запись показывается один раз; разные записи не сливаются,
+ * даже если указывают на одну страницу.
+ * @param {object} check Проверка из checks.json.
+ * @param {{byId: Map<string, object>}} context Записи реестра по идентификаторам.
+ * @param {string} label Метка прогона для сообщений.
+ * @returns {Array<{id: string, page: number|null, domain: string, section: string, part: string, topic: string}>} Страницы по каждой записи.
+ */
+function checkTargets(check, context, label) {
+  const targets = [];
+  const seen = new Set();
+  for (const item of checkRegistry(check, label)) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const record = context.byId.get(item.id);
+    if (!record) continue;
+    const page = Number.isInteger(record.page) && record.page > 0 ? record.page : null;
+    const domain = typeof record.domain === 'string' ? record.domain : '';
+    const section = typeof record.section === 'string' ? record.section : '';
+    targets.push({
+      id: item.id, page, domain, section,
+      part: typeof record.part === 'string' ? record.part : '',
+      topic: typeof record.topic === 'string' ? record.topic : '',
+    });
+  }
+  return targets;
 }
 
 function summaryOf(checks, context, label) {
@@ -160,6 +191,7 @@ function summaryOf(checks, context, label) {
       id: check.id, title: check.title ?? '', status: check.status, tone: toneOf(check.status),
       domain: check.domain ?? '—', section: check.section ?? '',
       cls: checkRegistry(check, label).map((item) => byId.get(item.id)?.cls).find((cls) => typeof cls === 'string' && cls) ?? '',
+      recordId: checkRegistry(check, label)[0]?.id ?? '',
       order: TONE_ORDER[toneOf(check.status)] ?? 2,
     }))
     .sort((a, b) => a.order - b.order || a.domain.localeCompare(b.domain, 'ru') || a.section.localeCompare(b.section, 'ru') || String(a.id).localeCompare(String(b.id), 'ru'))
@@ -243,7 +275,7 @@ function cropOf(crop, directory, cropFiles, label) {
   };
 }
 
-function projectCheck(check, label, directory, cropFiles) {
+function projectCheck(check, label, directory, cropFiles, context) {
   const facts = checkFacts(check, label).map((fact) => ({
     ...fact,
     crops: fact.crops.map((crop) => cropOf(crop, directory, cropFiles, label)),
@@ -257,7 +289,35 @@ function projectCheck(check, label, directory, cropFiles) {
     comparison: comparisonOf(check, label),
     ...Object.fromEntries(CHECK_LIST_FIELDS.map((field) => [field, checkStrings(check, field, label)])),
     registry: checkRegistry(check, label),
+    targets: checkTargets(check, context, label),
   };
+}
+
+/** Собирает разделы документации из ссылок проверок для вкладок прогона.
+ * Проверка учитывается в каждом разделе своих записей; проверки без записей идут в «Без раздела».
+ * @param {Array<object>} checkItems Проверки прогона с полем targets.
+ * @returns {Array<{key: string, label: string, count: number}>} Разделы в порядке частей документа.
+ */
+function sectionsOf(checkItems) {
+  const sections = new Map();
+  const add = (key, label) => {
+    if (!sections.has(key)) sections.set(key, { key, label, count: 0 });
+    sections.get(key).count += 1;
+  };
+  for (const item of checkItems) {
+    const own = new Map();
+    for (const target of item.targets) {
+      if (!target.part) continue;
+      if (!own.has(target.part)) own.set(target.part, target.topic || target.part);
+    }
+    if (own.size === 0) add('none', 'Без раздела');
+    else for (const [key, label] of own) add(key, label);
+  }
+  return [...sections.values()].sort((a, b) => {
+    if (a.key === 'none') return 1;
+    if (b.key === 'none') return -1;
+    return a.key.localeCompare(b.key, 'ru', { numeric: true });
+  });
 }
 
 function projectRun(input, context) {
@@ -282,13 +342,15 @@ function projectRun(input, context) {
       ready: file !== undefined, size: file?.size ?? null,
     };
   });
+  const checkItems = checks.map((check) => projectCheck(check, label, directory, cropFiles, context));
   return {
     order: dateOrder(run.date, label),
     value: {
       id: run.id, date: run.date, rev: run.rev, object: run.object, complex: run.complex, tz: run.tz,
       checks: checks.length, hasRemarks: checks.some((check) => check.status !== 'соответствует'),
       statusCounts: run.statuses.map((label) => ({ label, count: checks.filter((check) => check.status === label).length, tone: toneOf(label) })),
-      checkItems: checks.map((check) => projectCheck(check, label, directory, cropFiles)),
+      checkItems,
+      sections: sectionsOf(checkItems),
       ...summaryOf(checks, context, label),
       documents,
     },

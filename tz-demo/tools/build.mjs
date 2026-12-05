@@ -300,7 +300,10 @@ let reportInputs;
 try {
   structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), { configuredIds, results });
   reportInputs = collectReports();
-  const registry = records.map(({ id, cls, severity, domain, section }) => ({ id, cls, severity, domain, section }));
+  const partTopics = new Map(current.parts.map((part) => [part.id, part.topic]));
+  const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({
+    id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
+  }));
   reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds });
 } catch (error) {
   fail(error.message);

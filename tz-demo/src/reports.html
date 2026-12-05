@@ -72,23 +72,31 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .block-body > .runs { margin-top: 0; padding: var(--s4) var(--s5) var(--s5); }
 .block-body .run { box-shadow: none; }
 .run-group + .run-group { border-top: 1px solid var(--line); }
-.run-group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s3); padding: var(--s4) var(--s5) var(--s3); }
-.run-group-head h3 { flex-basis: 100%; font-size: 18px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
-.run-group-meta { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
-.run-group-counts { display: flex; flex-wrap: wrap; gap: var(--s1); margin-left: auto; }
+.run-group-head { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--s2) var(--s3); padding: var(--s4) var(--s5) var(--s3); }
+.run-group-head h3 { grid-column: 1; grid-row: 1; min-width: 0; font-size: 18px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.run-tabs { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-self: center; gap: var(--s1); min-width: 0; justify-self: start; }
+.run-tab { min-height: 30px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.run-tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 500; }
+.run-group-meta { grid-column: 1 / 3; grid-row: 2; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.run-group-counts { grid-column: 3; grid-row: 2; display: flex; flex-wrap: wrap; gap: var(--s1); justify-self: end; }
 .check-list { border-top: 1px solid var(--line); }
 .check-item + .check-item { border-top: 1px solid var(--line); }
-.check-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px auto 28px; align-items: center; gap: var(--s2) var(--s4); width: 100%; padding: var(--s3) var(--s5); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.check-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) 116px auto 104px 28px; align-items: center; gap: var(--s2) var(--s4); width: 100%; padding: var(--s3) var(--s5); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .check-main { display: grid; gap: 2px; min-width: 0; }
 .check-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); min-width: 0; }
 .check-id { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
 .check-title { font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.check-where { color: var(--ink-3); font-size: 12px; }
+.check-conclusion { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ink-3); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.check-docs { display: grid; gap: 2px; align-content: start; }
+.check-doc { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.check-doc-none { color: var(--ink-3); font-weight: 400; }
 .check-date { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
 .check-chevron { flex: none; width: 16px; height: 16px; color: var(--ink-3); transition: transform .2s ease; }
-.check-row[aria-expanded="true"] .check-chevron { transform: rotate(180deg); }
+.check-item.is-open .check-chevron { transform: rotate(180deg); }
 .check-detail { display: grid; gap: var(--s3); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--accent); background: var(--accent-tint); }
 .check-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.check-toolbar-pdf { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
 .check-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
 .check-analysis { display: inline-flex; align-items: center; gap: var(--s2); min-height: 24px; color: var(--ink-2); font-size: 13px; }
 .check-analysis[data-state="running"]::before { content: ''; flex: none; width: 12px; height: 12px; border: 2px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: check-spin .8s linear infinite; }
@@ -180,7 +188,9 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   .btn-primary:not(:disabled):hover { border-color: var(--accent-deep); background: var(--accent-deep); color: #fff; }
   .block-head:not(.block-head-static):hover { background: var(--bg); }
   .check-row:hover { background: var(--bg); }
-  .check-row[aria-expanded="true"] { background: var(--accent-tint); }
+  .check-item.is-open > .check-row { background: var(--accent-tint); }
+  .check-toggle:hover { color: var(--accent-strong); }
+  .run-tab:not([aria-selected="true"]):hover { border-color: var(--accent); color: var(--accent-strong); }
   .crop-link:hover { border-color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -198,13 +208,18 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   .block-head { padding: var(--s3) var(--s4); }
   .block-toolbar { padding: var(--s3) var(--s4); }
   .block-body > .runs { padding: var(--s3) var(--s4) var(--s4); }
-  .run-group-head { padding: var(--s4) var(--s4) var(--s3); }
-  .run-group-counts { flex-basis: 100%; margin-left: 0; }
-  .check-row { grid-template-columns: minmax(0, 1fr) auto 24px; gap: var(--s1) var(--s2); padding: var(--s3) var(--s4); }
+  .run-group-head { grid-template-columns: minmax(0, 1fr) auto; padding: var(--s4) var(--s4) var(--s3); }
+  .run-group-head h3 { grid-column: 1; grid-row: 1; }
+  .run-tabs { grid-column: 1 / -1; grid-row: 2; }
+  .run-group-meta { grid-column: 1 / -1; grid-row: 3; }
+  .run-group-counts { grid-column: 1 / -1; grid-row: 4; justify-self: start; }
+  .check-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s1) var(--s2); padding: var(--s3) var(--s4); }
   .check-main { grid-column: 1; grid-row: 1; }
-  .check-date { grid-column: 1; grid-row: 2; }
-  .check-status { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
-  .check-chevron { grid-column: 3; grid-row: 1 / span 2; }
+  .check-status { grid-column: 2; grid-row: 1; align-self: start; }
+  .check-conclusion { grid-column: 1 / -1; grid-row: 2; }
+  .check-docs { grid-column: 1; grid-row: 3; }
+  .check-toggle { grid-column: 2; grid-row: 3; justify-self: end; }
+  .check-date { grid-column: 1 / -1; grid-row: 4; }
   .check-detail { padding: var(--s3) var(--s4) var(--s4); }
   .check-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .check-facts dd { margin-bottom: var(--s2); }
@@ -287,7 +302,7 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
   const REFRESH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M13.5 2.5v3h-3"/></svg>';
-  const state = { filter: 'all', query: '', summaryOpen: false, openChecks: new Set() };
+  const state = { filter: 'all', query: '', summaryOpen: false, openChecks: new Set(), runTabs: new Map() };
   const ANALYSIS_DELAY_MS = 2200;
   const analysisTimers = new Map();
   const sizeText = (bytes) => bytes < 1024 ? `${bytes} Б` : bytes < 1048576 ? `${Math.round(bytes / 1024)} КБ` : `${(bytes / 1048576).toFixed(1).replace('.', ',')} МБ`;
@@ -306,7 +321,7 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   function summaryHtml(run) {
     const coverage = run.coverage;
     const problems = run.problems.length
-      ? `<div class="problems"><h4>Требуют внимания</h4><ul>${run.problems.map((problem) => `<li><span class="status status-${problem.tone}">${esc(problem.status)}</span><a href="TZ-structured.html#record-${encodeURIComponent(problem.id)}">${esc(problem.id)}</a><span>${esc(problem.title)}</span><span class="problem-meta">п. ${esc(problem.section)} · ${esc(problem.domain)}</span></li>`).join('')}</ul></div>`
+      ? `<div class="problems"><h4>Требуют внимания</h4><ul>${run.problems.map((problem) => `<li><span class="status status-${problem.tone}">${esc(problem.status)}</span><a href="TZ-structured.html#record-${encodeURIComponent(problem.recordId || problem.id)}">${esc(problem.id)}</a><span>${esc(problem.title)}</span><span class="problem-meta">п. ${esc(problem.section)} · ${esc(problem.domain)}</span></li>`).join('')}</ul></div>`
       : '';
     return `<div class="summary-grid"><span>Соответствие <b>${run.passRate}%</b></span><span>Проверено <b>${coverage.checked}</b> из ${coverage.registry} требований</span><span>Настроено <b>${coverage.configured}</b></span><span>Blocking <b>${coverage.blockingChecked}</b> из ${coverage.blocking}${coverage.blocking ? ` · ${coverage.blockingCoverage}%` : ''}</span><span class="coverage-bar" aria-hidden="true"><span style="width:${coverage.blockingCoverage}%"></span></span></div><div class="breakdowns">${breakdownHtml('Домены', run.byDomain, 'domain', 'Домен')}${breakdownHtml('Классы', run.byClass, 'cls', 'Класс', 'Проверка учитывается в каждом классе своих записей.')}</div>${problems}`;
   }
@@ -340,7 +355,11 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
     return `<div class="check-fact"><p>${fact.sheet ? `<b>${esc(fact.sheet)}</b> — ` : ''}${esc(fact.text)}</p>${crops}</div>`;
   }
 
-  function checkDetailHtml(check, key) {
+  function checkDetailHtml(check, key, run) {
+    const appendix = run.documents.find((doc) => doc.kind === 'appendix') ?? run.documents[0];
+    const pdfActions = appendix?.ready
+      ? `<a class="btn btn-sm" href="${esc(appendix.href)}" target="_blank" rel="noopener" title="${esc(appendix.title)}">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${esc(appendix.href)}" download="${esc(appendix.name)}" title="${esc(appendix.title)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`
+      : '<button type="button" class="btn btn-sm" disabled>Открыть PDF</button><button type="button" class="btn btn-sm" disabled>Скачать PDF</button>';
     const rows = [
       check.requirement ? `<dt>Требование</dt><dd>${esc(check.requirement)}</dd>` : '',
       check.found ? `<dt>Что установлено</dt><dd>${esc(check.found)}</dd>` : '',
@@ -364,7 +383,7 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
       ? `<div class="check-block"><h4>Запрошено</h4><ul>${check.request.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>`
       : '';
     const details = `${rows ? `<dl class="check-facts">${rows}</dl>` : ''}${facts}${comparison}${quotesHtml}${remarks}${request}`;
-    const toolbar = `<div class="check-toolbar"><button type="button" class="btn btn-sm btn-primary" data-action="reanalyze" data-check="${esc(key)}" title="Демонстрационный повторный анализ: показывает ход, результат не пересчитывается">${REFRESH_ICON}<span>Повторный анализ</span></button><span class="check-analysis" id="analysis-${esc(key)}" role="status" aria-live="polite"></span></div>`;
+    const toolbar = `<div class="check-toolbar"><button type="button" class="btn btn-sm btn-primary" data-action="reanalyze" data-check="${esc(key)}" title="Демонстрационный повторный анализ: показывает ход, результат не пересчитывается">${REFRESH_ICON}<span>Повторный анализ</span></button><span class="check-analysis" id="analysis-${esc(key)}" role="status" aria-live="polite"></span><span class="check-toolbar-pdf">${pdfActions}</span></div>`;
     return `${toolbar}${details || '<p class="check-empty">Подробности проверки — в протоколе прогона.</p>'}`;
   }
 
@@ -372,20 +391,79 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
     const key = checkKey(run, check);
     const region = checkRegionId(run, check);
     const open = state.openChecks.has(key);
-    return `<article class="check-item" data-check-item="${esc(key)}">
-      <button type="button" class="check-row" data-action="toggle-check" data-check="${esc(key)}" aria-expanded="${open}" aria-controls="${esc(region)}">
-        <span class="check-main"><span class="check-head"><span class="check-id">${esc(check.id)}</span><span class="check-title">${esc(check.title || 'Проверка')}</span></span><span class="check-where">п. ${esc(check.section || '—')}${check.domain ? ` · ${esc(check.domain)}` : ''}</span></span>
-        <span class="check-date">${esc(run.date)}</span>
+    const parts = [...new Set(check.targets.map((target) => target.part).filter(Boolean))];
+    // Страницы собираются по доменам: «ВК - 40, 43, 50»; без номера страницы выводится пункт ТЗ.
+    const docGroups = [];
+    for (const target of check.targets) {
+      const domain = target.domain || '—';
+      let group = docGroups.find((item) => item.domain === domain);
+      if (!group) {
+        group = { domain, pages: [], fallback: [] };
+        docGroups.push(group);
+      }
+      if (target.page) {
+        if (!group.pages.includes(target.page)) group.pages.push(target.page);
+      } else if (target.section) {
+        const label = `п. ${target.section}`;
+        if (!group.fallback.includes(label)) group.fallback.push(label);
+      }
+    }
+    const docLabel = (group) => `${group.domain} - ${[...group.pages.sort((a, b) => a - b).map(String), ...group.fallback].join(', ')}`;
+    const doc = docGroups.length
+      ? `<span class="check-docs">${docGroups.map((group) => `<span class="check-doc">${esc(docLabel(group))}</span>`).join('')}</span>`
+      : '<span class="check-doc check-doc-none">—</span>';
+    const conclusion = check.conclusion
+      ? `<span class="check-conclusion" title="${esc(check.conclusion)}">${esc(check.conclusion)}</span>`
+      : '<span class="check-conclusion check-doc-none">—</span>';
+    return `<article class="check-item${open ? ' is-open' : ''}" data-check-item="${esc(key)}" data-check-parts="${esc(parts.join(' ') || 'none')}">
+      <div class="check-row" data-check-row="${esc(key)}">
+        <span class="check-main"><span class="check-head"><span class="check-id">${esc(check.id)}</span><span class="check-title">${esc(check.title || 'Проверка')}</span></span></span>
+        ${conclusion}
+        ${doc}
         <span class="status status-${check.tone} check-status">${esc(check.status)}</span>
-        <svg class="check-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>
-      </button>
-      <div class="check-detail" id="${esc(region)}"${open ? '' : ' hidden'}>${checkDetailHtml(check, key)}</div>
+        <span class="check-date">${esc(run.date)}</span>
+        <button type="button" class="check-toggle" data-action="toggle-check" data-check="${esc(key)}" aria-expanded="${open}" aria-controls="${esc(region)}" aria-label="Подробности проверки ${esc(check.id)}: ${esc(check.title || 'Проверка')}"><svg class="check-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>
+      </div>
+      <div class="check-detail" id="${esc(region)}"${open ? '' : ' hidden'}>${checkDetailHtml(check, key, run)}</div>
     </article>`;
+  }
+
+  function runTabsHtml(run) {
+    if (!run.sections.length) return '';
+    const active = state.runTabs.get(run.id) ?? run.sections[0].key;
+    return `<div class="run-tabs" role="tablist" aria-label="Разделы документации">${run.sections.map((section) => {
+      const selected = section.key === active;
+      return `<button type="button" class="run-tab" role="tab" id="tab-${encodeURIComponent(run.id)}-${encodeURIComponent(section.key)}" data-run-tab="${esc(run.id)}" data-tab-key="${esc(section.key)}" aria-selected="${selected}" aria-controls="checks-${encodeURIComponent(run.id)}" tabindex="${selected ? 0 : -1}" aria-label="${esc(`${section.label}, проверок: ${section.count}`)}">${esc(section.label)}</button>`;
+    }).join('')}</div>`;
+  }
+
+  function showTab(runId, key) {
+    state.runTabs.set(runId, key);
+    const group = [...document.querySelectorAll('[data-run-group]')].find((node) => node.dataset.runGroup === runId);
+    if (!group) return;
+    const tabs = [...group.querySelectorAll('[data-run-tab]')];
+    const active = tabs.find((tab) => tab.dataset.tabKey === key);
+    for (const tab of tabs) {
+      const selected = tab === active;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    const panel = group.querySelector('.check-list');
+    if (panel && active) panel.setAttribute('aria-labelledby', active.id);
+    for (const item of group.querySelectorAll('.check-item')) {
+      item.hidden = !(item.dataset.checkParts || '').split(' ').includes(key);
+    }
   }
 
   function checksBodyHtml() {
     if (!DATA.runs.length) return '<div class="empty-state"><b>Проверок пока нет</b><span>Соберите прогон, затем обновите страницы командой node tz-demo/tools/build.mjs.</span></div>';
-    return DATA.runs.map((run) => `<section class="run-group" data-run-group="${esc(run.id)}"><header class="run-group-head"><h3>${esc(run.object)}</h3><p class="run-group-meta">${esc(run.complex)} · ${esc(run.date)} · ТЗ, ревизия ${run.rev} · ${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</p><div class="run-group-counts" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div></header><div class="check-list">${run.checkItems.slice().sort(bySection).map((check) => checkHtml(run, check)).join('')}</div></section>`).join('');
+    return DATA.runs.map((run) => {
+      const active = state.runTabs.get(run.id) ?? run.sections[0]?.key ?? '';
+      const panel = run.sections.length
+        ? ` role="tabpanel" aria-labelledby="tab-${encodeURIComponent(run.id)}-${encodeURIComponent(active)}"`
+        : '';
+      return `<section class="run-group" data-run-group="${esc(run.id)}"><header class="run-group-head"><h3>${esc(run.object)}</h3>${runTabsHtml(run)}<p class="run-group-meta">${esc(run.date)} · ТЗ, ревизия ${run.rev} · ${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</p><div class="run-group-counts" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div></header><div class="check-list" id="checks-${encodeURIComponent(run.id)}"${panel}>${run.checkItems.slice().sort(bySection).map((check) => checkHtml(run, check)).join('')}</div></section>`;
+    }).join('');
   }
 
   function startAnalysis(button) {
@@ -410,8 +488,24 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
     }, ANALYSIS_DELAY_MS));
   }
 
+  function toggleCheck(toggle) {
+    if (!toggle) return;
+    const key = toggle.dataset.check;
+    const open = !state.openChecks.has(key);
+    if (open) state.openChecks.add(key);
+    else state.openChecks.delete(key);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.closest('.check-item')?.classList.toggle('is-open', open);
+    const detail = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (detail) detail.hidden = !open;
+  }
+
   $('#runs').innerHTML = DATA.runs.map(runHtml).join('');
   $('#checks-body').innerHTML = checksBodyHtml();
+  for (const run of DATA.runs) {
+    const key = state.runTabs.get(run.id) ?? run.sections[0]?.key;
+    if (key) showTab(run.id, key);
+  }
   const totalDocuments = DATA.runs.flatMap((run) => run.documents);
   const ready = totalDocuments.filter((doc) => doc.ready).length;
   const checks = DATA.runs.reduce((sum, run) => sum + run.checks, 0);
@@ -471,14 +565,33 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
       startAnalysis(reanalyze);
       return;
     }
+    const tab = event.target.closest('[data-run-tab]');
+    if (tab) {
+      showTab(tab.dataset.runTab, tab.dataset.tabKey);
+      return;
+    }
     const toggle = event.target.closest('[data-action="toggle-check"]');
-    if (!toggle) return;
-    const key = toggle.dataset.check;
-    const open = !state.openChecks.has(key);
-    if (open) state.openChecks.add(key);
-    else state.openChecks.delete(key);
-    toggle.setAttribute('aria-expanded', String(open));
-    document.getElementById(toggle.getAttribute('aria-controls')).hidden = !open;
+    if (toggle) {
+      toggleCheck(toggle);
+      return;
+    }
+    const row = event.target.closest('.check-row');
+    if (row && !event.target.closest('a, button')) toggleCheck(row.querySelector('[data-action="toggle-check"]'));
+  });
+  document.addEventListener('keydown', (event) => {
+    const tab = event.target.closest('[data-run-tab]');
+    if (!tab) return;
+    const tabs = [...tab.closest('.run-tabs').querySelectorAll('[data-run-tab]')];
+    const index = tabs.indexOf(tab);
+    let next = null;
+    if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
+    else if (event.key === 'ArrowLeft') next = tabs[(index - 1 + tabs.length) % tabs.length];
+    else if (event.key === 'Home') next = tabs[0];
+    else if (event.key === 'End') next = tabs.at(-1);
+    else return;
+    event.preventDefault();
+    next.focus();
+    showTab(next.dataset.runTab, next.dataset.tabKey);
   });
   $('#search').addEventListener('input', (event) => { state.query = event.target.value; applyFilters(); });
   window.addEventListener('beforeunload', () => {
