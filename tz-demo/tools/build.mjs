@@ -1,20 +1,24 @@
 #!/usr/bin/env node
-// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо со всеми ревизиями и структурированная Глава 1.
+// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо, структурированная Глава 1 и реестр PDF-отчётов.
 // Для рабочего демо по каждой ревизии ТЗ манифеста — реестр с деревом оглавления,
 // фрагментами оригинала, демонстрационными результатами и согласованиями; общие для ревизий — манифест и данные здания.
 // Вход: data/tz-revisions.json, data/buildings.json, data/revisions/<ревизия>/{config.json, registry.json, orig.json,
 // demo-facts.json, approvals.json} (build-registry.mjs, make-demo-facts.mjs).
 // Использование: node tz-demo/tools/build.mjs
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readdirSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { STRUCTURED_PART, structuredHtml } from './structured.mjs';
+import { reportOutputFiles, reportsHtml } from './reports.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
 const OUTPUT = resolve(DEMO, 'TZ-control.html');
 const STRUCTURED_TEMPLATE = resolve(DEMO, 'src', 'structured.html');
 const STRUCTURED_OUTPUT = resolve(DEMO, 'TZ-structured.html');
+const REPORTS_TEMPLATE = resolve(DEMO, 'src', 'reports.html');
+const REPORTS_OUTPUT = resolve(DEMO, 'TZ-reports.html');
+const RUNS = resolve(DEMO, 'runs');
 const MARKER = '/*__DATA__*/';
 const VERDICTS = Object.freeze(['pass', 'fail', 'na']);
 const fail = (message) => {
@@ -31,6 +35,41 @@ const readJson = (path, label) => {
     fail(`${label}: файл не читается как JSON — ${error.message}`);
   }
 };
+
+function pdfSignature(path) {
+  const descriptor = openSync(path, 'r');
+  try {
+    const head = Buffer.alloc(4);
+    const read = readSync(descriptor, head, 0, 4, 0);
+    return head.subarray(0, read).toString('latin1');
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function collectReports() {
+  if (!existsSync(RUNS)) return [];
+  const inputs = [];
+  for (const entry of readdirSync(RUNS, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const directory = entry.name;
+    const runDir = resolve(RUNS, directory);
+    const checksPath = resolve(runDir, 'checks.json');
+    if (!existsSync(checksPath)) continue;
+    const data = readJson(checksPath, `Отчёты: ${checksPath}`);
+    const names = reportOutputFiles(data, directory);
+    const files = {};
+    for (const name of Object.values(names)) {
+      const path = resolve(runDir, name);
+      if (!existsSync(path)) continue;
+      const info = statSync(path);
+      if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: ${name} не является обычным файлом`);
+      files[name] = { size: info.size, signature: pdfSignature(path) };
+    }
+    inputs.push({ directory, data, files });
+  }
+  return inputs;
+}
 
 const manifest = loadManifest();
 const numbers = new Set(manifest.map((item) => item.n));
@@ -230,12 +269,17 @@ const payload = { tzRevisions: manifest, revisions, buildings };
 const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 writeFileSync(OUTPUT, template.replace(MARKER, () => `const DATA = ${json};`));
 let structuredDocument;
+let reportsDocument;
+let reportInputs;
 try {
   structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1));
+  reportInputs = collectReports();
+  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs);
 } catch (error) {
   fail(error.message);
 }
 writeFileSync(STRUCTURED_OUTPUT, structuredDocument);
+writeFileSync(REPORTS_OUTPUT, reportsDocument);
 
 const plural = (n, one, few, many) => {
   const m10 = n % 10;
@@ -263,3 +307,7 @@ console.log(`${buildings[0].name} → ${house.name} — ${house.sections.length}
 console.log(`Собрано: ${OUTPUT} (${(readFileSync(OUTPUT).length / 1024).toFixed(0)} КБ)`);
 const structuredCount = current.records.filter((record) => record.part === STRUCTURED_PART).length;
 console.log(`Структурированное ТЗ: Глава 1 — ${structuredCount} записей; ${STRUCTURED_OUTPUT} (${(readFileSync(STRUCTURED_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const reportFiles = reportInputs.flatMap((input) => Object.values(reportOutputFiles(input.data, input.directory)).map((name) => ({ input, name })));
+const reportReady = reportFiles.filter(({ input, name }) => Object.hasOwn(input.files, name)).length;
+const reportChecks = reportInputs.reduce((sum, input) => sum + input.data.checks.length, 0);
+console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);

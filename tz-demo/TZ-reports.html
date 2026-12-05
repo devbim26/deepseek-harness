@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>NW · Отчёты прогонов</title>
+<style>
+:root {
+  --accent: #1e88e5; --accent-strong: #1565c0; --accent-deep: #0d47a1; --accent-tint: #e6f2fd;
+  --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc;
+  --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c;
+  --manual-bg: #fbf0da; --manual-ink: #8a5714;
+  --pass-bg: #e3f3ea; --pass-ink: #146c45;
+  --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
+  --na-bg: #eceff3; --na-ink: #4d5c70;
+  --radius: 10px; --radius-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 500; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.topbar { position: sticky; top: 0; z-index: 10; height: 64px; display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 500; }
+.brand-name { font-size: 17px; font-weight: 500; }
+.brand-sep { width: 1px; height: 20px; margin: 0 var(--s1); background: var(--line-strong); }
+.brand-product { color: var(--ink-2); font-size: 14px; }
+.page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.page-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border-radius: 999px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.page-nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
+.page { width: min(1280px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
+.eyebrow { color: var(--accent-strong); font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
+.lead { max-width: 70ch; color: var(--ink-2); }
+.summary { margin-top: var(--s2); color: var(--ink-2); font-size: 13px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.toolbar { margin-top: var(--s5); padding: var(--s3); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); }
+.search { position: relative; flex: 1 1 280px; max-width: 460px; }
+.search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
+.search input { width: 100%; min-height: 36px; padding: 8px 12px 8px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.search input::placeholder { color: var(--ink-3); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.chip { min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.btn svg { flex: none; width: 14px; height: 14px; }
+.btn-primary { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.btn-ghost { margin-left: auto; border-color: transparent; background: transparent; color: var(--accent-strong); }
+.btn:disabled { border-color: var(--line); background: var(--bg); color: var(--ink-3); cursor: not-allowed; }
+.count { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.runs { display: grid; gap: var(--s4); margin-top: var(--s4); }
+.run { overflow: hidden; }
+.run-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); padding: var(--s5) var(--s5) var(--s3); }
+.run-head h2 { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.run-complex { margin-top: var(--s1); color: var(--ink-2); overflow-wrap: anywhere; }
+.run-verdict { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+.run-verdict.pass { background: var(--pass-bg); color: var(--pass-ink); }
+.run-verdict.warn { background: var(--manual-bg); color: var(--manual-ink); }
+.run-meta { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); padding: 0 var(--s5); color: var(--ink-2); font-size: 13px; }
+.run-meta code { padding: 2px 6px; border-radius: var(--radius-sm); background: var(--bg); font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.run-tz { flex-basis: 100%; color: var(--ink-3); }
+.status-list { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s3) var(--s5) var(--s5); }
+.status { display: inline-flex; align-items: center; gap: var(--s2); padding: 3px 9px; border-radius: 999px; font-size: 12px; }
+.status b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.status-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.status-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.status-warn { background: var(--manual-bg); color: var(--manual-ink); }
+.status-nd { background: var(--na-bg); color: var(--na-ink); }
+.documents { border-top: 1px solid var(--line); }
+.document-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s4); padding: var(--s4) var(--s5); }
+.document-row + .document-row { border-top: 1px solid var(--line); }
+.document-copy { min-width: 0; }
+.document-kind { color: var(--accent-strong); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; }
+.document-copy h3 { margin-top: 2px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.file-name { margin-top: var(--s1); color: var(--ink-3); font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.file-state { justify-self: start; padding: 3px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.file-state.ready { background: var(--accent-tint); color: var(--accent-strong); }
+.file-state.missing { background: var(--manual-bg); color: var(--manual-ink); }
+.document-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); }
+.disabled-note { flex-basis: 100%; color: var(--ink-3); font-size: 12px; text-align: right; }
+.empty-state { margin-top: var(--s4); padding: 48px var(--s5); text-align: center; }
+.empty-state b { display: block; margin-bottom: var(--s2); font-size: 18px; font-weight: 500; }
+.empty-state span { display: block; margin-bottom: var(--s4); color: var(--ink-3); }
+.template-note { max-width: 720px; margin: 48px auto; padding: var(--s5); }
+.template-note p + p { margin-top: var(--s3); }
+@media (hover: hover) {
+  .page-nav a:hover { background: var(--bg); color: var(--accent-strong); }
+  .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .btn:not(:disabled):hover { border-color: var(--accent); color: var(--accent-strong); }
+  .btn-primary:not(:disabled):hover { border-color: var(--accent-deep); background: var(--accent-deep); color: #fff; }
+}
+@media (pointer: coarse) { .search input { font-size: 16px; } }
+@media (max-width: 720px) {
+  .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  .brand-product, .brand-sep { display: none; }
+  .page { padding: var(--s4) var(--s4) 32px; }
+  .search { max-width: none; flex-basis: 100%; }
+  .count { order: 3; }
+  .btn-ghost { margin-left: 0; }
+  .run-head { padding: var(--s4) var(--s4) var(--s3); flex-direction: column; }
+  .run-meta { padding: 0 var(--s4); }
+  .status-list { padding: var(--s3) var(--s4) var(--s4); }
+  .document-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: var(--s4); }
+  .document-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .document-actions .btn { flex: 1 1 150px; }
+  .disabled-note { text-align: left; }
+}
+@media (max-width: 520px) {
+  .brand-name { display: none; }
+  .page-nav { gap: var(--s1); }
+  .document-row { grid-template-columns: minmax(0, 1fr); }
+  .document-actions { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html">Структурированное ТЗ</a><a href="TZ-reports.html" aria-current="page">Отчёты</a></nav>
+</header>
+<main class="page">
+  <section aria-labelledby="reports-title" data-od-id="reports-header">
+    <p class="eyebrow">Проверки проектной документации</p>
+    <h1 id="reports-title">Отчёты прогонов</h1>
+    <p class="lead">PDF-файлы сохранены в папках прогонов; реестр обновляется при сборке страниц.</p>
+    <p class="summary" id="reports-summary"></p>
+  </section>
+  <div class="panel toolbar" id="report-filters" aria-label="Поиск и фильтры" data-od-id="reports-filters">
+    <label class="search"><span class="visually-hidden">Поиск по отчётам</span><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg><input id="search" type="search" placeholder="Поиск: объект, прогон, файл" autocomplete="off"></label>
+    <div class="filters" role="group" aria-label="Результат прогона"><button type="button" class="chip" data-filter="all" aria-pressed="true">Все</button><button type="button" class="chip" data-filter="remarks" aria-pressed="false">С замечаниями</button><button type="button" class="chip" data-filter="clean" aria-pressed="false">Без замечаний</button></div>
+    <span class="count" id="result-count" aria-live="polite"></span>
+    <button type="button" class="btn btn-ghost" data-action="reset">Сбросить</button>
+  </div>
+  <div class="runs" id="runs" data-od-id="reports-list"></div>
+  <div class="panel empty-state" id="empty" hidden><b>По этим условиям отчётов нет</b><span>Измените запрос или сбросьте фильтры.</span><button type="button" class="btn" data-action="reset">Сбросить фильтры</button></div>
+  <div class="panel empty-state" id="archive-empty" hidden><b>PDF-отчётов пока нет</b><span>Соберите протокол прогона, затем обновите страницы командой node tz-demo/tools/build.mjs.</span></div>
+</main>
+<script>window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });</script>
+<script>
+const DATA = {"runs":[{"id":"2026-11-26-7.3-demo","date":"26.11.2026","rev":5,"object":"Жилой дом № 7.3 по генплану","complex":"Экспериментальный многофункциональный комплекс «Северный Берег», 1 очередь, Квартал № 7","tz":"ТЗ по жилым домам, ревизия 5 от 06.08.2026 (292 стр.)","checks":10,"hasRemarks":true,"statusCounts":[{"label":"соответствует","count":6,"tone":"pass"},{"label":"не соответствует","count":2,"tone":"fail"},{"label":"частично","count":1,"tone":"warn"},{"label":"не проверено","count":1,"tone":"nd"}],"documents":[{"kind":"protocol","kindLabel":"Протокол","title":"Протокол прогона проверки проектной документации по ТЗ","name":"01_Протокол_прогона_Дом-7.3.pdf","href":"runs/2026-11-26-7.3-demo/01_%D0%9F%D1%80%D0%BE%D1%82%D0%BE%D0%BA%D0%BE%D0%BB_%D0%BF%D1%80%D0%BE%D0%B3%D0%BE%D0%BD%D0%B0_%D0%94%D0%BE%D0%BC-7.3.pdf","ready":true,"size":100085},{"kind":"appendix","kindLabel":"Приложение","title":"Приложение к протоколу прогона. Полные отчёты по проверкам","name":"02_Приложение_к_протоколу_Дом-7.3.pdf","href":"runs/2026-11-26-7.3-demo/02_%D0%9F%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5_%D0%BA_%D0%BF%D1%80%D0%BE%D1%82%D0%BE%D0%BA%D0%BE%D0%BB%D1%83_%D0%94%D0%BE%D0%BC-7.3.pdf","ready":true,"size":1997412}]}]};
+</script>
+<script>
+(() => {
+  'use strict';
+  if (typeof DATA === 'undefined') {
+    document.body.innerHTML = '<main><div class="panel template-note"><p><b>Это шаблон реестра отчётов — данные не встроены.</b></p><p>Рабочая страница собирается в <code>tz-demo/TZ-reports.html</code> командой <code>node tz-demo/tools/build.mjs</code>.</p></div></main>';
+    return;
+  }
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const fold = (value) => String(value ?? '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  const plural = (n, one, few, many) => {
+    const m10 = n % 10;
+    const m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+  };
+  const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
+  const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
+  const state = { filter: 'all', query: '' };
+  const sizeText = (bytes) => bytes < 1024 ? `${bytes} Б` : bytes < 1048576 ? `${Math.round(bytes / 1024)} КБ` : `${(bytes / 1048576).toFixed(1).replace('.', ',')} МБ`;
+
+  function documentHtml(doc) {
+    const actions = doc.ready
+      ? `<a class="btn" href="${esc(doc.href)}" target="_blank" rel="noopener">${OPEN_ICON}<span>Открыть</span></a><a class="btn btn-primary" href="${esc(doc.href)}" download="${esc(doc.name)}">${DOWNLOAD_ICON}<span>Скачать</span></a>`
+      : '<button type="button" class="btn" disabled>Открыть</button><button type="button" class="btn" disabled>Скачать</button><span class="disabled-note">Сначала соберите PDF прогона</span>';
+    return `<section class="document-row" data-document="${doc.kind}"><div class="document-copy"><span class="document-kind">${doc.kindLabel}</span><h3>${esc(doc.title)}</h3><p class="file-name">${esc(doc.name)} · ${doc.ready ? sizeText(doc.size) : 'файл отсутствует'}</p></div><span class="file-state ${doc.ready ? 'ready' : 'missing'}">${doc.ready ? 'PDF готов' : 'PDF не создан'}</span><div class="document-actions">${actions}</div></section>`;
+  }
+
+  function runHtml(run) {
+    return `<article class="panel run" data-run="${esc(run.id)}" data-remarks="${run.hasRemarks}" data-od-id="run-${esc(run.id)}"><div class="run-head"><div><h2>${esc(run.object)}</h2><p class="run-complex">${esc(run.complex)}</p></div><span class="run-verdict ${run.hasRemarks ? 'warn' : 'pass'}">${run.hasRemarks ? 'С замечаниями' : 'Без замечаний'}</span></div><div class="run-meta"><span>ID <code>${esc(run.id)}</code></span><span>${esc(run.date)}</span><span>ТЗ, ревизия ${run.rev}</span><span>${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</span><span class="run-tz">${esc(run.tz)}</span></div><div class="status-list" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div><div class="documents">${run.documents.map(documentHtml).join('')}</div></article>`;
+  }
+
+  $('#runs').innerHTML = DATA.runs.map(runHtml).join('');
+  const totalDocuments = DATA.runs.flatMap((run) => run.documents);
+  const ready = totalDocuments.filter((doc) => doc.ready).length;
+  const checks = DATA.runs.reduce((sum, run) => sum + run.checks, 0);
+  $('#reports-summary').textContent = `${DATA.runs.length} ${plural(DATA.runs.length, 'прогон', 'прогона', 'прогонов')} · ${ready} PDF · ${checks} ${plural(checks, 'проверка', 'проверки', 'проверок')}`;
+  const views = DATA.runs.map((run) => ({
+    run,
+    node: [...document.querySelectorAll('[data-run]')].find((node) => node.dataset.run === run.id),
+    text: fold([run.id, run.object, run.complex, run.tz, ...run.documents.flatMap((doc) => [doc.title, doc.name])].join(' ')),
+  }));
+  $('#report-filters').hidden = DATA.runs.length === 0;
+  $('#archive-empty').hidden = DATA.runs.length !== 0;
+
+  function applyFilters() {
+    const query = fold(state.query);
+    let visible = 0;
+    for (const view of views) {
+      const byFilter = state.filter === 'all' || (state.filter === 'remarks' ? view.run.hasRemarks : !view.run.hasRemarks);
+      const show = byFilter && (!query || view.text.includes(query));
+      view.node.hidden = !show;
+      if (show) visible += 1;
+    }
+    $('#result-count').textContent = `Показано ${visible} из ${DATA.runs.length} ${plural(DATA.runs.length, 'прогона', 'прогонов', 'прогонов')}`;
+    $('#empty').hidden = DATA.runs.length === 0 || visible !== 0;
+    for (const button of document.querySelectorAll('[data-filter]')) button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter));
+  }
+
+  function reset() {
+    state.filter = 'all';
+    state.query = '';
+    $('#search').value = '';
+    applyFilters();
+  }
+  document.addEventListener('click', (event) => {
+    const filter = event.target.closest('[data-filter]');
+    if (filter) { state.filter = filter.dataset.filter; applyFilters(); }
+    if (event.target.closest('[data-action="reset"]')) reset();
+  });
+  $('#search').addEventListener('input', (event) => { state.query = event.target.value; applyFilters(); });
+  applyFilters();
+})();
+</script>
+</body>
+</html>
