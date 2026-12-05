@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NW · Структурированное ТЗ — Глава 1</title>
+<style>
+:root {
+  --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
+  --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc;
+  --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c;
+  --manual-bg: #fbf0da; --manual-ink: #8a5714;
+  --pass-bg: #e3f3ea; --pass-ink: #146c45;
+  --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
+  --na-bg: #eceff3; --na-ink: #4d5c70;
+  --warn: #e07b39; --warn-strong: #c2611d;
+  --c-a-bg: #e6f2fd; --c-a-ink: #1565c0; --c-b-bg: #e2f5ee; --c-b-ink: #13835f;
+  --c-c-bg: #eceff3; --c-c-ink: #56657a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
+  --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
+  --radius: 10px; --radius-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, blockquote { margin: 0; }
+h1, h2, h3, h4 { font-weight: 500; }
+button, input { font: inherit; }
+button { color: inherit; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.topbar { position: sticky; top: 0; z-index: 10; height: 64px; display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 13px; letter-spacing: .02em; }
+.brand-name { font-weight: 500; font-size: 17px; }
+.brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
+.brand-product { color: var(--ink-2); font-size: 14px; }
+.demo-badge { margin-left: auto; padding: var(--s1) var(--s3); border-radius: 999px; background: var(--manual-bg); color: var(--manual-ink); font-size: 12px; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
+.eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-strong); }
+h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
+.lead { color: var(--ink-2); max-width: 65ch; }
+.summary { margin-top: var(--s2); color: var(--ink-3); font-size: 13px; letter-spacing: .01em; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.toolbar { margin-top: var(--s5); padding: var(--s3); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); }
+.search { position: relative; flex: 1 1 280px; max-width: 460px; }
+.search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
+.search input { width: 100%; min-height: 36px; padding: 8px 12px 8px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.search input::placeholder { color: var(--ink-3); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; letter-spacing: .02em; cursor: pointer; }
+.chip small { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-weight: 500; letter-spacing: .02em; cursor: pointer; }
+.btn-sm { min-height: 30px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+.btn-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.btn-trash { width: 30px; height: 30px; flex: none; padding-inline: 0; border-color: var(--warn); background: var(--warn); color: #fff; }
+.btn-trash svg { width: 15px; height: 15px; }
+.btn-ghost { margin-left: auto; border-color: transparent; background: transparent; color: var(--accent-strong); }
+.count { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.layout { position: relative; display: grid; grid-template-columns: var(--outline-w, 320px) var(--s4) minmax(0, 1fr); align-items: start; margin-top: var(--s4); }
+.split { position: sticky; top: 80px; align-self: start; display: grid; place-items: center; width: 24px; height: calc(100vh - 96px); min-height: 120px; margin-inline: -4px; padding: 0; border: 0; background: none; cursor: col-resize; touch-action: none; }
+.split::before { content: ''; width: 3px; height: 44px; border-radius: 2px; background: var(--ink-3); opacity: .6; }
+.split:focus-visible::before, .split.is-dragging::before { width: 4px; background: var(--accent); opacity: 1; }
+body.col-drag { cursor: col-resize; user-select: none; }
+.outline { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow: auto; padding: var(--s3) var(--s2); scrollbar-gutter: stable; }
+.outline-title { padding: 0 var(--s2) var(--s2); font-size: 13px; font-weight: 500; }
+.outline-hint { padding: 0 var(--s2) var(--s3); color: var(--ink-3); font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
+.tree-group { margin-left: 12px; }
+.tree-row { display: flex; align-items: center; gap: 2px; min-height: 30px; border-radius: var(--radius-sm); }
+.tree-node[aria-selected="true"] > .tree-row { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.twisty { flex: none; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--ink-3); cursor: pointer; }
+.twisty-spacer { flex: none; width: 24px; }
+.tree-link { flex: 1; min-width: 0; padding: 5px 2px; color: var(--ink-2); font-size: 13px; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere; }
+.tree-node[aria-selected="true"] > .tree-row .tree-link { color: var(--accent-strong); font-weight: 500; }
+.tree-num { margin-right: 4px; font-weight: 500; }
+.tree-count { flex: none; padding-right: 6px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.document { min-width: 0; display: grid; gap: var(--s4); scroll-margin-top: 80px; }
+.doc-section { min-width: 0; scroll-margin-top: 80px; }
+.section-head { display: flex; align-items: baseline; gap: var(--s3); margin: var(--s3) 0; }
+.section-head h2 { font-size: 22px; line-height: 1.3; }
+.section-head h3 { font-size: 18px; line-height: 1.35; }
+.section-head h4 { font-size: 16px; line-height: 1.4; }
+.section-num { color: var(--accent-strong); font-weight: 500; }
+.section-count { flex: none; color: var(--ink-3); font-size: 12px; }
+.doc-children { display: grid; gap: var(--s2); margin-left: var(--s4); }
+.requirements { display: grid; gap: var(--s2); }
+.requirement { overflow: hidden; scroll-margin-top: 80px; }
+.req-line { display: grid; grid-template-columns: minmax(150px, .75fr) minmax(0, 1.5fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); }
+.req-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); min-width: 0; }
+.detail-id { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+.req-severity { color: var(--ink-2); font-size: 13px; }
+.req-title { min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.req-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--s4); }
+.class-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
+.cls-badge { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+.cls-a { background: var(--c-a-bg); color: var(--c-a-ink); }
+.cls-b { background: var(--c-b-bg); color: var(--c-b-ink); }
+.cls-c { background: var(--c-c-bg); color: var(--c-c-ink); }
+.cls-d { background: var(--c-d-bg); color: var(--c-d-ink); }
+.cls-e { background: var(--c-e-bg); color: var(--c-e-ink); }
+.tag { display: inline-flex; align-items: center; width: fit-content; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.approval { flex-basis: 100%; border-color: transparent; background: var(--manual-bg); color: var(--manual-ink); }
+.verdict { display: inline-flex; align-items: center; flex: none; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.verdict-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.verdict-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.verdict-na { background: var(--na-bg); color: var(--na-ink); }
+.verdict-nd { border: 1px dashed var(--line-strong); background: var(--surface); color: var(--ink-3); }
+.req-proof { border-top: 1px solid var(--accent); background: var(--accent-tint); }
+.req-proof-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); width: 100%; padding: var(--s2) var(--s4); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.req-proof-agent { display: inline-flex; align-items: baseline; flex: none; gap: var(--s2); }
+.req-proof-agent small, .req-answer > small { color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-proof-agent b { font-weight: 500; }
+.req-proof-fact { display: flex; align-items: baseline; flex: 1 1 260px; flex-wrap: wrap; gap: 2px var(--s2); min-width: 0; overflow-wrap: anywhere; }
+.req-proof-fact b { font-weight: 500; }
+.req-proof-source { color: var(--ink-2); font-size: 13px; }
+.req-proof-more { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-strong); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.req-proof-head svg { flex: none; width: 14px; height: 14px; transition: transform .2s ease; }
+.req-proof-head > svg { width: 16px; height: 16px; margin-left: auto; }
+.req-proof-head[aria-expanded="true"] svg { transform: rotate(180deg); }
+.req-proof-region { display: grid; gap: var(--s3); padding: 0 var(--s4) var(--s3); }
+.req-proof-region[hidden] { display: none; }
+.req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
+.req-answer { display: grid; gap: var(--s3); color: var(--ink-2); font-size: 15px; line-height: 1.55; }
+.req-answer b { color: var(--ink); font-weight: 500; }
+.req-answer-label { display: block; margin-bottom: var(--s1); color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.req-original { line-height: 1.55; overflow-wrap: anywhere; }
+.req-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); color: var(--ink-2); font-size: 12px; }
+.req-note { color: var(--ink-2); font-size: 13px; }
+.report-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
+.report-dialog::backdrop { background: rgba(15, 27, 45, .35); }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.report-head h2 { font-size: 18px; }
+.report-body { max-height: calc(100vh - 160px); padding: var(--s4) var(--s5); overflow: auto; background: var(--bg); }
+.report-content { display: grid; gap: var(--s3); line-height: 1.55; }
+.report-content h3 { font-size: 16px; }
+.report-content dt { color: var(--ink-3); font-size: 12px; }
+.report-content dd { margin: 0; overflow-wrap: anywhere; }
+.report-content dl { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2) var(--s3); margin: 0; }
+.empty-state { padding: 48px var(--s5); text-align: center; }
+.empty-state b { display: block; margin-bottom: var(--s2); font-size: 18px; font-weight: 500; }
+.empty-state span { display: block; margin-bottom: var(--s4); color: var(--ink-3); }
+.template-note { max-width: 720px; margin: 48px auto; padding: var(--s5); }
+.template-note p + p { margin-top: var(--s3); }
+@media (hover: hover) {
+  .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .btn-primary:hover { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+  .btn-trash:hover { border-color: var(--warn-strong); background: var(--warn-strong); color: #fff; }
+  .req-proof-head:hover { background: var(--accent-tint); }
+  .tree-row:hover { background: var(--bg); }
+  .split:hover::before { width: 4px; background: var(--accent); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .req-proof-head svg { transition: none; }
+}
+@media (pointer: coarse) { .search input { font-size: 16px; } }
+@media (max-width: 1180px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .layout > .split { display: none; }
+  .outline { position: static; max-height: 320px; }
+}
+@media (max-width: 720px) {
+  .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  .brand-name { font-size: 15px; }
+  .brand-product, .brand-sep { display: none; }
+  .demo-badge { padding-inline: var(--s2); }
+  .page { padding: var(--s4) var(--s3) 32px; }
+  .search { max-width: none; flex-basis: 100%; }
+  .count { order: 3; }
+  .btn-ghost { margin-left: 0; }
+  .doc-children { margin-left: 0; }
+  .req-line { grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--s3); padding: var(--s3); }
+  .req-head { grid-column: 1; grid-row: 1; }
+  .req-title { grid-column: 1; grid-row: 2; }
+  .req-actions { grid-column: 1; grid-row: 3; justify-content: flex-start; gap: var(--s2); }
+  .req-proof-head { padding-inline: var(--s3); }
+  .req-proof-fact { flex-basis: 100%; }
+  .req-proof-region { padding: 0 var(--s3) var(--s3); }
+  .req-toolbar { align-items: stretch; }
+  .req-toolbar-end { width: 100%; }
+  .req-toolbar-end .btn { flex: 1 1 160px; }
+  .report-content dl { grid-template-columns: minmax(0, 1fr); gap: 0 var(--s2); }
+  .report-content dd { margin-bottom: var(--s2); }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
+  <span class="demo-badge">Структурированное ТЗ</span>
+</header>
+<main class="page">
+  <section aria-labelledby="part-title" data-od-id="document-header">
+    <p class="eyebrow" id="revision-label"></p>
+    <h1 id="part-title"></h1>
+    <p class="lead">Сначала — нормализованная формулировка и правило проверки. Дословная формулировка исходного ТЗ раскрывается у каждого требования.</p>
+    <p class="summary" id="part-summary"></p>
+  </section>
+  <div class="panel toolbar" aria-label="Поиск и фильтры" data-od-id="document-filters">
+    <label class="search">
+      <span class="visually-hidden">Поиск по структурированному ТЗ</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+      <input id="search" type="search" placeholder="Поиск: текст, пункт, ID" autocomplete="off">
+    </label>
+    <div class="filters" id="class-filters" role="group" aria-label="Класс требования"></div>
+    <span class="count" id="result-count" aria-live="polite"></span>
+    <button type="button" class="btn btn-ghost" data-action="reset">Сбросить</button>
+  </div>
+  <div class="layout">
+    <aside class="panel outline" id="outline" aria-label="Оглавление Главы 1" data-od-id="document-outline">
+      <div class="outline-title">Оглавление главы</div>
+      <div class="outline-hint">Клик по пункту ведёт к его требованиям. Стрелки ↑ ↓ ← → работают в дереве.</div>
+      <div id="outline-tree" role="tree" aria-label="Пункты Главы 1"></div>
+    </aside>
+    <div class="split" id="split-outline" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="outline" aria-label="Ширина оглавления" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
+    <div data-od-id="document-content">
+      <div class="document" id="document"></div>
+      <div class="panel empty-state" id="empty" hidden><b>По этим условиям требований нет</b><span>Измените запрос или сбросьте фильтры.</span><button type="button" class="btn" data-action="reset">Сбросить фильтры</button></div>
+    </div>
+  </div>
+</main>
+<dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
+  <div class="report-head"><h2 id="report-title">Демо-отчёт</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
+  <div class="report-body report-content" id="report-body"></div>
+</dialog>
+<script>
+window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
+</script>
+<script>
+/*__STRUCTURED_DATA__*/
+(() => {
+  'use strict';
+  if (typeof DATA === 'undefined') {
+    document.body.innerHTML = '<main><div class="panel template-note"><p><b>Это шаблон структурированного ТЗ — данные не встроены.</b></p><p>Рабочая страница собирается в <code>tz-demo/TZ-structured.html</code> командой <code>node tz-demo/tools/build.mjs</code>.</p></div></main>';
+    return;
+  }
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const fold = (value) => String(value ?? '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  const plural = (n, one, few, many) => {
+    const m10 = n % 10;
+    const m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+  };
+  const CLASS_ORDER = ['A', 'B', 'C', 'D', 'E'];
+  const CLASSES = {
+    A: { name: 'Параметрические', short: 'параметры' },
+    B: { name: 'Наличие и условия', short: 'наличие' },
+    C: { name: 'Состав документации', short: 'документы' },
+    D: { name: 'Согласования', short: 'согласования' },
+    E: { name: 'Экспертные', short: 'экспертиза' },
+  };
+  const SEVERITY = { blocking: 'Обязательное', recommended: 'Рекомендательное', approval: 'Согласование' };
+  const VERDICTS = {
+    pass: { label: 'Соответствует', tone: 'pass' },
+    fail: { label: 'Не соответствует', tone: 'fail' },
+    na: { label: 'Неприменимо', tone: 'na' },
+    nd: { label: 'Нет данных', tone: 'nd' },
+  };
+  const CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
+  const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
+  const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
+  const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
+  const records = DATA.records;
+  const root = DATA.outline;
+  const state = { classes: new Set(), removed: new Set(), query: '', open: new Set([root.key]), active: root.key, focus: root.key };
+  const nodeAnchor = (node) => `node-${node.key}`;
+  const recordAnchor = (record) => `record-${record.id}`;
+  const NODES = [];
+  const NODE_BY_KEY = new Map();
+  const PARENT = new Map();
+  const COUNTS = new Map();
+  const OWN = new Map();
+
+  for (const record of records) {
+    const key = `${DATA.part.id}|${record.section}`;
+    if (!OWN.has(key)) OWN.set(key, []);
+    OWN.get(key).push(record);
+  }
+  function indexTree(node, parent = null) {
+    NODES.push(node);
+    NODE_BY_KEY.set(node.key, node);
+    PARENT.set(node.key, parent);
+    for (const child of node.children) indexTree(child, node.key);
+  }
+  function countTree(node) {
+    const count = (OWN.get(node.key)?.length ?? 0) + node.children.reduce((sum, child) => sum + countTree(child), 0);
+    COUNTS.set(node.key, count);
+    return count;
+  }
+  indexTree(root);
+  countTree(root);
+  const NODE_BY_HASH = new Map(NODES.flatMap((node) => {
+    const id = nodeAnchor(node);
+    return [[id, node.key], [encodeURIComponent(id), node.key]];
+  }));
+
+  $('#revision-label').textContent = `${DATA.revision.name} · ревизия ${DATA.revision.n} от ${DATA.revision.date}`;
+  $('#part-title').textContent = `${DATA.part.short}. ${DATA.part.topic}`;
+  const sections = new Set(records.map((record) => record.section)).size;
+  const firstPage = Math.min(...records.map((record) => record.page));
+  const lastPage = Math.max(...records.map((record) => record.page));
+  $('#part-summary').textContent = `${records.length} ${plural(records.length, 'требование', 'требования', 'требований')} · ${sections} ${plural(sections, 'пункт', 'пункта', 'пунктов')} · страницы ${firstPage}–${lastPage}`;
+
+  $('#class-filters').innerHTML = [
+    '<button type="button" class="chip" data-class="" aria-pressed="true">Все</button>',
+    ...CLASS_ORDER.map((cls) => {
+      const count = records.filter((record) => record.cls === cls).length;
+      return `<button type="button" class="chip" data-class="${cls}" aria-pressed="false">${cls} · ${CLASSES[cls].short}<small>${count}</small></button>`;
+    }),
+  ].join('');
+
+  function recordHtml(record) {
+    const cls = CLASSES[record.cls];
+    const demo = record.demo;
+    const verdict = VERDICTS[demo?.verdict ?? 'nd'];
+    const resultId = `result-${record.id}`;
+    const proofId = `proof-${record.id}`;
+    const fact = demo
+      ? `<b>${esc(demo.fact)}</b><span class="req-proof-source"> · ${esc(demo.evidence)}</span>`
+      : '<b>Демонстрационный результат не задан</b>';
+    return `<article class="panel requirement" id="${esc(recordAnchor(record))}" data-record="${esc(record.id)}">
+      <div class="req-line">
+        <div class="req-head"><span class="detail-id">${esc(record.id)}</span><span class="req-severity">${esc(SEVERITY[record.severity])}</span>${record.approval ? '<span class="tag approval">Требует согласования</span>' : ''}</div>
+        <p class="req-title">${esc(record.short)}</p>
+        <div class="req-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" title="Показать записанный демонстрационный результат">Проверить</button>
+          <button type="button" class="btn btn-sm btn-trash" data-action="remove" data-id="${esc(record.id)}" aria-label="Скрыть требование ${esc(record.id)} до сброса" title="Скрыть требование до сброса">${TRASH_ICON}</button>
+        </div>
+      </div>
+      <div class="req-proof" id="${esc(resultId)}" hidden>
+        <button type="button" class="req-proof-head" data-action="toggle-proof" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(proofId)}">
+          <span class="req-proof-agent"><small>Демо-результат</small><b>Проверки ТЗ</b></span>
+          <span class="req-proof-fact">${fact}</span>
+          <span class="verdict verdict-${verdict.tone}">${verdict.label}</span>
+          <span class="req-proof-more"><span data-proof-label>Подробнее</span>${CHEVRON_ICON}</span>
+          ${CHEVRON_ICON}
+        </button>
+        <div class="req-proof-region" id="${esc(proofId)}" hidden>
+          <div class="req-toolbar">
+            <button type="button" class="btn btn-sm" data-action="show-report" data-id="${esc(record.id)}">Показать отчёт</button>
+            <span class="req-toolbar-end">
+              <button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}">${OPEN_ICON}<span>Открыть отчёт</span></button>
+              <button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать отчёт</span></button>
+            </span>
+          </div>
+          <div class="req-answer">
+            <small>Детали проверки</small>
+            <p><b>${verdict.label}</b></p>
+            <p>${fact}</p>
+            <p><span class="req-answer-label">Правило</span><code>${esc(record.rule)}</code></p>
+            <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
+            <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
+            ${demo?.note ? `<p class="req-note">${esc(demo.note)}</p>` : ''}
+          </div>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function sectionHtml(node, depth) {
+    const tag = depth === 0 ? 'h2' : depth === 1 ? 'h3' : 'h4';
+    const own = OWN.get(node.key) ?? [];
+    return `<section class="doc-section" id="${esc(nodeAnchor(node))}" data-section="${esc(node.key)}" data-od-id="${esc(node.key)}">
+      <div class="section-head"><${tag}><span class="section-num">${esc(node.num)}</span> ${esc(node.title)}</${tag}><span class="section-count">${COUNTS.get(node.key)}</span></div>
+      ${own.length ? `<div class="requirements">${own.map(recordHtml).join('')}</div>` : ''}
+      ${node.children.length ? `<div class="doc-children">${node.children.map((child) => sectionHtml(child, depth + 1)).join('')}</div>` : ''}
+    </section>`;
+  }
+
+  const documentNode = $('#document');
+  documentNode.id = nodeAnchor(root);
+  documentNode.innerHTML = `${(OWN.get(root.key) ?? []).map(recordHtml).join('')}${root.children.map((node) => sectionHtml(node, 0)).join('')}`;
+
+  function treeNodeHtml(node, level) {
+    const branch = node.children.length > 0;
+    const expanded = state.open.has(node.key);
+    return `<div class="tree-node" role="treeitem" aria-level="${level}" aria-selected="${state.active === node.key}"${branch ? ` aria-expanded="${expanded}"` : ''}>
+      <div class="tree-row">
+        ${branch ? `<button type="button" class="twisty" tabindex="-1" data-toggle="${esc(node.key)}" aria-label="${expanded ? 'Свернуть' : 'Развернуть'}: ${esc(node.num)} ${esc(node.title)}">${expanded ? '▾' : '▸'}</button>` : '<span class="twisty-spacer" aria-hidden="true"></span>'}
+        <a class="tree-link" tabindex="${state.focus === node.key ? 0 : -1}" href="#${encodeURIComponent(nodeAnchor(node))}" data-node="${esc(node.key)}"><span class="tree-num">${esc(node.num)}</span>${esc(node.title)}</a>
+        <span class="tree-count">${COUNTS.get(node.key)}</span>
+      </div>
+      ${branch && expanded ? `<div class="tree-group" role="group">${node.children.map((child) => treeNodeHtml(child, level + 1)).join('')}</div>` : ''}
+    </div>`;
+  }
+
+  const outlineNode = $('#outline-tree');
+  function renderOutline() {
+    outlineNode.innerHTML = treeNodeHtml(root, 1);
+  }
+  function focusNode(key) {
+    outlineNode.querySelector(`a[data-node="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  }
+  function openBranch(key) {
+    state.open.add(key);
+    for (let parent = PARENT.get(key); parent; parent = PARENT.get(parent)) state.open.add(parent);
+  }
+  function renderAndFocus(key) {
+    state.focus = key;
+    renderOutline();
+    focusNode(key);
+  }
+  renderOutline();
+
+  outlineNode.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-toggle]');
+    if (toggle) {
+      const key = toggle.dataset.toggle;
+      if (state.open.has(key)) state.open.delete(key);
+      else state.open.add(key);
+      renderAndFocus(key);
+      return;
+    }
+    const link = event.target.closest('a[data-node]');
+    if (!link) return;
+    event.preventDefault();
+    const key = link.dataset.node;
+    state.active = key;
+    openBranch(key);
+    const target = document.getElementById(nodeAnchor(NODE_BY_KEY.get(key)));
+    if (target) {
+      location.hash = encodeURIComponent(target.id);
+      target.scrollIntoView({ block: 'start' });
+    }
+    // Переход по hash сбрасывает фокус на body; восстанавливаем его после навигации и прокрутки.
+    renderAndFocus(key);
+  });
+
+  outlineNode.addEventListener('keydown', (event) => {
+    const link = event.target.closest('a[data-node]');
+    if (!link) return;
+    const key = link.dataset.node;
+    const node = NODE_BY_KEY.get(key);
+    const links = [...outlineNode.querySelectorAll('a[data-node]')].filter((item) => item.getClientRects().length);
+    const index = links.indexOf(link);
+    let next = null;
+    if (event.key === 'ArrowDown') next = links[index + 1]?.dataset.node;
+    else if (event.key === 'ArrowUp') next = links[index - 1]?.dataset.node;
+    else if (event.key === 'Home') next = links[0]?.dataset.node;
+    else if (event.key === 'End') next = links.at(-1)?.dataset.node;
+    else if (event.key === 'ArrowRight' && node.children.length) {
+      if (!state.open.has(key)) state.open.add(key);
+      else next = node.children[0].key;
+    } else if (event.key === 'ArrowLeft') {
+      if (state.open.has(key) && node.children.length) state.open.delete(key);
+      else next = PARENT.get(key);
+    } else if (event.key === ' ') {
+      event.preventDefault();
+      link.click();
+      return;
+    } else return;
+    event.preventDefault();
+    renderAndFocus(next ?? key);
+  });
+
+  // Ручка занимает прежний зазор сетки; слушатели на окне не обрывают жест, когда указатель ушёл с неё.
+  function initSplitter(handle, { pane, grid, prop, min, max }) {
+    const limit = () => Math.max(min, typeof max === 'function' ? max() : max);
+    const measure = () => Math.round(pane.getBoundingClientRect().width);
+    const apply = (width) => {
+      grid.style.setProperty(prop, `${Math.round(Math.min(Math.max(width, min), limit()))}px`);
+      handle.setAttribute('aria-valuenow', measure());
+    };
+    const reset = () => {
+      grid.style.removeProperty(prop);
+      handle.setAttribute('aria-valuenow', measure());
+    };
+    let from = 0;
+    let start = 0;
+    let dragging = false;
+    const move = (event) => {
+      if (dragging) apply(from + event.clientX - start);
+    };
+    const stop = () => {
+      if (!dragging) return;
+      dragging = false;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      handle.classList.remove('is-dragging');
+      document.body.classList.remove('col-drag');
+      // После pointer-жеста фокус оставляет на высокой ручке лишнюю рамку :focus-visible; клавиатурный фокус не затрагивается.
+      handle.blur();
+    };
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      dragging = true;
+      from = measure();
+      start = event.clientX;
+      handle.classList.add('is-dragging');
+      document.body.classList.add('col-drag');
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+      handle.focus({ preventScroll: true });
+    });
+    handle.addEventListener('dblclick', reset);
+    handle.addEventListener('focus', () => {
+      handle.setAttribute('aria-valuenow', measure());
+      handle.setAttribute('aria-valuemax', limit());
+    });
+    handle.addEventListener('keydown', (event) => {
+      if (event.key === 'Home') reset();
+      else if (event.key === 'ArrowLeft') apply(measure() - 16);
+      else if (event.key === 'ArrowRight') apply(measure() + 16);
+      else return;
+      event.preventDefault();
+    });
+    handle.setAttribute('aria-valuemin', min);
+  }
+
+  initSplitter($('#split-outline'), {
+    pane: $('#outline'), grid: $('.layout'), prop: '--outline-w', min: 240,
+    // Документ сохраняет не меньше 480 px; наборный предел повторяет разделитель текущего «Реестра».
+    max: () => Math.min(560, $('.layout').clientWidth - 16 - 480),
+  });
+
+  const ARTICLES = records.map((record) => {
+    const node = NODE_BY_KEY.get(`${DATA.part.id}|${record.section}`);
+    return {
+      record,
+      node: document.getElementById(recordAnchor(record)),
+      text: fold([record.id, record.section, node?.num, node?.title, record.title, record.short, record.rule, record.quote, record.domain].join(' ')),
+    };
+  });
+  const SECTIONS = [...documentNode.querySelectorAll('[data-section]')].reverse();
+
+  function applyFilters() {
+    const query = fold(state.query);
+    let visible = 0;
+    for (const item of ARTICLES) {
+      const show = !state.removed.has(item.record.id) && (!state.classes.size || state.classes.has(item.record.cls)) && (!query || item.text.includes(query));
+      item.node.hidden = !show;
+      if (show) visible += 1;
+    }
+    for (const section of SECTIONS) section.hidden = !section.querySelector('.requirement:not([hidden])');
+    documentNode.hidden = visible === 0;
+    $('#empty').hidden = visible !== 0;
+    $('#result-count').textContent = `Показано ${visible} из ${records.length}`;
+    for (const button of $('#class-filters').querySelectorAll('[data-class]')) {
+      const cls = button.dataset.class;
+      button.setAttribute('aria-pressed', String(cls ? state.classes.has(cls) : state.classes.size === 0));
+    }
+  }
+
+  $('#class-filters').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-class]');
+    if (!button) return;
+    const cls = button.dataset.class;
+    if (!cls) state.classes.clear();
+    else if (state.classes.has(cls)) state.classes.delete(cls);
+    else state.classes.add(cls);
+    applyFilters();
+  });
+  $('#search').addEventListener('input', (event) => {
+    state.query = event.target.value;
+    applyFilters();
+  });
+  function reportContent(record) {
+    const verdict = VERDICTS[record.demo?.verdict ?? 'nd'];
+    return `<h3>${esc(record.short)}</h3><dl>
+      <dt>ID</dt><dd>${esc(record.id)}</dd>
+      <dt>Вердикт</dt><dd>${verdict.label} · демонстрационные данные</dd>
+      <dt>Факт</dt><dd>${esc(record.demo?.fact ?? 'Демонстрационный результат не задан')}</dd>
+      <dt>Источник факта</dt><dd>${esc(record.demo?.evidence ?? '—')}</dd>
+      <dt>Требование</dt><dd>п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</dd>
+      <dt>Правило</dt><dd><code>${esc(record.rule)}</code></dd>
+      <dt>Дословно в ТЗ</dt><dd>«${esc(record.quote)}»</dd>
+      ${record.demo?.note ? `<dt>Примечание</dt><dd>${esc(record.demo.note)}</dd>` : ''}
+    </dl>`;
+  }
+
+  function reportDocument(record) {
+    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Демо-отчёт · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Демо-отчёт · ${esc(record.id)}</h1><p>Сформирован локально из демонстрационных данных structured-страницы; это не отчёт агента.</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+  }
+
+  const reportUrls = new Set();
+  function reportUrl(record) {
+    const url = URL.createObjectURL(new Blob([reportDocument(record)], { type: 'text/html;charset=utf-8' }));
+    reportUrls.add(url);
+    return url;
+  }
+  window.addEventListener('beforeunload', () => {
+    for (const url of reportUrls) URL.revokeObjectURL(url);
+  });
+
+  function showReport(record) {
+    $('#report-title').textContent = `Демо-отчёт · ${record.id}`;
+    $('#report-body').innerHTML = reportContent(record);
+    $('#report-dialog').showModal();
+  }
+  $('#report-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+
+  function setProofOpen(zone, open) {
+    const head = zone.querySelector('.req-proof-head');
+    const region = zone.querySelector('.req-proof-region');
+    head.setAttribute('aria-expanded', String(open));
+    region.hidden = !open;
+    zone.querySelector('[data-proof-label]').textContent = open ? 'Свернуть' : 'Подробнее';
+  }
+
+  document.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]');
+    if (!action) return;
+    if (action.dataset.action === 'reset') {
+      state.classes.clear();
+      state.removed.clear();
+      state.query = '';
+      $('#search').value = '';
+      applyFilters();
+      return;
+    }
+    if (action.dataset.action === 'close-report') {
+      $('#report-dialog').close();
+      return;
+    }
+    const card = action.closest('.requirement');
+    if (!card) return;
+    const record = records.find((item) => item.id === action.dataset.id);
+    if (action.dataset.action === 'show-report') {
+      showReport(record);
+      return;
+    }
+    if (action.dataset.action === 'open-report') {
+      const opened = window.open(reportUrl(record), '_blank');
+      if (opened) opened.opener = null;
+      else showReport(record);
+      return;
+    }
+    if (action.dataset.action === 'download-report') {
+      const link = document.createElement('a');
+      link.href = reportUrl(record);
+      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_демо-отчёт.html`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    if (action.dataset.action === 'check') {
+      card.querySelector('.req-proof').hidden = false;
+      action.setAttribute('aria-expanded', 'true');
+      return;
+    }
+    if (action.dataset.action === 'toggle-proof') {
+      setProofOpen(card.querySelector('.req-proof'), action.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    if (action.dataset.action === 'remove') {
+      const id = action.dataset.id;
+      const index = ARTICLES.findIndex((item) => item.record.id === id);
+      state.removed.add(id);
+      applyFilters();
+      const next = ARTICLES.slice(index + 1).find((item) => !item.node.hidden);
+      const focusTarget = next?.node.querySelector('[data-action="check"]') ?? $('[data-action="reset"]');
+      focusTarget.focus({ preventScroll: true });
+    }
+  });
+
+  function syncHash() {
+    const key = NODE_BY_HASH.get(location.hash.slice(1));
+    if (!key) return;
+    const restoreFocus = outlineNode.contains(document.activeElement);
+    state.active = key;
+    state.focus = key;
+    openBranch(key);
+    renderOutline();
+    if (restoreFocus) focusNode(key);
+  }
+  window.addEventListener('hashchange', syncHash);
+  applyFilters();
+  syncHash();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Внедряет данные в шаблон → автономный HTML-файл: по каждой ревизии ТЗ манифеста — реестр с деревом оглавления,
+// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо со всеми ревизиями и структурированная Глава 1.
+// Для рабочего демо по каждой ревизии ТЗ манифеста — реестр с деревом оглавления,
 // фрагментами оригинала, демонстрационными результатами и согласованиями; общие для ревизий — манифест и данные здания.
 // Вход: data/tz-revisions.json, data/buildings.json, data/revisions/<ревизия>/{config.json, registry.json, orig.json,
 // demo-facts.json, approvals.json} (build-registry.mjs, make-demo-facts.mjs).
@@ -7,10 +8,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
+import { STRUCTURED_PART, structuredHtml } from './structured.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
 const OUTPUT = resolve(DEMO, 'TZ-control.html');
+const STRUCTURED_TEMPLATE = resolve(DEMO, 'src', 'structured.html');
+const STRUCTURED_OUTPUT = resolve(DEMO, 'TZ-structured.html');
 const MARKER = '/*__DATA__*/';
 const VERDICTS = Object.freeze(['pass', 'fail', 'na']);
 const fail = (message) => {
@@ -225,6 +229,13 @@ if (!template.includes(MARKER)) {
 const payload = { tzRevisions: manifest, revisions, buildings };
 const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 writeFileSync(OUTPUT, template.replace(MARKER, () => `const DATA = ${json};`));
+let structuredDocument;
+try {
+  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1));
+} catch (error) {
+  fail(error.message);
+}
+writeFileSync(STRUCTURED_OUTPUT, structuredDocument);
 
 const plural = (n, one, few, many) => {
   const m10 = n % 10;
@@ -250,3 +261,5 @@ const houseFiles = house.sections.reduce((sum, section) => sum + section.files.l
 const houseSheets = house.sections.reduce((sum, section) => sum + section.files.reduce((pages, file) => pages + file.sheets, 0), 0);
 console.log(`${buildings[0].name} → ${house.name} — ${house.sections.length} ${plural(house.sections.length, 'раздел', 'раздела', 'разделов')}, ${houseFiles} ${plural(houseFiles, 'файл', 'файла', 'файлов')}, ${houseSheets} ${plural(houseSheets, 'страница', 'страницы', 'страниц')}; обеспечено ${providedChecks} машинных проверок из ${machineRecords.length}, без комплектов ${machineRecords.length - providedChecks}`);
 console.log(`Собрано: ${OUTPUT} (${(readFileSync(OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const structuredCount = current.records.filter((record) => record.part === STRUCTURED_PART).length;
+console.log(`Структурированное ТЗ: Глава 1 — ${structuredCount} записей; ${STRUCTURED_OUTPUT} (${(readFileSync(STRUCTURED_OUTPUT).length / 1024).toFixed(0)} КБ)`);
