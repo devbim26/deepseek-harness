@@ -75,6 +75,18 @@
 # The pinned base makes every id on the route, listed or bare, post to
 # /api/v1/chat/completions.
 #
+# The openrouter route declares `defaultInput: [text, image]`, the fallback for
+# an id that neither its bare entry nor the installed catalog describes.
+# Without it such an id resolves to text only (llm-pi-ai's DEFAULT_INPUT), so
+# every image in a request is replaced by a text placeholder before dispatch
+# and a drawing crop reaches the model as "[image omitted because this model
+# accepts text only...]". OpenRouter serves vision models the installed catalog
+# predates (qwen/qwen4-35b-a3b, qwen/qwen4-max, google/gemini-4-carbon and
+# others in NW_MODELS), and this fallback claims images for them. A catalog
+# entry keeps its own modalities and is never narrowed by it; an id that
+# accepts text only upstream needs its own `models` entry declaring
+# `input: [text]`.
+#
 # Subscription plans connect through the same env file: a non-empty
 # ZAI_CODING_CN_API_KEY adds the `zai-coding-cn` route, whose key names an
 # installed pi-ai catalog provider, so the endpoint
@@ -114,6 +126,7 @@
           apiKeyEnv: 'OPENROUTER_API_KEY',
           api: 'openai-completions',
           baseURL: 'https://openrouter.ai/api/v1',
+          defaultInput: ['text', 'image'],
           models: ids.map((id) => ({ id })),
         },
         ...((process.env.ZAI_CODING_CN_API_KEY ?? '').trim() === '' ? {} : {
