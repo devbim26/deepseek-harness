@@ -11,7 +11,7 @@ import { readTasks } from './agent-tasks.mjs';
 import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { loadStructuredResults } from './structured-results.mjs';
 import { structuredHtml } from './structured.mjs';
-import { reportOutputFiles, reportsHtml } from './reports.mjs';
+import { reportOutputFiles, reportsHtml, visibleRuns } from './reports.mjs';
 import { uploadsHtml, uploadsSeed } from './uploads.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
@@ -305,7 +305,7 @@ let uploadsSeedData;
 let reportInputs;
 try {
   structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), { configuredIds, results });
-  reportInputs = collectReports();
+  reportInputs = visibleRuns(collectReports());
   const partTopics = new Map(current.parts.map((part) => [part.id, part.topic]));
   const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({
     id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,

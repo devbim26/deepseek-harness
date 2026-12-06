@@ -294,3 +294,22 @@ test('итоги: ссылка на запись вне реестра оста�
     /которой нет в реестре/,
   );
 });
+
+test('скрытый прогон не попадает на страницу и не даёт дату последней проверки', () => {
+  const hidden = makeInput();
+  hidden.data.hidden = true;
+  const visible = makeInput();
+  visible.directory = '2026-12-05-7.3-first-batch';
+  visible.data.run.id = visible.directory;
+  visible.data.run.date = '05.12.2026';
+  visible.data.checks = [{ id: 'П-1', status: 'соответствует', domain: 'АР', section: '1.1', registry: [{ id: 'ТЗ5-0116' }] }];
+  const data = payloadOf(reportsHtml(TEMPLATE, [hidden, visible]));
+  assert.deepEqual(data.runs.map((run) => run.id), ['2026-12-05-7.3-first-batch']);
+  assert.deepEqual([...lastCheckDates([hidden, visible])], [['ТЗ5-0116', '05.12.2026']]);
+});
+
+test('нетекстовый флаг hidden останавливает сборку', () => {
+  const input = makeInput();
+  input.data.hidden = 'да';
+  assert.throws(() => reportsHtml(TEMPLATE, [input]), /hidden должен быть булевым/);
+});

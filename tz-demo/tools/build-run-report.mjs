@@ -116,6 +116,17 @@ for (const id of Object.keys(cropIndex)) {
 
 const count = (status) => checks.filter((c) => c.status === status).length;
 const totals = run.statuses.map((s) => `${s} — ${count(s)}`).join(', ');
+// Числительные формы по числу: 1 вырезка, 2 вырезки, 28 вырезок.
+const plural = (n, one, few, many) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+};
+const cropWord = (n) => plural(n, 'вырезка', 'вырезки', 'вырезок');
+// Родительный падеж: 1 проверка, 2 проверки, 28 проверок.
+const checkWord = (n) => plural(n, 'проверка', 'проверки', 'проверок');
+// Дательный падеж после «по»: 1 проверке, 2 и более — проверкам.
+const checkDative = (n) => (n === 1 ? 'проверке' : 'проверкам');
 const cropCount = (check) => check.facts.reduce((n, f) => n + f.crops.length, 0);
 const contentsRows = () => checks.map((c) => [
   c.id, c.title, c.domain, c.status, String(cropCount(c)), pages[c.id] ? String(pages[c.id]) : '',
@@ -129,11 +140,11 @@ const protocol = [
     ['Объект', run.object],
     ['Комплекс', run.complex],
     ['Источник требований', `${run.tz}; ${run.registry}`],
-    ['Проверяемая документация', 'Рабочая документация, стадия С: комплекты 7.3-ОВ, 7.3-ВК, 7.3-АР'],
-    ['Состав прогона', `${checks.length} проверок: ${[...new Set(checks.map((c) => c.domain))]
+    ['Проверяемая документация', `Рабочая документация, стадия С: комплекты ${documents.map((d) => d.set).join(', ')}`],
+    ['Состав прогона', `${checks.length} ${checkWord(checks.length)}: ${[...new Set(checks.map((c) => c.domain))]
       .map((d) => `${d} — ${checks.filter((c) => c.domain === d).length}`).join(', ')}`],
     ['Дата прогона', run.date],
-    ['Приложение', `Полные отчёты по ${checks.length} проверкам, ${used.size} вырезок с листов`],
+    ['Приложение', `Полные отчёты по ${checks.length} ${checkDative(checks.length)}, ${used.size} ${cropWord(used.size)} с листов`],
   ], 'сведения о прогоне'),
   '',
   '## 1. Что тестировалось',
@@ -149,7 +160,7 @@ const protocol = [
   '',
   '## 2. Итоги',
   '',
-  `Из ${checks.length} проверок: ${totals}. Графа «Стр.» — страница полного отчёта в приложении.`,
+  `Из ${checks.length} ${checkWord(checks.length)}: ${totals}. Графа «Стр.» — страница полного отчёта в приложении.`,
   '',
   // Графы рассчитаны под автоподбор ширины конвертера: идентификаторы записей (ТЗ5-0698) стоят
   // первыми на строке своей графы и не разрываются по дефису.
@@ -223,7 +234,7 @@ const checkMd = (check) => [
 const appendix = [
   `# ${run.appendix_title}`,
   '',
-  `${run.object}. ${run.tz}. ${checks.length} проверок: ${totals}.`,
+  `${run.object}. ${run.tz}. ${checks.length} ${checkWord(checks.length)}: ${totals}.`,
   '',
   '## Состав приложения',
   '',
@@ -274,5 +285,5 @@ const audit = {
 writeFileSync(join(runDir, OUT.protocol), md(protocol, 'протокол'));
 writeFileSync(join(runDir, OUT.appendix), md(appendix, 'приложение'));
 writeFileSync(join(runDir, OUT.audit), `${JSON.stringify(audit, null, 1)}\n`);
-console.log(`проверок: ${checks.length}; вырезок: ${used.size}; итоги: ${totals}`);
+console.log(`проверок: ${checks.length}; ${cropWord(used.size)}: ${used.size}; итоги: ${totals}`);
 console.log(Object.values(OUT).map((name) => join(runDir, name)).join('\n'));

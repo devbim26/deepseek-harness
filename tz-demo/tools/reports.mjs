@@ -27,6 +27,7 @@ function validateRun(data, directory) {
   if (!object(run.outputs)) fail(`${label}: нет объекта run.outputs`);
   if (!Array.isArray(run.statuses) || !run.statuses.length || run.statuses.some((status) => typeof status !== 'string' || !status.trim()) || new Set(run.statuses).size !== run.statuses.length) fail(`${label}: run.statuses должен быть непустым списком уникальных строк`);
   if (!Array.isArray(data.checks) || !data.checks.length) fail(`${label}: checks должен быть непустым массивом`);
+  if (data.hidden !== undefined && typeof data.hidden !== 'boolean') fail(`${label}: hidden должен быть булевым`);
   const ids = new Set();
   for (const [index, check] of data.checks.entries()) {
     if (!object(check) || !run.statuses.includes(check.status)) fail(`${label}: проверка ${index + 1} имеет неизвестный status ${check?.status}`);
@@ -66,6 +67,15 @@ export function reportOutputFiles(data, directory) {
   return outputFiles(run, `прогон ${directory}`);
 }
 
+/** Отбрасывает прогоны, скрытые флагом hidden: они не попадают на страницу отчётов.
+ * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
+ * @returns {Array<object>} Записи видимых прогонов.
+ */
+export function visibleRuns(inputs) {
+  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
+  return inputs.filter((input) => object(input) && input.data?.hidden !== true);
+}
+
 /** Возвращает дату последнего прогона, в котором упоминается запись реестра.
  * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
  * @returns {Map<string, string>} Даты в формате ДД.ММ.ГГГГ по идентификаторам записей.
@@ -73,7 +83,7 @@ export function reportOutputFiles(data, directory) {
 export function lastCheckDates(inputs) {
   if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
   const latest = new Map();
-  for (const input of inputs) {
+  for (const input of visibleRuns(inputs)) {
     const { directory, data } = object(input) ? input : {};
     const label = `прогон ${directory ?? '?'}`;
     const { run, checks } = validateRun(data, directory);
@@ -367,7 +377,7 @@ export function reportsHtml(template, inputs, context = {}) {
   if (typeof template !== 'string' || !template.includes(REPORTS_MARKER)) fail(`в шаблоне нет маркера ${REPORTS_MARKER}`);
   if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
   const checkedContext = validateContext(context);
-  const runs = inputs.map((input) => projectRun(input, checkedContext))
+  const runs = visibleRuns(inputs).map((input) => projectRun(input, checkedContext))
     .sort((a, b) => b.order - a.order || a.value.id.localeCompare(b.value.id, 'ru'))
     .map((entry) => entry.value);
   const json = JSON.stringify({ runs }).replace(/</g, '\\u003c');
