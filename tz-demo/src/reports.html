@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-built-at" content="__BUILD_TIME__">
+<meta name="last-analysis-record" content="__LAST_ANALYSIS_RECORD__">
+<meta name="last-analysis-at" content="__LAST_ANALYSIS_AT__">
 <link rel="icon" href="data:,">
 <title>NW · Итоги проверок</title>
 <style>
@@ -90,7 +93,8 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .check-docs { display: grid; gap: 2px; align-content: start; }
 .check-doc { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
 .check-doc-none { color: var(--ink-3); font-weight: 400; }
-.check-date { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check-date { display: inline-grid; justify-items: start; gap: 0; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check-date small { color: var(--ink-3); font-size: 11px; line-height: 1.35; }
 .check-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
 .check-chevron { flex: none; width: 16px; height: 16px; color: var(--ink-3); transition: transform .2s ease; }
 .check-item.is-open .check-chevron { transform: rotate(180deg); }
@@ -297,6 +301,7 @@ a.brand { text-decoration: none; }
     <h1 id="reports-title">Итоги проверок</h1>
     <p class="lead">Сводка по прогонам собрана в первом блоке. Ниже — проверки по разделам, датам и статусам: каждую можно раскрыть и увидеть её итоги.</p>
     <p class="summary" id="reports-summary"></p>
+    <p class="summary" id="build-stamp" aria-live="polite"></p>
   </section>
   <section class="panel block" aria-labelledby="summary-title" data-od-id="summary-block">
     <h2 class="block-heading"><button type="button" class="block-head" id="summary-toggle" data-action="toggle-summary" aria-expanded="false" aria-controls="summary-body">
@@ -347,6 +352,58 @@ a.brand { text-decoration: none; }
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
   const REFRESH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M13.5 2.5v3h-3"/></svg>';
   const state = { filter: 'all', query: '', summaryOpen: false, openChecks: new Set(), runTabs: new Map() };
+
+  /* ---------- Штамп сборки и автообновление ---------- */
+
+  // Штампы встроены мета-тегами при сборке; сервер отдаёт момент последней сборки — вкладка
+  // перезагружается сама, когда надзорник пересобрал страницы с новыми данными.
+  const metaContent = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
+  const buildMs = Date.parse(metaContent('page-built-at')) || 0;
+  const lastAnalysis = { record: metaContent('last-analysis-record'), ms: Date.parse(metaContent('last-analysis-at')) || 0 };
+  const pad2 = (value) => String(value).padStart(2, '0');
+  const stampText = (ms) => {
+    const date = new Date(ms);
+    return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  };
+  const stampNode = $('#build-stamp');
+  if (stampNode) {
+    const parts = [];
+    if (buildMs) parts.push(`Страница собрана: ${stampText(buildMs)}`);
+    if (lastAnalysis.ms) parts.push(`последний анализ: ${stampText(lastAnalysis.ms)}`);
+    stampNode.textContent = parts.join(' · ');
+  }
+  const ANALYSIS_DATE_TITLE = 'Дата и время последнего анализа проверки';
+  // Строка проверки, которую анализировали последней, показывает время анализа вместо даты пакетного прогона.
+  function markAnalysedRow(recordId, ms) {
+    if (!recordId || !ms) return;
+    for (const article of document.querySelectorAll('[data-check-item]')) {
+      const [runId, checkId] = article.dataset.checkItem.split('|');
+      const run = DATA.runs.find((item) => item.id === runId);
+      const check = run?.checkItems.find((item) => item.id === checkId);
+      if (!check?.registry?.some((item) => item.id === recordId)) continue;
+      const dateNode = article.querySelector('.check-date');
+      if (dateNode) {
+        dateNode.textContent = stampText(ms);
+        dateNode.title = ANALYSIS_DATE_TITLE;
+      }
+    }
+  }
+  const PAGE_POLL_MS = 15000;
+  async function pollPageState() {
+    try {
+      const answer = await fetch('/api/page-state', { cache: 'no-store' });
+      if (!answer.ok) return;
+      const pageState = await answer.json();
+      if (typeof pageState.builtAt === 'number' && buildMs && pageState.builtAt > buildMs + 1000) {
+        if (stampNode) stampNode.textContent = 'Страницы обновились — перезагружаю…';
+        location.reload();
+      }
+    } catch (error) {
+      // Сервер перезапускается или страница открыта без него — следующий такт повторит опрос.
+      void error;
+    }
+  }
+  setInterval(pollPageState, PAGE_POLL_MS);
 
   /* ---------- Разметка ответа агента ---------- */
 
@@ -637,7 +694,7 @@ a.brand { text-decoration: none; }
   }
 
   function runHtml(run) {
-    return `<article class="panel run" data-run="${esc(run.id)}" data-remarks="${run.hasRemarks}" data-od-id="run-${esc(run.id)}"><div class="run-head"><div><h2>${esc(run.object)}</h2><p class="run-complex">${esc(run.complex)}</p></div><span class="run-verdict ${run.hasRemarks ? 'warn' : 'pass'}">${run.hasRemarks ? 'С замечаниями' : 'Без замечаний'}</span></div><div class="run-meta"><span>ID <code>${esc(run.id)}</code></span><span>${esc(run.date)}</span><span>ТЗ, ревизия ${run.rev}</span><span>${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</span><span class="run-tz">${esc(run.tz)}</span></div><div class="status-list" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div>${summaryHtml(run)}<div class="documents">${run.documents.map(documentHtml).join('')}</div></article>`;
+    return `<article class="panel run" data-run="${esc(run.id)}" data-remarks="${run.hasRemarks}" data-od-id="run-${esc(run.id)}"><div class="run-head"><div><h2>${esc(run.object)}</h2><p class="run-complex">${esc(run.complex)}</p></div><span class="run-verdict ${run.hasRemarks ? 'warn' : 'pass'}">${run.hasRemarks ? 'С замечаниями' : 'Без замечаний'}</span></div><div class="run-meta"><span>ID <code>${esc(run.id)}</code></span><span>${esc(run.date)}${run.time ? ` · ${esc(run.time.slice(-5))}` : ''}</span><span>ТЗ, ревизия ${run.rev}</span><span>${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</span><span class="run-tz">${esc(run.tz)}</span></div><div class="status-list" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div>${summaryHtml(run)}<div class="documents">${run.documents.map(documentHtml).join('')}</div></article>`;
   }
 
   const checkKey = (run, check) => `${run.id}|${check.id}`;
@@ -732,7 +789,7 @@ a.brand { text-decoration: none; }
         ${conclusion}
         ${doc}
         <span class="status status-${check.tone} check-status">${esc(check.status)}</span>
-        <span class="check-date">${esc(run.date)}</span>
+        <span class="check-date"${run.time ? ` title="Обновление данных прогона: ${esc(run.time)}"` : ''}><span>${esc(run.date)}</span>${run.time ? `<small>${esc(run.time.slice(-5))}</small>` : ''}</span>
         <button type="button" class="check-toggle" data-action="toggle-check" data-check="${esc(key)}" aria-expanded="${open}" aria-controls="${esc(region)}" aria-label="Подробности проверки ${esc(check.id)}: ${esc(check.title || 'Проверка')}"><svg class="check-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>
       </div>
       <div class="check-detail" id="${esc(region)}"${open ? '' : ' hidden'}>${checkDetailHtml(check, key, run)}</div>
@@ -773,7 +830,7 @@ a.brand { text-decoration: none; }
       const panel = run.sections.length
         ? ` role="tabpanel" aria-labelledby="tab-${encodeURIComponent(run.id)}-${encodeURIComponent(active)}"`
         : '';
-      return `<section class="run-group" data-run-group="${esc(run.id)}"><header class="run-group-head"><h3>${esc(run.object)}</h3>${runTabsHtml(run)}<p class="run-group-meta">${esc(run.date)} · ТЗ, ревизия ${run.rev} · ${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</p><div class="run-group-counts" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div></header><div class="check-list" id="checks-${encodeURIComponent(run.id)}"${panel}>${run.checkItems.slice().sort(bySection).map((check) => checkHtml(run, check)).join('')}</div></section>`;
+      return `<section class="run-group" data-run-group="${esc(run.id)}"><header class="run-group-head"><h3>${esc(run.object)}</h3>${runTabsHtml(run)}<p class="run-group-meta">${esc(run.date)}${run.time ? ` · ${esc(run.time.slice(-5))}` : ''} · ТЗ, ревизия ${run.rev} · ${run.checks} ${plural(run.checks, 'проверка', 'проверки', 'проверок')}</p><div class="run-group-counts" aria-label="Результаты проверок">${run.statusCounts.map((status) => `<span class="status status-${status.tone}">${esc(status.label)} <b>${status.count}</b></span>`).join('')}</div></header><div class="check-list" id="checks-${encodeURIComponent(run.id)}"${panel}>${run.checkItems.slice().sort(bySection).map((check) => checkHtml(run, check)).join('')}</div></section>`;
     }).join('');
   }
 
@@ -786,6 +843,41 @@ a.brand { text-decoration: none; }
     const body = await response.json().catch(() => null);
     if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
     return body;
+  }
+
+  // Ответ агента в карточке проверки: шапка задания, ссылка на отчёт и markdown с кропами.
+  // Разметка общая для свежего ответа и ответа, восстановленного из сохранённой записи.
+  function renderAnswer(answerBlock, { jobId, agentName, answer, reportPath, reportName }) {
+    const reportLink = reportPath
+      ? `<a href="/api/nw/report?path=${encodeURIComponent(reportPath)}" target="_blank" rel="noopener">${esc(reportName || 'Отчёт сайта')}</a>`
+      : '';
+    answerBlock.innerHTML = `<div class="check-answer-head"><small>Ответ агента</small><span class="check-answer-job">Задание <code>${esc(jobId)}</code>${agentName ? ` · ${esc(agentName)}` : ''}</span>${reportLink}</div><div class="md">${renderMarkdown(answer || 'Ответ агента пуст.')}</div>`;
+    answerBlock.hidden = false;
+  }
+
+  // Сохранённые ответы: сервер пишет последний успешный анализ записи, страница возвращает его в карточку
+  // при загрузке — ответ и кропы не пропадают после перезагрузки и пересборки.
+  async function restoreAnalyses() {
+    let list;
+    try {
+      const body = await readJson(await fetch('/api/nw/analyses', { cache: 'no-store' }));
+      list = Array.isArray(body?.analyses) ? body.analyses : [];
+    } catch (error) {
+      // Страница открыта без сервера демо или он перезапускается — ответов нет, следующий показ восстановит.
+      void error;
+      return;
+    }
+    const byRecord = new Map(list.filter((item) => typeof item?.recordId === 'string').map((item) => [item.recordId, item]));
+    for (const article of document.querySelectorAll('[data-check-item]')) {
+      const [runId, checkId] = article.dataset.checkItem.split('|');
+      const run = DATA.runs.find((item) => item.id === runId);
+      const check = run?.checkItems.find((item) => item.id === checkId);
+      const analysis = byRecord.get(check?.registry?.[0]?.id);
+      if (!analysis) continue;
+      const answerBlock = article.querySelector('.check-answer');
+      if (answerBlock) renderAnswer(answerBlock, analysis);
+      markAnalysedRow(analysis.recordId, Date.parse(analysis.doneAt));
+    }
   }
 
   // Повторный анализ: задание серверу демо — он запускает прогон плагина «Автоматизированные проверки»
@@ -837,12 +929,22 @@ a.brand { text-decoration: none; }
           status.dataset.state = 'running';
           status.textContent = JOB_PHASE_TEXT[job.phase];
         } else if (job.phase === 'done') {
-          const reportLink = job.reportPath
-            ? `<a href="/api/nw/report?path=${encodeURIComponent(job.reportPath)}" target="_blank" rel="noopener">${esc(job.reportName || 'Отчёт сайта')}</a>`
-            : '';
-          answerBlock.innerHTML = `<div class="check-answer-head"><small>Ответ агента</small><span class="check-answer-job">Задание <code>${esc(job.id)}</code>${job.agentName ? ` · ${esc(job.agentName)}` : ''}</span>${reportLink}</div><div class="md">${renderMarkdown(job.answer || 'Ответ агента пуст.')}</div>`;
-          answerBlock.hidden = false;
-          finish('done', 'Анализ завершён · ответ обновлён');
+          renderAnswer(answerBlock, {
+            jobId: job.id, agentName: job.agentName, answer: job.answer,
+            reportPath: job.reportPath, reportName: job.reportName,
+          });
+          finish('done', job.recordUpdated
+            ? 'Анализ завершён · запись обновлена'
+            : `Анализ завершён · запись не обновлена${job.updateNote ? `: ${job.updateNote}` : ''}`);
+          // Строка получает время анализа; пересборка встраивает его в обе вкладки, они подтянут её опросом.
+          markAnalysedRow(recordId, Date.now());
+          try {
+            await fetch('/api/restart', { method: 'POST', cache: 'no-store' });
+            status.textContent = 'Анализ завершён · страницы пересобираются…';
+          } catch (error) {
+            // Сервер без надзорника: свежий ответ остаётся в этой вкладке до ручной перезагрузки.
+            void error;
+          }
           return;
         } else if (job.phase === 'failed') {
           finish('done', `Анализ не завершился: ${job.error || 'ошибка сайта'}`);
@@ -872,6 +974,8 @@ a.brand { text-decoration: none; }
     const key = state.runTabs.get(run.id) ?? run.sections[0]?.key;
     if (key) showTab(run.id, key);
   }
+  markAnalysedRow(lastAnalysis.record, lastAnalysis.ms);
+  restoreAnalyses();
   const totalDocuments = DATA.runs.flatMap((run) => run.documents);
   const ready = totalDocuments.filter((doc) => doc.ready).length;
   const checks = DATA.runs.reduce((sum, run) => sum + run.checks, 0);

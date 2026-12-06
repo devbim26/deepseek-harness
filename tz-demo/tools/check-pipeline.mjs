@@ -36,24 +36,9 @@ export const STAGE_MODELS = Object.freeze({
   stage2: 'openai/gpt-6.1-sol',
 });
 
-// Вердикты в порядке убывания специфичности: «соответствует частично» разбирается раньше «соответствует».
-export const VERDICTS = Object.freeze(['соответствует', 'частично', 'не соответствует', 'не проверено', 'неприменимо']);
-
-/**
- * Вердикт из первой строки ответа агента.
- * @param {string} answer Текст ответа агента.
- * @returns {string|null} Вердикт или null, если строка не распознана.
- */
-export function pickVerdict(answer) {
-  const first = String(answer ?? '').trim().split('\n', 1)[0] ?? '';
-  const line = first.toLowerCase().replace(/ё/g, 'е');
-  if (line.includes('соответствует частично')) return 'частично';
-  if (line.includes('не соответствует') || line.includes('отклонение')) return 'не соответствует';
-  if (line.includes('не проверено')) return 'не проверено';
-  if (line.includes('неприменимо') || line.includes('не применимо')) return 'неприменимо';
-  if (line.includes('соответствует')) return 'соответствует';
-  return null;
-}
+// Вердикт ответа читается общим модулем; здесь остаются правила конвейера и повторный экспорт.
+import { pickVerdict } from './verdict.mjs';
+export { VERDICTS, pickVerdict } from './verdict.mjs';
 
 /**
  * Причины, по которым ответ первой модели стоит перепроверить сильной моделью.

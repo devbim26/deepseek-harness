@@ -6,6 +6,7 @@
 // записи — задание на сервере (POST/GET /api/nw/jobs): сервер ставит задания в очередь с пределом
 // параллельности, сам запускает прогон плагина «Автоматизированных проверок» и опрашивает его до ответа;
 // /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает разметка ответа агента.
+// /api/nw/analyses отдаёт сохранённые ответы завершённых проверок: страница возвращает их в карточку после перезагрузки.
 // /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
 // Перезапуск демо — POST /api/restart: сервер пишет файл перезапуска и завершается; надзорник supervise.mjs по файлу
 // пересобирает страницу, перезапускает туннель tz-control2 и поднимает сервер снова.
@@ -15,7 +16,7 @@
 // (TZ_DEMO_PASSWORD, TZ.bat читает его из .env); петля работает без замка.
 // Использование: node tz-demo/tools/serve.mjs (порт можно задать в PORT).
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -24,15 +25,18 @@ import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { LIMITS, TASKS_PATH, readTasks, typicalTask, withCommon, withTask, writeTasks } from './agent-tasks.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
+import { RESULT_INSTRUCTION, resultFromAnswer, updateStructuredResult } from './structured-update.mjs';
 
 const PORT = Number(process.env.PORT ?? 8766);
 const DEMO = resolve(ROOT, 'tz-demo');
 const INDEX = resolve(DEMO, 'TZ-structured.html');
+const REPORTS_PAGE = resolve(DEMO, 'TZ-reports.html');
 const API = '/api/agent-tasks';
 const NW_API = '/api/nw';
 const JOBS_API = `${NW_API}/jobs`;
 const SETTINGS_API = '/api/agent-settings';
 const RESTART_API = '/api/restart';
+const PAGE_STATE_API = '/api/page-state';
 // Задания агента: предел одновременных прогонов на сайте (TZ_DEMO_JOB_SLOTS), пауза опроса, срок ожидания
 // ответа и размер списка заданий — старые завершённые уходят, когда их становится больше.
 const JOB_SLOTS = Math.max(1, Number.parseInt(process.env.TZ_DEMO_JOB_SLOTS ?? '', 10) || 2);
@@ -41,6 +45,12 @@ const JOB_TIMEOUT_MS = 15 * 60_000;
 const JOB_HISTORY = 500;
 // Настройка агента проверки и адрес сайта NW: параметр сервера, затем переменная окружения, затем петль с портом сайта.
 const SETTINGS_PATH = join(DEMO, 'data', 'agent-settings.json');
+// Последний успешный анализ записи: сервер записывает его при завершении задания, сборка встраивает
+// дату и время в страницы мета-тегами, а /api/page-state отдаёт вкладкам при опросе.
+const LAST_ANALYSIS_PATH = join(DEMO, 'data', 'last-analysis.json');
+// Ответы завершённых проверок по идентификатору записи: страница читает их при загрузке, поэтому
+// ответ и кропы переживают перезагрузку и пересборку страниц.
+const ANALYSES_PATH = join(DEMO, 'data', 'analyses.json');
 // Файл перезапуска демо: кнопка страницы просит перезапуск, сервер пишет файл и завершается — цикл надзора TZ.bat (supervise.mjs)
 // по файлу пересобирает страницу, перезапускает туннель и поднимает сервер снова.
 const RESTART_PATH = join(DEMO, 'data', 'restart.flag');
@@ -414,9 +424,54 @@ async function attachmentRoute(req, res, pathname, search) {
   return true;
 }
 
-// Проксирующие маршруты к сайту NW: список агентов и файл отчёта. Запуск и опрос прогона — задания
-// (jobRoutes). Возвращает true, если путь относится к ним; иначе путь обрабатывается дальше.
-async function nwRoutes(req, res, pathname, search, nwUrl) {
+// Сохранённые ответы проверок: запись на диск при завершении задания, чтение — маршрутом /api/nw/analyses.
+// Отсутствующий файл означает, что проверок ещё не было; битый файл — ошибка сервера, а не пустой список.
+async function readAnalysesFile(path) {
+  let text;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw new Reply(500, `файл анализов не читается: ${error.code ?? error.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new Reply(500, `файл анализов не разбирается как JSON: ${error.message}`);
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Reply(500, 'файл анализов: ожидался объект записей по идентификатору');
+  }
+  return parsed;
+}
+
+// Запись ответа завершённой проверки: прежние записи сохраняются, файл заменяется атомарно.
+// Нечитаемый файл не блокирует сохранение нового ответа — он важнее прошлого содержимого.
+function saveAnalysis(path, analysis) {
+  let text = '';
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error(`Файл анализов не прочитан — запись заменяется: ${error.message}`);
+  }
+  let stored = {};
+  if (text) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) stored = parsed;
+    } catch (error) {
+      console.error(`Файл анализов не разбирается как JSON — запись заменяется: ${error.message}`);
+    }
+  }
+  stored[analysis.recordId] = analysis;
+  writeFileSync(`${path}.tmp`, `${JSON.stringify(stored, null, 2)}\n`);
+  renameSync(`${path}.tmp`, path);
+}
+
+// Проксирующие маршруты к сайту NW: список агентов, файл отчёта и сохранённые ответы. Запуск и опрос
+// прогона — задания (jobRoutes). Возвращает true, если путь относится к ним; иначе путь обрабатывается дальше.
+async function nwRoutes(req, res, pathname, search, nwUrl, analysesPath) {
   if (pathname !== NW_API && !pathname.startsWith(`${NW_API}/`)) return false;
   try {
     assertSameHost(req);
@@ -430,6 +485,9 @@ async function nwRoutes(req, res, pathname, search, nwUrl) {
       // Путь отчёта проверяет плагин отчётов: демо путь не разбирает и отдаёт только то, что разрешает сам плагин.
       const download = new URLSearchParams(search).get('download') === '1' ? '/download' : '/file';
       relay(res, await fetchNw(nwUrl, `/plugins/reports/api${download}${search}`, { timeoutMs: NW_TIMEOUT_MS.report, retry: true }));
+    } else if (pathname === `${NW_API}/analyses`) {
+      if (method !== 'GET') throw unsupported();
+      sendJson(res, 200, { analyses: Object.values(await readAnalysesFile(analysesPath)) });
     } else {
       throw new Reply(404, 'неизвестный маршрут сайта NW');
     }
@@ -506,6 +564,34 @@ async function restartRoute(req, res, pathname, restartPath, onRestart) {
   return true;
 }
 
+// Состояние страниц для опроса вкладками: момент последней сборки TZ-structured/TZ-reports и последний
+// успешный анализ записи. Сборка новее встроенного в страницу штампа — вкладка перезагружается сама.
+// Возвращает true, если путь относится к нему.
+async function pageStateRoute(req, res, pathname, { pages, lastAnalysisPath }) {
+  if (pathname !== PAGE_STATE_API) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    if (method !== 'GET') throw new Reply(405, `метод ${method} не поддерживается`);
+    let builtAt = 0;
+    for (const page of pages) {
+      const info = await stat(page).catch(() => null);
+      if (info) builtAt = Math.max(builtAt, info.mtimeMs);
+    }
+    let lastAnalysis = null;
+    try {
+      lastAnalysis = JSON.parse(await readFile(lastAnalysisPath, 'utf8'));
+    } catch (error) {
+      // Файла ещё нет или он читается во время перезаписи — анализов не было, поле остаётся пустым.
+      void error;
+    }
+    sendJson(res, 200, { builtAt, lastAnalysis });
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
 // Сервер предпросмотра: замок публичного доступа, задачи агента, задания проверки и настройка агента
 // по своим путям, прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
 export function createDemoServer({
@@ -514,6 +600,9 @@ export function createDemoServer({
   nwUrl = NW_URL_DEFAULT,
   settingsPath = SETTINGS_PATH,
   restartPath = RESTART_PATH,
+  lastAnalysisPath = LAST_ANALYSIS_PATH,
+  analysesPath = ANALYSES_PATH,
+  structuredResultsPath = null,
   onRestart = scheduleRestartExit,
   password = PUBLIC_PASSWORD,
   jobSlots = JOB_SLOTS,
@@ -591,8 +680,13 @@ export function createDemoServer({
   const jobView = (job) => ({
     id: job.id, recordId: job.recordId, agentId: job.agentId, agentName: job.agentName, phase: job.phase,
     runId: job.runId, answer: job.answer, reportPath: job.reportPath, reportName: job.reportName,
-    error: job.error, at: job.at, startedAt: job.startedAt, doneAt: job.doneAt, quarter: job.quarter, house: job.house,
+    error: job.error, recordUpdated: job.recordUpdated, updateNote: job.updateNote,
+    at: job.at, startedAt: job.startedAt, doneAt: job.doneAt, quarter: job.quarter, house: job.house,
   });
+
+  // Reviewed-результаты текущей ревизии: сборка читает тот же файл, поэтому путь вычисляется при завершении.
+  const structuredResultsFile = () => structuredResultsPath
+    ?? resolve(DEMO, 'data', 'revisions', String(currentRevision()), 'structured-results.json');
 
   // Насос очереди: занимает слоты ожидающими заданиями; вызывается при создании задания и освобождении слота.
   function pumpJobs() {
@@ -603,6 +697,8 @@ export function createDemoServer({
   }
 
   // Терминальная фаза задания: время завершения, освобождение слота, чистка списка и насос очереди.
+  // Успешный анализ обновляет результат записи в reviewed-результатах текущей ревизии, затем сохраняется
+  // ответ для страницы «Итоги»: пересборка встраивает и новый результат, и дату анализа.
   function finishJob(job, phase, fields = {}) {
     Object.assign(job, fields);
     job.phase = phase;
@@ -611,6 +707,58 @@ export function createDemoServer({
     for (const [id, jobEntry] of jobs) {
       if (jobs.size <= jobHistory) break;
       if (jobEntry.doneAt) jobs.delete(id);
+    }
+    if (phase === 'done') {
+      // Итог-блок разбирается всегда: технический блок не должен попасть в текст ответа на странице.
+      let parsed = null;
+      let parseError = null;
+      try {
+        parsed = resultFromAnswer(job.answer);
+        job.answer = parsed.answer;
+      } catch (error) {
+        parseError = error;
+      }
+      try {
+        // Результат меняется только у настроенной записи: сборка отвергает результат без задачи.
+        if (!readTasks(tasksPath).tasks.has(job.recordId)) {
+          job.recordUpdated = false;
+          job.updateNote = 'запись не настроена в файле задач';
+        } else if (parsed === null) {
+          job.recordUpdated = false;
+          job.updateNote = parseError.message;
+        } else {
+          updateStructuredResult(structuredResultsFile(), {
+            id: job.recordId, verdict: parsed.verdict, fact: parsed.fact, evidence: parsed.evidence,
+            note: parsed.note, jobId: job.runId || job.id, answer: parsed.answer, crops: [],
+          });
+          job.recordUpdated = true;
+          job.updateNote = '';
+        }
+      } catch (error) {
+        // Запись остаётся с прошлым результатом; страница покажет причину в статусе анализа.
+        job.recordUpdated = false;
+        job.updateNote = error.message;
+        console.error(`Результат записи ${job.recordId} не обновлён: ${error.message}`);
+      }
+      try {
+        saveAnalysis(analysesPath, {
+          recordId: job.recordId, jobId: job.id, agentName: job.agentName ?? '',
+          answer: job.answer, reportPath: job.reportPath, reportName: job.reportName,
+          doneAt: new Date(job.doneAt).toISOString(),
+        });
+      } catch (error) {
+        // Ответ не сохранился — свежий ответ страница всё равно показала; после перезагрузки его не будет.
+        console.error(`Файл анализов не записан: ${error.message}`);
+      }
+      try {
+        writeFileSync(`${lastAnalysisPath}.tmp`, `${JSON.stringify({
+          recordId: job.recordId, jobId: job.id, agentName: job.agentName ?? '', doneAt: new Date(job.doneAt).toISOString(),
+        }, null, 2)}\n`);
+        renameSync(`${lastAnalysisPath}.tmp`, lastAnalysisPath);
+      } catch (error) {
+        // Дата анализа не сохранилась — свежий ответ страница всё равно показала; сборка покажет прошлую.
+        console.error(`Файл последнего анализа не записан: ${error.message}`);
+      }
     }
     pumpJobs();
   }
@@ -624,9 +772,10 @@ export function createDemoServer({
     let response;
     try {
       // Имя агента плагин берёт из каталога сайта сам; валидацию агента выполняет плагин, демо его сообщение передаёт.
+      // Требование к итог-блоку дописывается к заданию: ответ должен заканчиваться разбираемым результатом записи.
       response = await fetchNw(nwUrl, '/plugins/checks/api/start', {
         method: 'POST',
-        body: JSON.stringify({ agents: [{ id: job.agentId }], task: job.task, quarter: job.quarter, house: job.house }),
+        body: JSON.stringify({ agents: [{ id: job.agentId }], task: `${job.task}\n\n${RESULT_INSTRUCTION}`, quarter: job.quarter, house: job.house }),
       });
     } catch (error) {
       finishJob(job, 'failed', { error: error.message });
@@ -704,7 +853,7 @@ export function createDemoServer({
           id: `job-${jobSeq += 1}`, recordId, agentId: field('agentId', 128), agentName: '',
           task: field('task', 8192), quarter: field('quarter', 128), house: field('house', 128),
           phase: 'queued', runId: '', answer: '', reportPath: '', reportName: '', error: '',
-          at: Date.now(), startedAt: 0, doneAt: 0,
+          recordUpdated: false, updateNote: '', at: Date.now(), startedAt: 0, doneAt: 0,
         };
         jobs.set(job.id, job);
         jobQueue.push(job.id);
@@ -734,8 +883,9 @@ export function createDemoServer({
     if (await agentTasks(req, res, pathname, tasksPath, records)) return;
     if (await attachmentRoute(req, res, pathname, search)) return;
     if (await jobRoutes(req, res, pathname, records)) return;
-    if (await nwRoutes(req, res, pathname, search, nwUrl)) return;
+    if (await nwRoutes(req, res, pathname, search, nwUrl, analysesPath)) return;
     if (await agentSettings(req, res, pathname, settingsPath)) return;
+    if (await pageStateRoute(req, res, pathname, { pages: [INDEX, REPORTS_PAGE], lastAnalysisPath })) return;
     if (await restartRoute(req, res, pathname, restartPath, onRestart)) return;
     // Страница старого демо на этом сервере не раздаётся: её адрес ведёт на корень (structured).
     if (pathname === '/TZ-control.html') {

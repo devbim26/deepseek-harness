@@ -341,6 +341,19 @@ function sectionsOf(checkItems) {
   });
 }
 
+// Время обновления данных прогона: метка каталога прогона. Того же дня — только «ЧЧ:ММ» под датой;
+// другого — «ДД.ММ.ГГГГ ЧЧ:ММ», чтобы время чужого дня не читалось как время прогона.
+function timeOf(dirTime, runDate) {
+  if (!Number.isFinite(dirTime)) return null;
+  const date = new Date(dirTime);
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(runDate);
+  if (!match) return null;
+  const pad = (value) => String(value).padStart(2, '0');
+  const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const sameDay = date.getDate() === Number(match[1]) && date.getMonth() + 1 === Number(match[2]) && date.getFullYear() === Number(match[3]);
+  return sameDay ? clock : `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${clock}`;
+}
+
 function projectRun(input, context) {
   if (!object(input)) fail('запись прогона не является объектом');
   const { directory, data, files, crops } = input;
@@ -372,7 +385,7 @@ function projectRun(input, context) {
   return {
     order: dateOrder(run.date, label),
     value: {
-      id: run.id, date: run.date, rev: run.rev, object: run.object, complex: run.complex, tz: run.tz,
+      id: run.id, date: run.date, time: timeOf(input.dirTime, run.date), rev: run.rev, object: run.object, complex: run.complex, tz: run.tz,
       checks: checks.length, hasRemarks: checks.some((check) => check.status !== 'соответствует'),
       statusCounts: run.statuses.map((label) => ({ label, count: checks.filter((check) => check.status === label).length, tone: toneOf(label) })),
       checkItems,

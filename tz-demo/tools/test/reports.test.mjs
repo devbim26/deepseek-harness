@@ -44,7 +44,7 @@ test('проецируются прогон, два документа, стат
   const data = payloadOf(reportsHtml(TEMPLATE, [input]));
   assert.equal(data.runs.length, 1);
   const run = data.runs[0];
-  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'sections', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents', 'quarter', 'house']);
+  assert.deepEqual(Object.keys(run), ['id', 'date', 'time', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'sections', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents', 'quarter', 'house']);
   assert.equal(run.checks, 4);
   assert.equal(run.hasRemarks, true);
   assert.equal(run.quarter, null, 'без buildings.json квартал не проецируется');
@@ -62,6 +62,16 @@ test('проецируются прогон, два документа, стат
   assert.equal(run.documents[0].href, `runs/${encodeURIComponent(input.directory)}/01_%D0%9F%D1%80%D0%BE%D1%82%D0%BE%D0%BA%D0%BE%D0%BB.pdf`);
   assert.equal(JSON.stringify(data).includes('не проецируется'), false);
   assert.deepEqual(input, before);
+});
+
+test('время обновления данных прогона: того же дня — ЧЧ:ММ, другого — дата и время', () => {
+  const input = makeInput();
+  input.dirTime = new Date(2026, 10, 26, 14, 5).getTime();
+  assert.equal(payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].time, '14:05');
+  input.dirTime = new Date(2026, 10, 27, 14, 5).getTime();
+  assert.equal(payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].time, '27.11.2026 14:05', 'чужой день — с датой');
+  delete input.dirTime;
+  assert.equal(payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].time, null, 'без метки каталога времени нет');
 });
 
 test('прогоны сортируются по календарной дате, затем по ID', () => {

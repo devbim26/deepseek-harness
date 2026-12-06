@@ -94,7 +94,7 @@ function collectReports() {
       if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: ${name} не является обычным файлом`);
       files[name] = { size: info.size, signature: pdfSignature(path) };
     }
-    inputs.push({ directory, data, files, crops: collectCrops(runDir, directory) });
+    inputs.push({ directory, data, files, dirTime: statSync(runDir).mtimeMs, crops: collectCrops(runDir, directory) });
   }
   return inputs;
 }
@@ -316,6 +316,31 @@ try {
 } catch (error) {
   fail(error.message);
 }
+// Штампы сборки и последнего анализа: вкладки показывают их в шапке и по опросу /api/page-state
+// перезагружаются сами, когда надзорник пересобрал страницы с новыми данными.
+const buildStamp = new Date().toISOString();
+let lastAnalysis = null;
+const lastAnalysisFile = resolve(DEMO, 'data', 'last-analysis.json');
+if (existsSync(lastAnalysisFile)) {
+  try {
+    const parsed = JSON.parse(readFileSync(lastAnalysisFile, 'utf8'));
+    if (typeof parsed?.recordId === 'string' && parsed.recordId.trim() && typeof parsed?.doneAt === 'string' && parsed.doneAt.trim()) {
+      lastAnalysis = { recordId: parsed.recordId, doneAt: parsed.doneAt };
+    } else {
+      console.warn('last-analysis.json: нет recordId или doneAt — метка последнего анализа не встроена');
+    }
+  } catch (error) {
+    console.warn(`last-analysis.json не читается как JSON — метка последнего анализа не встроена: ${error.message}`);
+  }
+}
+const metaValues = {
+  __BUILD_TIME__: buildStamp,
+  __LAST_ANALYSIS_RECORD__: lastAnalysis?.recordId ?? '',
+  __LAST_ANALYSIS_AT__: lastAnalysis?.doneAt ?? '',
+};
+const withStamps = (document) => Object.entries(metaValues).reduce((html, [marker, value]) => html.replace(marker, () => value), document);
+structuredDocument = withStamps(structuredDocument);
+reportsDocument = withStamps(reportsDocument);
 writeFileSync(STRUCTURED_OUTPUT, structuredDocument);
 writeFileSync(REPORTS_OUTPUT, reportsDocument);
 writeFileSync(UPLOADS_OUTPUT, uploadsDocument);

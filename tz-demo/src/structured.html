@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-built-at" content="__BUILD_TIME__">
+<meta name="last-analysis-record" content="__LAST_ANALYSIS_RECORD__">
+<meta name="last-analysis-at" content="__LAST_ANALYSIS_AT__">
 <title>NW · Структурированное ТЗ</title>
 <style>
 :root {
@@ -54,6 +57,7 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .document-header { margin-top: var(--s2); }
 .chapter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .chapter-pos { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.build-stamp { margin-top: var(--s2); color: var(--ink-3); font-size: 12px; }
 .slide-btn { position: absolute; top: 50%; z-index: 2; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); box-shadow: 0 4px 12px rgba(15, 27, 45, .16); cursor: pointer; transform: translateY(-50%); }
 .slide-btn svg { width: 18px; height: 18px; }
 .slide-btn:disabled { opacity: .35; cursor: default; }
@@ -342,6 +346,7 @@ a.brand { text-decoration: none; }
         <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>
       </button>
     </div>
+    <p class="build-stamp" id="build-stamp" aria-live="polite"></p>
     <p class="visually-hidden" id="chapter-live" aria-live="polite"></p>
   </section>
   <div class="panel toolbar" aria-label="Поиск и фильтры" data-od-id="document-filters">
@@ -417,6 +422,42 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   // Запись настроена, но подтверждённого результата ещё нет.
   const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
   const statusOf = (record) => (record.result ? VERDICTS[record.result.verdict] : PENDING);
+
+  /* ---------- Штамп сборки и автообновление ---------- */
+
+  // Штампы встроены мета-тегами при сборке; сервер отдаёт момент последней сборки — вкладка
+  // перезагружается сама, когда надзорник пересобрал страницы с новыми данными.
+  const metaContent = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
+  const buildMs = Date.parse(metaContent('page-built-at')) || 0;
+  const lastAnalysisMs = Date.parse(metaContent('last-analysis-at')) || 0;
+  const pad2 = (value) => String(value).padStart(2, '0');
+  const stampText = (ms) => {
+    const date = new Date(ms);
+    return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  };
+  const stampNode = $('#build-stamp');
+  if (stampNode) {
+    const parts = [];
+    if (buildMs) parts.push(`Страница собрана: ${stampText(buildMs)}`);
+    if (lastAnalysisMs) parts.push(`последний анализ: ${stampText(lastAnalysisMs)}`);
+    stampNode.textContent = parts.join(' · ');
+  }
+  const PAGE_POLL_MS = 15000;
+  async function pollPageState() {
+    try {
+      const answer = await fetch('/api/page-state', { cache: 'no-store' });
+      if (!answer.ok) return;
+      const state = await answer.json();
+      if (typeof state.builtAt === 'number' && buildMs && state.builtAt > buildMs + 1000) {
+        if (stampNode) stampNode.textContent = 'Страницы обновились — перезагружаю…';
+        location.reload();
+      }
+    } catch (error) {
+      // Сервер перезапускается или страница открыта без него — следующий такт повторит опрос.
+      void error;
+    }
+  }
+  setInterval(pollPageState, PAGE_POLL_MS);
   const CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';

@@ -2,7 +2,7 @@
 // прогона на подставном сайте NW, живучесть при сбоях чтения, таймаут и проверка полей маршрутов.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
@@ -10,13 +10,38 @@ import { AGENT, REPORT_PATH, startFakeNw } from './fake-nw.mjs';
 
 const RECORDS = [{ id: 'ТЗ5-0001', short: 'Первая запись' }, { id: 'ТЗ5-0002', short: 'Вторая запись' }, { id: 'ТЗ5-0003', short: 'Третья запись' }];
 const TASK = { recordId: 'ТЗ5-0001', agentId: AGENT, task: 'Задача: ТЗ5-0001', quarter: '7', house: '7.3' };
+// Файл задач для тестов: настроены две записи из трёх — третья проверяет отказ обновления результата.
+const TASKS = [
+  '# Задачи агенту по записям реестра', '',
+  '1. Проверяй по документации выбранного дома.', '',
+  '## ТЗ5-0001 · Первая запись', '', 'Проверь первую запись.', '',
+  '## ТЗ5-0002 · Вторая запись', '', 'Проверь вторую запись.', '',
+].join('\n');
+// Ответ с итог-блоком: сервер обновляет результат записи и убирает блок из текста ответа.
+const ANSWER_WITH_RESULT = [
+  '**Вердикт: соответствует частично.** Ширина прохода 1,8 м подтверждена, порог не закрыт.',
+  '',
+  '| ID | Лист | Установлено | Статус |',
+  '|---|---|---|---|',
+  '| W-1 | АР, л. 7 | Ширина прохода 1,8 м. | OK |',
+  '',
+  'Запросить: размерный узел порога.',
+  '',
+  '```json',
+  '{"verdict":"соответствует частично","fact":"Ширина прохода 1,8 м подтверждена","evidence":"7.3-АР · лист 7","note":"Порог не закрыт; запрошен размерный узел."}',
+  '```',
+].join('\n');
 
 // Сервер демо с быстрым опросом заданий и записями реестра; сайт — подставной.
 async function startDemo(t, nwBase, options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-jobs-'));
   const settingsPath = join(dir, 'agent-settings.json');
+  const tasksPath = join(dir, 'agent-tasks.md');
+  writeFileSync(tasksPath, TASKS);
   const server = createDemoServer({
-    nwUrl: nwBase, settingsPath, records: RECORDS,
+    nwUrl: nwBase, settingsPath, records: RECORDS, tasksPath,
+    lastAnalysisPath: join(dir, 'last-analysis.json'), analysesPath: join(dir, 'analyses.json'),
+    structuredResultsPath: join(dir, 'structured-results.json'),
     jobPollMs: 20, jobTimeoutMs: 2000, ...options,
   });
   await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
@@ -42,7 +67,7 @@ async function startDemo(t, nwBase, options = {}) {
     }
     return { status: response.status, json: parsed, text };
   };
-  return { base, call };
+  return { base, call, dir };
 }
 
 // Ожидание условия: фоновый опрос заданий асинхронен.
@@ -67,7 +92,8 @@ test('задание: создание занимает слот, тело ст�
   assert.equal('task' in created.json.job, false);
   assert.ok(await waitFor(() => nw.state.started.length === 1));
   assert.deepEqual(nw.state.started[0].agents, [{ id: AGENT }]);
-  assert.equal(nw.state.started[0].task, 'Задача: ТЗ5-0001');
+  assert.ok(nw.state.started[0].task.startsWith('Задача: ТЗ5-0001\n\n'));
+  assert.match(nw.state.started[0].task, /"verdict"/);
   assert.equal(nw.state.started[0].quarter, '7');
   assert.equal(nw.state.started[0].house, '7.3');
 });
@@ -85,6 +111,118 @@ test('задание: фазы доходят до ответа агента и 
   assert.equal(job.agentName, 'Проверки ТЗ');
   assert.equal('task' in job, false);
   assert.ok(job.doneAt >= job.startedAt);
+});
+
+test('состояние страниц: завершённый анализ записан на диск и отдан вкладкам', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  // Файл пишется до ответа странице: пересборка по /api/restart встраивает его дату.
+  const saved = JSON.parse(readFileSync(join(dir, 'last-analysis.json'), 'utf8'));
+  assert.equal(saved.recordId, 'ТЗ5-0001');
+  assert.equal(saved.agentName, 'Проверки ТЗ');
+  assert.ok(Number.isFinite(Date.parse(saved.doneAt)));
+  const state = await call('GET', '/api/page-state');
+  assert.equal(state.status, 200);
+  assert.ok(state.json.builtAt > 0);
+  assert.equal(state.json.lastAnalysis.recordId, 'ТЗ5-0001');
+  assert.equal(state.json.lastAnalysis.doneAt, saved.doneAt);
+  assert.equal((await call('POST', '/api/page-state')).status, 405);
+});
+
+test('анализ: ответ записи сохраняется и возвращается странице после перезагрузки', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  // Ответ пишется до ответа странице: перезагрузка и пересборка возвращают его в карточку из файла.
+  const saved = JSON.parse(readFileSync(join(dir, 'analyses.json'), 'utf8'));
+  assert.equal(saved['ТЗ5-0001'].recordId, 'ТЗ5-0001');
+  assert.equal(saved['ТЗ5-0001'].jobId, 'job-1');
+  assert.equal(saved['ТЗ5-0001'].answer, 'Соответствует: ширина 1,8 м — лист 7.');
+  assert.equal(saved['ТЗ5-0001'].reportPath, REPORT_PATH);
+  assert.equal(saved['ТЗ5-0001'].reportName, 'отчёт.pdf');
+  assert.equal(saved['ТЗ5-0001'].agentName, 'Проверки ТЗ');
+  const list = await call('GET', '/api/nw/analyses');
+  assert.equal(list.status, 200);
+  assert.equal(list.json.analyses.length, 1);
+  assert.equal(list.json.analyses[0].recordId, 'ТЗ5-0001');
+  assert.equal(list.json.analyses[0].answer, saved['ТЗ5-0001'].answer);
+  assert.equal((await call('POST', '/api/nw/analyses')).status, 405);
+});
+
+test('анализ: неудачное задание не заменяет сохранённый ответ', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  await call('POST', '/api/nw/jobs', { ...TASK, agentId: 'custom/чужой' });
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'failed'));
+  const saved = JSON.parse(readFileSync(join(dir, 'analyses.json'), 'utf8'));
+  assert.equal(saved['ТЗ5-0001'].jobId, 'job-1');
+  assert.equal(saved['ТЗ5-0001'].answer, 'Соответствует: ширина 1,8 м — лист 7.');
+});
+
+test('результат: итог-блок обновляет запись и убирается из ответа', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  nw.state.runResult = { answer: ANSWER_WITH_RESULT };
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  const job = jobOf(await jobsOf(call), 'ТЗ5-0001');
+  assert.equal(job.recordUpdated, true);
+  assert.equal(job.updateNote, '');
+  assert.doesNotMatch(job.answer, /```json|"verdict"/);
+  assert.match(job.answer, /Ширина прохода 1,8 м подтверждена, порог не закрыт/);
+  const results = JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8'));
+  assert.deepEqual(results, [{
+    id: 'ТЗ5-0001', verdict: 'partial', fact: 'Ширина прохода 1,8 м подтверждена',
+    evidence: '7.3-АР · лист 7', note: 'Порог не закрыт; запрошен размерный узел.',
+    jobId: 'run-test-1', answer: job.answer, crops: [],
+  }]);
+  // Тот же ответ видит страница «Итоги»: технического блока в нём нет.
+  const saved = JSON.parse(readFileSync(join(dir, 'analyses.json'), 'utf8'));
+  assert.equal(saved['ТЗ5-0001'].answer, job.answer);
+});
+
+test('результат: без итог-блока запись не меняется, причина видна в статусе', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  const previous = [{ id: 'ТЗ5-0001', verdict: 'fail', fact: 'Старый факт', evidence: '7.3-АР · лист 1', note: '', jobId: 'run-old', answer: 'Старый ответ', crops: [] }];
+  writeFileSync(join(dir, 'structured-results.json'), `${JSON.stringify(previous, null, 2)}\n`);
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  const job = jobOf(await jobsOf(call), 'ТЗ5-0001');
+  assert.equal(job.recordUpdated, false);
+  assert.match(job.updateNote, /итог-блока/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8')), previous);
+});
+
+test('результат: у ненастроенной записи результат не обновляется', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  nw.state.runResult = { answer: ANSWER_WITH_RESULT };
+  await call('POST', '/api/nw/jobs', { ...TASK, recordId: 'ТЗ5-0003' });
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0003')?.phase === 'done'));
+  const job = jobOf(await jobsOf(call), 'ТЗ5-0003');
+  assert.equal(job.recordUpdated, false);
+  assert.match(job.updateNote, /не настроена/);
+  assert.equal(existsSync(join(dir, 'structured-results.json')), false);
+});
+
+test('результат: обновление записи не теряет остальные результаты', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  const other = { id: 'ТЗ5-0002', verdict: 'pass', fact: 'Другой факт', evidence: '7.3-АР · лист 2', note: '', jobId: 'run-other', answer: 'Другой ответ', crops: [] };
+  writeFileSync(join(dir, 'structured-results.json'), `${JSON.stringify([other], null, 2)}\n`);
+  nw.state.runResult = { answer: ANSWER_WITH_RESULT };
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  const results = JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8'));
+  assert.equal(results.length, 2);
+  assert.deepEqual(results.find((item) => item.id === 'ТЗ5-0002'), other);
+  assert.equal(results.find((item) => item.id === 'ТЗ5-0001').verdict, 'partial');
 });
 
 test('задание: повторная проверка идущей записи — 409, завершённой — новое задание', async (t) => {
