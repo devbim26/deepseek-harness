@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { request as httpRequest } from 'node:http';
 import { createDemoServer } from '../serve.mjs';
 
-const PUBLIC = 'nw-tz.dev-bim.com';
+const PUBLIC = 'tz-control2.dev-bim.com';
 
 // Запрос с заданным Host/origin: fetch подменить Host не даёт.
 const raw = (base, { method = 'GET', path = '/', host } = {}) =>

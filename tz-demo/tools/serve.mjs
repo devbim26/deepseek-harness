@@ -8,9 +8,9 @@
 // /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает разметка ответа агента.
 // /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
 // Перезапуск демо — POST /api/restart: сервер пишет файл перезапуска и завершается; надзорник supervise.mjs по файлу
-// пересобирает страницу, перезапускает туннель nw-tz и поднимает сервер снова.
+// пересобирает страницу, перезапускает туннель tz-control2 и поднимает сервер снова.
 // Запросы маршрутов принимаются под именем хоста петли или публичного хоста и с тем же origin.
-// Под публичным именем хоста (TZ_DEMO_PUBLIC_HOST, по умолчанию nw-tz.dev-bim.com — вход через
+// Под публичным именем хоста (TZ_DEMO_PUBLIC_HOST, по умолчанию tz-control2.dev-bim.com — вход через
 // туннель Cloudflare) вся страница закрыта паролем: путь /login, пароль берётся из окружения
 // (TZ_DEMO_PASSWORD, TZ.bat читает его из .env); петля работает без замка.
 // Использование: node tz-demo/tools/serve.mjs (порт можно задать в PORT).
@@ -25,9 +25,9 @@ import { Readable } from 'node:stream';
 import { LIMITS, TASKS_PATH, readTasks, typicalTask, withCommon, withTask, writeTasks } from './agent-tasks.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
 
-const PORT = Number(process.env.PORT ?? 8765);
+const PORT = Number(process.env.PORT ?? 8766);
 const DEMO = resolve(ROOT, 'tz-demo');
-const INDEX = resolve(DEMO, 'TZ-control.html');
+const INDEX = resolve(DEMO, 'TZ-structured.html');
 const API = '/api/agent-tasks';
 const NW_API = '/api/nw';
 const JOBS_API = `${NW_API}/jobs`;
@@ -45,10 +45,10 @@ const SETTINGS_PATH = join(DEMO, 'data', 'agent-settings.json');
 // по файлу пересобирает страницу, перезапускает туннель и поднимает сервер снова.
 const RESTART_PATH = join(DEMO, 'data', 'restart.flag');
 const NW_URL_DEFAULT = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
-// Публичное имя хоста демо (туннель nw-tz.dev-bim.com → этот порт) и пароль входа под ним.
+// Публичное имя хоста демо (туннель tz-control2.dev-bim.com → этот порт) и пароль входа под ним.
 // Пароль задаётся в окружении (TZ.bat читает его из .env): пустой — публичный хост отвечает
 // отказом с подсказкой, петля работает без замка.
-const PUBLIC_HOST = (process.env.TZ_DEMO_PUBLIC_HOST ?? 'nw-tz.dev-bim.com').toLowerCase();
+const PUBLIC_HOST = (process.env.TZ_DEMO_PUBLIC_HOST ?? 'tz-control2.dev-bim.com').toLowerCase();
 const PUBLIC_PASSWORD = process.env.TZ_DEMO_PASSWORD ?? '';
 // Путь страницы входа и пауза после неверного пароля: подбор по странице стоит времени.
 const LOGIN_PATH = '/login';
@@ -737,6 +737,11 @@ export function createDemoServer({
     if (await nwRoutes(req, res, pathname, search, nwUrl)) return;
     if (await agentSettings(req, res, pathname, settingsPath)) return;
     if (await restartRoute(req, res, pathname, restartPath, onRestart)) return;
+    // Страница старого демо на этом сервере не раздаётся: её адрес ведёт на корень (structured).
+    if (pathname === '/TZ-control.html') {
+      res.writeHead(303, { 'cache-control': 'no-store', location: '/', 'referrer-policy': 'no-referrer' }).end();
+      return;
+    }
     const target = pathname === '/' ? INDEX : resolve(DEMO, `.${pathname}`);
     if (target !== DEMO && !target.startsWith(DEMO + sep)) {
       res.writeHead(403).end();
