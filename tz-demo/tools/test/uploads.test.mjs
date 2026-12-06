@@ -118,3 +118,8 @@ test('шаблон uploads.html: маркер, навигация и ключ р
   }
   assert.ok(template.includes('tz-demo.uploads.v1'), 'ключ localStorage зафиксирован');
 });
+
+test('главная страница ссылается на TZ-uploads.html из шапки', () => {
+  const index = readFileSync(resolvePath(DEMO, 'src', 'index.html'), 'utf8');
+  assert.ok(index.includes('href="TZ-uploads.html"'), 'в шапке главной есть переход на страницу загрузки');
+});

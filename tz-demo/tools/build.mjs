@@ -12,6 +12,7 @@ import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { loadStructuredResults } from './structured-results.mjs';
 import { structuredHtml } from './structured.mjs';
 import { reportOutputFiles, reportsHtml } from './reports.mjs';
+import { uploadsHtml, uploadsSeed } from './uploads.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
@@ -20,6 +21,9 @@ const STRUCTURED_TEMPLATE = resolve(DEMO, 'src', 'structured.html');
 const STRUCTURED_OUTPUT = resolve(DEMO, 'TZ-structured.html');
 const REPORTS_TEMPLATE = resolve(DEMO, 'src', 'reports.html');
 const REPORTS_OUTPUT = resolve(DEMO, 'TZ-reports.html');
+const UPLOADS_TEMPLATE = resolve(DEMO, 'src', 'uploads.html');
+const UPLOADS_OUTPUT = resolve(DEMO, 'TZ-uploads.html');
+const RAW_DOCS = resolve(ROOT, 'NW_documents_raw');
 const RUNS = resolve(DEMO, 'runs');
 const MARKER = '/*__DATA__*/';
 const VERDICTS = Object.freeze(['pass', 'fail', 'na']);
@@ -296,6 +300,8 @@ const configuredIds = [...readTasks().tasks.keys()];
 const results = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));
 let structuredDocument;
 let reportsDocument;
+let uploadsDocument;
+let uploadsSeedData;
 let reportInputs;
 try {
   structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), { configuredIds, results });
@@ -305,11 +311,14 @@ try {
     id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
   }));
   reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds });
+  uploadsSeedData = uploadsSeed({ manifest, drawingsDir: resolve(RAW_DOCS, 'drawings'), tzDir: resolve(RAW_DOCS, 'TZ') });
+  uploadsDocument = uploadsHtml(readFileSync(UPLOADS_TEMPLATE, 'utf8'), uploadsSeedData);
 } catch (error) {
   fail(error.message);
 }
 writeFileSync(STRUCTURED_OUTPUT, structuredDocument);
 writeFileSync(REPORTS_OUTPUT, reportsDocument);
+writeFileSync(UPLOADS_OUTPUT, uploadsDocument);
 
 const plural = (n, one, few, many) => {
   const m10 = n % 10;
@@ -342,3 +351,5 @@ const reportFiles = reportInputs.flatMap((input) => Object.values(reportOutputFi
 const reportReady = reportFiles.filter(({ input, name }) => Object.hasOwn(input.files, name)).length;
 const reportChecks = reportInputs.reduce((sum, input) => sum + input.data.checks.length, 0);
 console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const uploadFiles = uploadsSeedData.sections.reduce((sum, section) => sum + section.versions.length, 0);
+console.log(`Загрузка документов: ${uploadsSeedData.sections.length} ${plural(uploadsSeedData.sections.length, 'раздел', 'раздела', 'разделов')}, ${uploadFiles} ${plural(uploadFiles, 'файл', 'файла', 'файлов')}; ${UPLOADS_OUTPUT} (${(readFileSync(UPLOADS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
