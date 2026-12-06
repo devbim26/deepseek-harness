@@ -118,8 +118,19 @@ function checkRegistry(check, label) {
 function validateContext(context) {
   const registry = context?.registry ?? [];
   const configuredIds = context?.configuredIds ?? [];
+  const buildings = context?.buildings ?? [];
   if (!Array.isArray(registry)) fail('registry должен быть массивом записей');
   if (!Array.isArray(configuredIds) || configuredIds.some((id) => typeof id !== 'string')) fail('configuredIds должен быть массивом строк');
+  if (!Array.isArray(buildings)) fail('buildings должен быть массивом кварталов');
+  const quarterByHouse = new Map();
+  for (const quarter of buildings) {
+    if (!object(quarter) || typeof quarter.name !== 'string' || !quarter.name) fail('квартал без имени');
+    if (!Array.isArray(quarter.houses)) fail(`квартал ${quarter.name}: houses должен быть массивом`);
+    for (const house of quarter.houses) {
+      if (!object(house) || typeof house.name !== 'string' || !house.name) fail(`квартал ${quarter.name}: дом без имени`);
+      quarterByHouse.set(house.name, quarter.name);
+    }
+  }
   const byId = new Map();
   for (const record of registry) {
     if (!object(record) || typeof record.id !== 'string' || !record.id) fail('запись реестра без id');
@@ -128,7 +139,7 @@ function validateContext(context) {
     if (record.topic !== undefined && (typeof record.topic !== 'string' || !record.topic)) fail(`запись реестра ${record.id}: некорректное название части документа`);
     byId.set(record.id, record);
   }
-  return { byId, configuredIds };
+  return { byId, configuredIds, quarterByHouse };
 }
 
 /** Проецирует все ссылки проверки на страницы документа, где находится ответ.
@@ -353,6 +364,11 @@ function projectRun(input, context) {
     };
   });
   const checkItems = checks.map((check) => projectCheck(check, label, directory, cropFiles, context));
+  // Ключ дома в id прогона: «2026-11-26-7.3-demo» → «7.3»; по нему из buildings.json проецируются
+  // имена квартала и дома — задание повторного анализа отправляет их плагину сайта. Дом вне buildings.json
+  // оставляет пару пустой: кнопка анализа на странице сообщает об отсутствии привязки.
+  const houseKey = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(run.id)?.[1];
+  const quarter = houseKey !== undefined && context.quarterByHouse.has(houseKey) ? context.quarterByHouse.get(houseKey) : null;
   return {
     order: dateOrder(run.date, label),
     value: {
@@ -363,6 +379,8 @@ function projectRun(input, context) {
       sections: sectionsOf(checkItems),
       ...summaryOf(checks, context, label),
       documents,
+      quarter,
+      house: quarter === null ? null : houseKey,
     },
   };
 }

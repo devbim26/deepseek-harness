@@ -22,6 +22,13 @@ const PAGES = [
     to: '/* ---------- Детали записи ---------- */',
     returns: '{ renderMarkdown, renderMarkdownBlocks }',
   },
+  {
+    name: 'итоги проверок',
+    file: 'reports.html',
+    from: '/* ---------- Разметка ответа агента ---------- */',
+    to: '/* ---------- Повторный анализ ---------- */',
+    returns: '{ renderMarkdown, renderMarkdownBlocks }',
+  },
 ];
 
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

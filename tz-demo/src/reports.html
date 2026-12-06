@@ -245,6 +245,44 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 a.brand { text-decoration: none; }
 .harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 14px; border-radius: 999px; }
 .harness-link:hover { color: #fff; background: #1e88e5; }
+/* Разметка ответа агента: те же правила, что на странице записи (structured). */
+.md { display: grid; gap: var(--s3); }
+.md p { margin: 0; overflow-wrap: anywhere; }
+.md h4, .md h5, .md h6 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 500; }
+.md ul, .md ol { display: grid; gap: 4px; margin: 0; padding-left: 22px; }
+.md li::marker { color: var(--ink-3); }
+/* Жёлтый маркер ключевых слов: вердикт, отклонение, незакрытое условие, запрос, статус строки. */
+.md mark { padding: 0 2px; border-radius: 3px; background: #ffe066; color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.md a { color: var(--accent-strong); }
+.md code { font-size: 13px; }
+.md pre { margin: 0; padding: var(--s3); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md pre code { padding: 0; background: none; }
+.md blockquote { margin: 0; padding-left: var(--s3); border-left: 3px solid var(--line-strong); }
+.md hr { margin: 0; border: 0; border-top: 1px solid var(--line-strong); }
+.md-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.md th, .md td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.md td:first-child { white-space: nowrap; }
+.md thead th { background: var(--bg); color: var(--ink); font-weight: 500; white-space: nowrap; }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md figure { margin: 0; display: grid; gap: var(--s1); }
+.md img { display: block; width: 100%; max-height: 460px; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md figcaption { color: var(--ink-3); font-size: 13px; }
+.md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+/* Ссылка на PDF-отчёт — кнопка в «Итоги проверок», а не голый адрес файла. */
+.md-file { display: inline-flex; align-items: center; gap: var(--s2); max-width: 100%; padding: 3px 10px 3px 4px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; vertical-align: middle; }
+.md-file:hover { border-color: var(--accent); color: var(--accent-strong); }
+.md-file:hover svg { color: var(--accent-strong); }
+.md-file-icon { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--fail-bg); color: var(--fail-ink); font-size: 9px; font-weight: 500; letter-spacing: .02em; }
+.md-file-name { min-width: 0; max-width: 220px; overflow: hidden; color: var(--ink-3); font-family: var(--mono); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.md-file svg { flex: none; width: 14px; height: 14px; color: var(--ink-3); }
+/* Свежий ответ агента после повторного анализа: блок под панелью проверки. */
+.check-answer { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.check-answer[hidden] { display: none; }
+.check-answer-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); color: var(--ink-2); font-size: 13px; }
+.check-answer-head small { color: var(--ink-3); font-size: 12px; }
+.check-answer-head a { color: var(--accent-strong); }
+.check-answer-job { color: var(--ink-3); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -309,8 +347,274 @@ a.brand { text-decoration: none; }
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
   const REFRESH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M13.5 2.5v3h-3"/></svg>';
   const state = { filter: 'all', query: '', summaryOpen: false, openChecks: new Set(), runTabs: new Map() };
-  const ANALYSIS_DELAY_MS = 2200;
-  const analysisTimers = new Map();
+
+  /* ---------- Разметка ответа агента ---------- */
+
+  // Ответ агента приходит в markdown: заголовки, списки, таблицы, цитаты, код, ссылки и картинки.
+  // Текст агента недоверенный — HTML в нём экранируется, адреса ограничены http(s) и файлами вложений сайта.
+  const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+  const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  const MD_QUOTE = /^>\s?(.*)$/;
+  const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+
+  // Файл вложения на диске сайта NW: путь вида <корень>/attachments/v1/objects/<папка>/<файл>.
+  const attachmentSource = (value) => {
+    const text = String(value ?? '').trim().replace(/\\/g, '/');
+    const at = text.lastIndexOf('/attachments/v1/objects/');
+    if (at < 0) return '';
+    const rest = text.slice(at + '/attachments/v1/objects/'.length);
+    return /^[^\/]+\/[^\/]+$/.test(rest) ? text : '';
+  };
+  // Адрес файла вложения в демо: сервер отдаёт файл вложения в браузер.
+  const attachmentUrl = (file) => `/api/nw/attachment?path=${encodeURIComponent(file)}`;
+  // «Итоги проверок» рядом со страницей: адрес считается от текущей страницы, поэтому работает и из file://, и с сервера.
+  const reportsHref = (() => {
+    const href = typeof location === 'undefined' ? '' : location.href;
+    return href ? new URL('TZ-reports.html', href).href : 'TZ-reports.html';
+  })();
+
+  // Жирный и курсив в уже экранированном тексте.
+  const mdEmphasis = (text) => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<em>$2</em>');
+
+  // Ключевые слова ответа под жёлтый маркер: вердикт, отклонение, незакрытое условие и запрос.
+  // Основы слов — без привязки к окончанию.
+  const MD_MARK = /(соответствует\s+частично|не\s+соответствует|соответствует|несоответств\p{L}*|отклонени\p{L}*|противоречи\p{L}*|не\s+подтвержд\p{L}*|не\s+применим\p{L}*|неприменим\p{L}*|не\s+проверен\p{L}*|не\s+закрыт\p{L}*|не\s+признан\p{L}*|не\s+установлен\p{L}*|ниже\s+требовани\p{L}*|выше\s+требовани\p{L}*|запросить|ограничение)/giu;
+  // Статус строки таблицы: в ячейке отмечаются статусы в верхнем регистре — OK, NO, НЕТ, PART…;
+  // слово «нет» в тексте статусом не считается.
+  const MD_STATUS = /(PART\([^)]*\)|(?<![A-Za-zА-Яа-яЁё])(?:OK|NO|НЕТ)(?![A-Za-zА-Яа-яЁё]))/g;
+  const MD_STATUS_ONLY = /^(?:PART\([^)]*\)|OK|NO|НЕТ)$/;
+
+  // Маркер ставится в тексте между тегами: код, ссылки и разметка вложений остаются как есть.
+  const mdMark = (html) => html.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(MD_MARK, '<mark>$1</mark>'))).join('');
+  // Ячейка таблицы: статус отмечается целиком и не разбирается как текст — иначе маркер попал бы внутрь скобок PART(…).
+  const mdCell = (text) => String(text ?? '').split(MD_STATUS).map((part) => (MD_STATUS_ONLY.test(part) ? `<mark>${esc(part)}</mark>` : mdInline(part))).join('');
+
+  // Адрес в ссылке: в угловых скобках — с пробелами, без них — до пробела или закрывающей скобки.
+  const mdTarget = (raw) => {
+    const text = String(raw ?? '').trim();
+    const angled = /^<([^<>]*)>$/.exec(text);
+    return (angled ? angled[1] : text).trim();
+  };
+
+  // PDF-отчёт прогона: подпись ссылки остаётся текстом, файл показывается кнопкой и открывается в «Итогах проверок».
+  // Имя файла не повторяет подпись, если ссылка подписана самим именем.
+  const mdFile = (label, address) => {
+    const name = label.trim() === address ? '' : `<span class="md-file-name">${esc(address)}</span>`;
+    return `<a class="md-file" href="${esc(reportsHref)}" target="_blank" rel="noopener" title="PDF-отчёт прогона — «Итоги проверок»"><span class="md-file-icon" aria-hidden="true">PDF</span><span>${mdEmphasis(esc(label))}</span>${name}${OPEN_ICON}</a>`;
+  };
+
+  // Ссылка: http(s) открывается в новой вкладке, файл вложения — через сервер демо, PDF-отчёт — кнопкой,
+  // иной адрес остаётся текстом с путём.
+  const mdLink = (label, target) => {
+    const text = mdEmphasis(esc(label));
+    const address = mdTarget(target);
+    if (/^https?:\/\//i.test(address)) return `<a href="${esc(address)}" target="_blank" rel="noopener">${text}</a>`;
+    const file = attachmentSource(address);
+    if (file) return `<a href="${attachmentUrl(file)}" target="_blank" rel="noopener">${text}</a>`;
+    if (/\.pdf$/i.test(address)) return mdFile(label, address);
+    const hint = label.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Адрес картинки: файл вложения отдаёт сервер демо, http(s) — как есть, иной адрес не показывается.
+  const mdImageSource = (target) => {
+    const address = mdTarget(target);
+    const file = attachmentSource(address);
+    return file ? attachmentUrl(file) : /^https?:\/\//i.test(address) ? address : '';
+  };
+
+  // Картинка в строке: иной адрес остаётся текстом с путём.
+  const mdImage = (alt, target) => {
+    const source = mdImageSource(target);
+    if (source) return `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    const text = mdEmphasis(esc(alt));
+    const hint = alt.trim() === mdTarget(target) ? '' : `<span class="md-path">${esc(mdTarget(target))}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Картинка отдельным блоком: подпись (alt) выносится под неё названием рисунка.
+  const mdFigure = (alt, target) => {
+    const source = mdImageSource(target);
+    if (!source) return '';
+    const picture = `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    return alt.trim() ? `<figure class="md-figure">${picture}<figcaption>${mdEmphasis(esc(alt))}</figcaption></figure>` : `<figure class="md-figure">${picture}</figure>`;
+  };
+
+  // Разбор строки: код, картинки, ссылки, жирный и курсив.
+  const mdInline = (text) => {
+    const codes = [];
+    const images = [];
+    const links = [];
+    let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}c\u0000`;
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+      images.push({ alt, target });
+      return `\u0000${images.length - 1}i\u0000`;
+    });
+    out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+      links.push({ label, target });
+      return `\u0000${links.length - 1}l\u0000`;
+    });
+    out = mdEmphasis(esc(out));
+    out = mdMark(out);
+    return out.replace(/\u0000(\d+)([cil])\u0000/g, (_, index, kind) => {
+      const at = Number(index);
+      if (kind === 'c') return `<code>${esc(codes[at])}</code>`;
+      if (kind === 'i') return mdImage(images[at].alt, images[at].target);
+      return mdLink(links[at].label, links[at].target);
+    });
+  };
+
+  // Ячейки строки таблицы: крайние вертикальные черты не входят в ячейки.
+  const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  // Выравнивание колонок из строки разделителя: по краям — двоеточия.
+  const mdAlign = (line) => mdCells(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+
+  // Таблица: заголовок, выравнивание и строки тела.
+  const mdTable = (head, align, rows) => {
+    const th = head.map((cell, index) => `<th${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(cell)}</th>`).join('');
+    const body = rows.map((row) => `<tr>${head.map((_, index) => `<td${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(row[index] ?? '')}</td>`).join('')}</tr>`).join('');
+    return `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+
+  // Список: строки с отступом — вложенные пункты; нумерация и маркер задают вид списка.
+  const mdList = (rows) => {
+    let index = 0;
+    const build = (level) => {
+      const out = [];
+      while (index < rows.length) {
+        const row = rows[index];
+        if (row.indent > level) {
+          // Вложенный список без своей строки — показывается отдельным списком.
+          out.push(build(row.indent));
+          continue;
+        }
+        if (row.indent < level) break;
+        // Маркер и нумерация задают вид списка; смена вида на том же уровне начинает новый список.
+        const tag = row.ordered ? 'ol' : 'ul';
+        const items = [];
+        while (index < rows.length && rows[index].indent === level && rows[index].ordered === row.ordered) {
+          const item = { text: rows[index].text, sub: '' };
+          index += 1;
+          if (index < rows.length && rows[index].indent > level) item.sub = build(rows[index].indent);
+          items.push(item);
+        }
+        out.push(`<${tag}>${items.map((item) => `<li>${mdInline(item.text)}${item.sub}</li>`).join('')}</${tag}>`);
+      }
+      return out.join('');
+    };
+    return rows.length ? build(rows[0].indent) : '';
+  };
+
+  // Ответ агента в разметке: блоки по очереди — код, заголовок, разделитель, цитата, таблица, список, абзац.
+  const renderMarkdownBlocks = (text) => {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      if (!line.trim()) {
+        index += 1;
+        continue;
+      }
+      if (/^```/.test(line.trim())) {
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index].trim())) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        index += 1;
+        out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const heading = MD_HEADING.exec(line);
+      if (heading) {
+        const level = Math.min(heading[1].length + 3, 6);
+        out.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+        index += 1;
+        continue;
+      }
+      if (MD_RULE.test(line)) {
+        out.push('<hr>');
+        index += 1;
+        continue;
+      }
+      if (MD_QUOTE.test(line)) {
+        const quote = [];
+        while (index < lines.length && MD_QUOTE.test(lines[index])) {
+          quote.push(MD_QUOTE.exec(lines[index])[1]);
+          index += 1;
+        }
+        out.push(`<blockquote>${mdInline(quote.join(' '))}</blockquote>`);
+        continue;
+      }
+      if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+        const head = mdCells(line);
+        const align = mdAlign(lines[index + 1]);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+          rows.push(mdCells(lines[index]));
+          index += 1;
+        }
+        out.push(mdTable(head, align, rows));
+        continue;
+      }
+      if (MD_ITEM.test(line)) {
+        const rows = [];
+        while (index < lines.length) {
+          const item = MD_ITEM.exec(lines[index]);
+          if (item) {
+            rows.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) break;
+          if (rows.length && /^\s+/.test(lines[index])) {
+            rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+            index += 1;
+            continue;
+          }
+          break;
+        }
+        out.push(mdList(rows));
+        continue;
+      }
+      const paragraph = [];
+      while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+        && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+        && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+        paragraph.push(lines[index].trim());
+        index += 1;
+      }
+      if (paragraph.length) {
+        const source = paragraph.join(' ');
+        // Картинка отдельной строкой — рисунок с подписью, а не картинка внутри абзаца.
+        const picture = /^!\[([^\]]*)\]\(([^)]*)\)$/.exec(source.trim());
+        const figure = picture ? mdFigure(picture[1], picture[2]) : '';
+        out.push(figure || `<p>${mdInline(source)}</p>`);
+      } else index += 1;
+    }
+    return out;
+  };
+  const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
+
+  /* ---------- Повторный анализ ---------- */
+
   const sizeText = (bytes) => bytes < 1024 ? `${bytes} Б` : bytes < 1048576 ? `${Math.round(bytes / 1024)} КБ` : `${(bytes / 1048576).toFixed(1).replace('.', ',')} МБ`;
 
   function documentHtml(doc) {
@@ -389,8 +693,9 @@ a.brand { text-decoration: none; }
       ? `<div class="check-block"><h4>Запрошено</h4><ul>${check.request.map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>`
       : '';
     const details = `${rows ? `<dl class="check-facts">${rows}</dl>` : ''}${facts}${comparison}${quotesHtml}${remarks}${request}`;
-    const toolbar = `<div class="check-toolbar"><button type="button" class="btn btn-sm btn-primary" data-action="reanalyze" data-check="${esc(key)}" title="Демонстрационный повторный анализ: показывает ход, результат не пересчитывается">${REFRESH_ICON}<span>Повторный анализ</span></button><span class="check-analysis" id="analysis-${esc(key)}" role="status" aria-live="polite"></span><span class="check-toolbar-pdf">${pdfActions}</span></div>`;
-    return `${toolbar}${details || '<p class="check-empty">Подробности проверки — в протоколе прогона.</p>'}`;
+    const toolbar = `<div class="check-toolbar"><button type="button" class="btn btn-sm btn-primary" data-action="reanalyze" data-check="${esc(key)}" title="Повторный анализ записи на сайте NW: задание уходит в плагин «Автоматизированные проверки», ответ обновляется в этом блоке">${REFRESH_ICON}<span>Повторный анализ</span></button><span class="check-analysis" id="analysis-${esc(key)}" role="status" aria-live="polite"></span><span class="check-toolbar-pdf">${pdfActions}</span></div>`;
+    const answer = `<div class="check-answer" id="answer-${esc(key)}" hidden></div>`;
+    return `${toolbar}${answer}${details || '<p class="check-empty">Подробности проверки — в протоколе прогона.</p>'}`;
   }
 
   function checkHtml(run, check) {
@@ -472,26 +777,81 @@ a.brand { text-decoration: none; }
     }).join('');
   }
 
-  function startAnalysis(button) {
+  // Фаза задания сервера в подпись статуса; done и failed завершают опрос.
+  const JOB_PHASE_TEXT = { queued: 'Задание в очереди…', sent: 'Задание ушло на сайт NW…', running: 'Анализ выполняется…' };
+  const JOB_POLL_MS = 2000;
+
+  // Ответ маршрута сервера демо: JSON тела либо сообщение его ошибки.
+  async function readJson(response) {
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+    return body;
+  }
+
+  // Повторный анализ: задание серверу демо — он запускает прогон плагина «Автоматизированные проверки»
+  // на сайте NW и опрашивает его до ответа; страница следует за фазами списком заданий и вставляет
+  // свежий ответ в блок проверки. Сбой чтения списка прерывает опрос с сообщением — задание живёт на сервере.
+  async function startAnalysis(button) {
     const key = button.dataset.check;
     const status = document.getElementById(`analysis-${key}`);
-    if (!status) return;
-    const pending = analysisTimers.get(key);
-    if (pending) clearTimeout(pending);
+    const answerBlock = document.getElementById(`answer-${key}`);
+    if (!status || !answerBlock) return;
+    const [runId, checkId] = key.split('|');
+    const run = DATA.runs.find((item) => item.id === runId);
+    const check = run?.checkItems.find((item) => item.id === checkId);
+    const recordId = check?.registry?.[0]?.id;
     const label = button.querySelector('span');
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     if (label) label.textContent = 'Анализ идёт…';
-    status.dataset.state = 'running';
-    status.textContent = 'Демо-анализ: проверка выполняется…';
-    analysisTimers.set(key, setTimeout(() => {
-      analysisTimers.delete(key);
+    // Возврат кнопки и подписи в исходное состояние с итоговым текстом статуса.
+    const finish = (state, text) => {
       button.disabled = false;
       button.removeAttribute('aria-busy');
       if (label) label.textContent = 'Повторный анализ';
-      status.dataset.state = 'done';
-      status.textContent = 'Демо-анализ завершён · результат не пересчитывался';
-    }, ANALYSIS_DELAY_MS));
+      status.dataset.state = state;
+      status.textContent = text;
+    };
+    try {
+      if (!recordId) throw new Error('у проверки нет записи реестра — задание запустить нельзя');
+      if (!run.quarter || !run.house) throw new Error('прогон не привязан к кварталу и дому — задание запустить нельзя');
+      status.dataset.state = 'running';
+      status.textContent = 'Читаю настройки агента и задачу записи…';
+      const settings = await readJson(await fetch('/api/agent-settings', { cache: 'no-store' }));
+      if (!settings.agentId) throw new Error('агент проверки не выбран — настройте его на главной странице');
+      const typical = await readJson(await fetch(`/api/agent-tasks/typical/${encodeURIComponent(recordId)}`, { cache: 'no-store' }));
+      status.textContent = 'Запускаю задание…';
+      const created = await readJson(await fetch('/api/nw/jobs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ recordId, agentId: settings.agentId, task: typical.text, quarter: run.quarter, house: run.house }),
+      }));
+      const jobId = created.job.id;
+      // Опрос списка заданий до терминальной фазы: задание узнаваемо по идентификатору.
+      for (;;) {
+        await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
+        const list = await readJson(await fetch('/api/nw/jobs', { cache: 'no-store' }));
+        const job = list.jobs.find((item) => item.id === jobId);
+        if (!job) continue;
+        if (JOB_PHASE_TEXT[job.phase]) {
+          status.dataset.state = 'running';
+          status.textContent = JOB_PHASE_TEXT[job.phase];
+        } else if (job.phase === 'done') {
+          const reportLink = job.reportPath
+            ? `<a href="/api/nw/report?path=${encodeURIComponent(job.reportPath)}" target="_blank" rel="noopener">${esc(job.reportName || 'Отчёт сайта')}</a>`
+            : '';
+          answerBlock.innerHTML = `<div class="check-answer-head"><small>Ответ агента</small><span class="check-answer-job">Задание <code>${esc(job.id)}</code>${job.agentName ? ` · ${esc(job.agentName)}` : ''}</span>${reportLink}</div><div class="md">${renderMarkdown(job.answer || 'Ответ агента пуст.')}</div>`;
+          answerBlock.hidden = false;
+          finish('done', 'Анализ завершён · ответ обновлён');
+          return;
+        } else if (job.phase === 'failed') {
+          finish('done', `Анализ не завершился: ${job.error || 'ошибка сайта'}`);
+          return;
+        }
+      }
+    } catch (error) {
+      finish('done', `Анализ не запустился: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`);
+    }
   }
 
   function toggleCheck(toggle) {
@@ -600,9 +960,6 @@ a.brand { text-decoration: none; }
     showTab(next.dataset.runTab, next.dataset.tabKey);
   });
   $('#search').addEventListener('input', (event) => { state.query = event.target.value; applyFilters(); });
-  window.addEventListener('beforeunload', () => {
-    for (const timer of analysisTimers.values()) clearTimeout(timer);
-  });
   applyFilters();
 })();
 </script>

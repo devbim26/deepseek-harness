@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { lastCheckDates, REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
+
+const DEMO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const TEMPLATE = '<script>\n/*__REPORTS_DATA__*/\n</script>';
 const STATUSES = ['соответствует', 'не соответствует', 'частично', 'не проверено'];
@@ -39,9 +44,11 @@ test('проецируются прогон, два документа, стат
   const data = payloadOf(reportsHtml(TEMPLATE, [input]));
   assert.equal(data.runs.length, 1);
   const run = data.runs[0];
-  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'sections', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents']);
+  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'sections', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents', 'quarter', 'house']);
   assert.equal(run.checks, 4);
   assert.equal(run.hasRemarks, true);
+  assert.equal(run.quarter, null, 'без buildings.json квартал не проецируется');
+  assert.equal(run.house, null, 'без buildings.json дом не проецируется');
   assert.deepEqual(run.statusCounts, [
     { label: 'соответствует', count: 1, tone: 'pass' },
     { label: 'не соответствует', count: 1, tone: 'fail' },
@@ -312,4 +319,28 @@ test('нетекстовый флаг hidden останавливает сбор
   const input = makeInput();
   input.data.hidden = 'да';
   assert.throws(() => reportsHtml(TEMPLATE, [input]), /hidden должен быть булевым/);
+});
+
+test('квартал и дом прогона проецируются из buildings.json по ключу дома в id прогона', () => {
+  const buildings = [{ name: 'Квартал 7', houses: [{ name: '7.3' }] }];
+  const data = payloadOf(reportsHtml(TEMPLATE, [makeInput()], { buildings }));
+  assert.equal(data.runs[0].quarter, 'Квартал 7');
+  assert.equal(data.runs[0].house, '7.3');
+});
+
+test('дом вне buildings.json оставляет квартал и дом пустыми', () => {
+  const buildings = [{ name: 'Квартал 8', houses: [{ name: '8.1' }] }];
+  const data = payloadOf(reportsHtml(TEMPLATE, [makeInput()], { buildings }));
+  assert.equal(data.runs[0].quarter, null);
+  assert.equal(data.runs[0].house, null);
+});
+
+// Шаблон страницы читается из src: повторный анализ — задание серверу демо, а не демо-таймер.
+test('шаблон reports.html: повторный анализ запускает задание сервера, а не демо-таймер', () => {
+  const template = readFileSync(resolve(DEMO, 'src', 'reports.html'), 'utf8');
+  assert.ok(template.includes('/* ---------- Разметка ответа агента ---------- */'), 'в шаблоне есть разметка ответа агента');
+  assert.ok(template.includes("fetch('/api/nw/jobs'"), 'задание создаётся через сервер демо');
+  assert.ok(template.includes('/api/agent-tasks/typical/'), 'текст задачи берётся из типовой задачи записи');
+  assert.ok(!template.includes('Демонстрационный повторный анализ'), 'демо-подпись кнопки заменена реальной');
+  assert.ok(!template.includes('analysisTimers'), 'демо-таймер удалён');
 });

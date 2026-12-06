@@ -310,7 +310,7 @@ try {
   const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({
     id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
   }));
-  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds });
+  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds, buildings });
   uploadsSeedData = uploadsSeed({ manifest, drawingsDir: resolve(RAW_DOCS, 'drawings'), tzDir: resolve(RAW_DOCS, 'TZ') });
   uploadsDocument = uploadsHtml(readFileSync(UPLOADS_TEMPLATE, 'utf8'), uploadsSeedData);
 } catch (error) {
