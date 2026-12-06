@@ -1,0 +1,31 @@
+# Cloudflare named tunnel — tz-control2
+# Публичный доступ к демо «TZ control 2»: https://tz-control2.dev-bim.com → локальный сервер демо :8766
+# (воркер-копия ветки tz-structured-document, TZ.bat; вход — страница с паролем TZ_DEMO_PASSWORD
+#  из .env, замок /login в tz-demo/tools/serve.mjs)
+#
+# Это копия для воспроизводимости; живая — C:\Users\<user>\.cloudflared\config-tz-control2.yml
+# (там же лежат credentials <UUID>.json — их в репозиторий не переносить).
+#
+# НАСТРОЙКА (выполнено один раз, 2026-12-06):
+#   cloudflared tunnel login                      # → cert.pem (зона dev-bim.com)
+#   cloudflared tunnel create tz-control2         # → UUID 36eb4f29-2f10-422d-b852-fa5115843357
+#   cloudflared tunnel route dns tz-control2 tz-control2.dev-bim.com
+#   CNAME проверена через API: tz-control2.dev-bim.com → 36eb4f29-….cfargotunnel.com
+#
+# ЗАПУСК:
+#   cloudflared.exe tunnel --config config-tz-control2.yml run tz-control2
+
+tunnel: 36eb4f29-2f10-422d-b852-fa5115843357
+credentials-file: C:\Users\Lenovo\.cloudflared\36eb4f29-2f10-422d-b852-fa5115843357.json
+
+ingress:
+  - hostname: tz-control2.dev-bim.com
+    # 127.0.0.1, не localhost: сервер демо биндит только петлю, а cloudflared иначе
+    # пробует IPv6 ::1, где никто не слушает
+    service: http://127.0.0.1:8766
+    originRequest:
+      noTLSVerify: true
+      disableChunkedEncoding: false
+      http2Origin: false
+  # catch-all — иначе cloudflared откажется стартовать
+  - service: http_status:404
