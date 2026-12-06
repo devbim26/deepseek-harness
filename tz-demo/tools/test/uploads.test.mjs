@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collectSections, parseDrawingName } from '../uploads.mjs';
+import { collectSections, parseDrawingName, UPLOADS_MARKER, uploadsHtml, uploadsSeed } from '../uploads.mjs';
 
 test('parseDrawingName: базовый выпуск без изм.', () => {
   assert.deepEqual(parseDrawingName('21.08_2025-7.3-ОВ.pdf'), {
@@ -67,4 +67,39 @@ test('collectSections: дубликат версии — ошибка', () => {
 
 test('collectSections: пустой каталог — ошибка', () => {
   assert.throws(() => collectSections(fakeDir({})), /нет PDF/);
+});
+
+test('uploadsSeed: ревизия ТЗ из манифеста с реальным PDF и разделы', () => {
+  const tzDir = fakeDir({ 'ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf': 500 });
+  const drawingsDir = fakeDir({ '21.08_2025-7.3-ОВ.pdf': 100 });
+  const manifest = [{ n: 5, name: 'ТЗ по жилым домам', date: '06.08.2026', pages: 292, firstTextPage: 6, textPages: 47, appendices: 38 }];
+  const seed = uploadsSeed({ manifest, drawingsDir, tzDir });
+  assert.equal(seed.tz.name, 'ТЗ по жилым домам');
+  assert.equal(seed.tz.versions.length, 1);
+  const version = seed.tz.versions[0];
+  assert.deepEqual({ n: version.n, date: version.date, pages: version.pages, size: version.size, uploadedAt: version.uploadedAt, seeded: version.seeded }, {
+    n: 5, date: '06.08.2026', pages: 292, size: 500, uploadedAt: '06.08.2026 12:00', seeded: true,
+  });
+  assert.ok(version.href.endsWith(encodeURIComponent('ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf')));
+  assert.deepEqual(seed.sections.map((s) => s.code), ['ОВ']);
+});
+
+test('uploadsSeed: нет PDF ревизии — ошибка с номером ревизии', () => {
+  const tzDir = fakeDir({ 'ТЗ по жилым домам. Ревизия 4 от 01.01.2026.pdf': 100 });
+  const drawingsDir = fakeDir({ '21.08_2025-7.3-ОВ.pdf': 100 });
+  const manifest = [{ n: 5, name: 'ТЗ по жилым домам', date: '06.08.2026', pages: 292, firstTextPage: 6, textPages: 47, appendices: 38 }];
+  assert.throws(() => uploadsSeed({ manifest, drawingsDir, tzDir }), /ревизии 5/);
+});
+
+test('uploadsHtml: маркер заменён одним объявлением SEED, < экранирован', () => {
+  const template = '<script>\n/*__UPLOADS_DATA__*/\n</script>';
+  const html = uploadsHtml(template, { tz: { name: 'a<b', versions: [] }, sections: [] });
+  const match = /^<script>\nconst SEED = (.*);\n<\/script>$/.exec(html);
+  assert.ok(match, 'маркер заменён одним объявлением SEED');
+  assert.equal(JSON.parse(match[1]).tz.name, 'a<b');
+  assert.ok(!html.includes('<b'));
+});
+
+test('uploadsHtml: шаблон без маркера — ошибка', () => {
+  assert.throws(() => uploadsHtml('<script></script>', {}), new RegExp(UPLOADS_MARKER.replace(/[/*]/g, '\\$&')));
 });

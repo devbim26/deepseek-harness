@@ -56,3 +56,37 @@ export function collectSections(drawingsDir) {
     .map(([code, versions]) => ({ code, versions: versions.sort((a, b) => a.num - b.num) }))
     .sort(byCode);
 }
+
+/** Предзаполненные записи страницы: текущая ревизия ТЗ с реальным PDF и разделы из чертежей. */
+export function uploadsSeed({ manifest, drawingsDir, tzDir }) {
+  if (!Array.isArray(manifest) || !manifest.length) fail('манифест ревизий ТЗ должен быть непустым массивом');
+  const revision = manifest.at(-1);
+  if (!existsSync(tzDir)) fail(`нет каталога ТЗ ${tzDir}`);
+  const tzFile = readdirSync(tzDir).find((name) => name.endsWith('.pdf') && name.includes(`Ревизия ${revision.n}`));
+  if (!tzFile) fail(`в ${tzDir} нет PDF ревизии ${revision.n}`);
+  const info = statSync(resolve(tzDir, tzFile));
+  if (!info.isFile()) fail(`${tzFile} не является обычным файлом`);
+  return {
+    tz: {
+      name: revision.name,
+      versions: [{
+        n: revision.n,
+        file: tzFile,
+        size: info.size,
+        date: revision.date,
+        uploadedAt: `${revision.date} 12:00`,
+        pages: revision.pages,
+        href: `${hrefBase(tzDir)}/${encodeURIComponent(tzFile)}`,
+        seeded: true,
+      }],
+    },
+    sections: collectSections(drawingsDir),
+  };
+}
+
+/** Внедряет seed в шаблон: маркер заменяется одним объявлением SEED. */
+export function uploadsHtml(template, seed) {
+  if (typeof template !== 'string' || !template.includes(UPLOADS_MARKER)) fail(`в шаблоне нет маркера ${UPLOADS_MARKER}`);
+  const json = JSON.stringify(seed).replace(/</g, '\\u003c');
+  return template.replace(UPLOADS_MARKER, () => `const SEED = ${json};`);
+}
