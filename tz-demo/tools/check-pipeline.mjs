@@ -387,7 +387,7 @@ async function main() {
         mkdirSync(promptsDir, { recursive: true });
         const prompt = buildEscalationPrompt({ template, id: record.id, title: record.short, task, answer });
         const path = resolve(promptsDir, `${record.id}-stage2.md`);
-        writeFileSync(path, `${prompt}\n`, 'utf8');
+        writeFileSync(path, prompt, 'utf8');
         records[record.id].escalationPrompt = path;
       }
       writeResults(records, resultsPath);
@@ -407,7 +407,7 @@ async function main() {
       mkdirSync(promptsDir, { recursive: true });
       const prompt = buildEscalationPrompt({ template, id: record.id, title: record.short, task, answer: saved.answer });
       const path = resolve(promptsDir, `${record.id}-stage2.md`);
-      writeFileSync(path, `${prompt}\n`, 'utf8');
+      writeFileSync(path, prompt, 'utf8');
       records[record.id].escalationPrompt = path;
       console.log(`${record.id}: задание для второй сессии, ${prompt.length} символов → ${path}`);
     }
