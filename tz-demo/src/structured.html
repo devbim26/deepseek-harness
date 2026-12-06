@@ -181,6 +181,19 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .verdict-na { background: var(--na-bg); color: var(--na-ink); }
 .verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
 .verdict-nd { background: var(--na-bg); color: var(--na-ink); }
+/* Статус строки: вердикт, дата и время последней проверки, запуск новой проверки с сохранённым текстом задачи. */
+.req-status { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.req-check-time { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.req-run { min-width: 132px; min-height: 26px; padding: 2px 8px; font-size: 12px; }
+/* Идущая проверка: по кнопке бежит волна — виден ход размышления агента. Ширина не меняется при смене подписи. */
+.req-run.is-running { position: relative; overflow: hidden; }
+.req-run.is-running:disabled { border-color: var(--accent); background: var(--accent); color: #fff; opacity: 1; cursor: progress; }
+.req-run.is-running::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, .28) 30%, rgba(255, 255, 255, .85) 50%, rgba(255, 255, 255, .28) 70%, transparent 100%); pointer-events: none; transform: translateX(-100%); animation: req-run-wave 1.3s linear infinite; }
+@keyframes req-run-wave { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.req-run-note { max-width: 180px; color: var(--ink-3); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.req-run-note.is-running { color: var(--accent-strong); }
+.req-run-note.is-ok { color: var(--pass-ink); }
+.req-run-note.is-error { color: var(--fail-ink); }
 .req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
 .req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 .req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
@@ -241,6 +254,32 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .report-content dt { color: var(--ink-3); font-size: 12px; }
 .report-content dd { margin: 0; overflow-wrap: anywhere; }
 .report-content dl { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2) var(--s3); margin: 0; }
+/* Задача агенту: окно шире отчёта — текст задачи, собранный промпт и кнопки помещаются без тесной прокрутки. */
+.prompt-dialog { width: min(900px, calc(100vw - 32px)); }
+.prompt-dialog[open] { display: flex; flex-direction: column; }
+.prompt-body { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
+.prompt-context { display: grid; gap: var(--s2); color: var(--ink-2); font-size: 13px; line-height: 1.55; }
+.prompt-context p { margin: 0; overflow-wrap: anywhere; }
+.prompt-context small, .prompt-field span { display: block; color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.prompt-context blockquote { margin: 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--accent); background: var(--surface); color: var(--ink); font-size: 14px; }
+.prompt-field { display: grid; flex: 1 1 auto; grid-template-rows: auto minmax(140px, 1fr); gap: var(--s1); min-height: 140px; }
+.prompt-field textarea { width: 100%; height: 100%; min-height: 0; padding: var(--s3); resize: vertical; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 13px/1.55 var(--mono); }
+.prompt-field textarea:disabled { color: var(--ink-3); background: var(--bg); }
+.prompt-count { margin: 0; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.prompt-count.is-over { color: var(--fail-ink); font-weight: 500; }
+.prompt-preview { flex: 1 1 auto; min-height: 120px; margin: 0; padding: var(--s3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-preview-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); margin: 0; color: var(--ink-3); font-size: 12px; }
+/* Просмотр собранного промпта: место в ТЗ и правило повторяются в его первых строках, поле задачи уступает высоту. */
+.prompt-dialog.has-preview .prompt-context { display: none; }
+.prompt-dialog.has-preview .prompt-field { flex: 0 0 auto; grid-template-rows: auto auto; min-height: 0; }
+.prompt-dialog.has-preview .prompt-field textarea { height: 120px; }
+.prompt-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); padding: var(--s3) var(--s5); border-top: 1px solid var(--line); background: var(--surface); }
+.prompt-actions-start, .prompt-actions-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.prompt-actions .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.prompt-status { min-height: 18px; margin: 0; color: var(--ink-3); font-size: 12px; }
+.prompt-status.is-ok { color: var(--pass-ink); }
+.prompt-status.is-error { color: var(--fail-ink); }
+.prompt-status.is-running { color: var(--accent-strong); }
 .empty-state { padding: 48px var(--s5); text-align: center; }
 .empty-state b { display: block; margin-bottom: var(--s2); font-size: 18px; font-weight: 500; }
 .empty-state span { display: block; margin-bottom: var(--s4); color: var(--ink-3); }
@@ -254,6 +293,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .req-row:hover { background: var(--bg); }
   .requirement.is-open > .req-row { background: var(--accent-tint); }
   .req-toggle:hover { color: var(--accent-strong); }
+  .req-gear:hover { color: var(--accent-strong); }
   .req-trash:hover { color: var(--warn); }
   .tree-row:hover { background: var(--bg); }
   .split:hover::before { width: 4px; background: var(--accent); opacity: 1; }
@@ -265,6 +305,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .req-toggle svg { transition: none; }
+  .req-run.is-running::after { animation: none; opacity: 0; }
   .chapter-card, .chapter-details { transition: none; }
 }
 @media (pointer: coarse) { .search input { font-size: 16px; } }
@@ -299,7 +340,8 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .doc-children { margin-left: 0; }
   .req-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s1) var(--s2); padding: var(--s3); }
   .req-main { grid-column: 1; grid-row: 1; }
-  .req-row .verdict { grid-column: 2; grid-row: 1; align-self: start; }
+  .req-status { grid-column: 2; grid-row: 1; align-items: flex-end; align-self: start; }
+  .req-run-note { max-width: 160px; text-align: right; }
   .req-fact { grid-column: 1 / -1; grid-row: 2; }
   .req-actions { grid-column: 2; grid-row: 3; justify-self: end; }
   .req-detail { padding: var(--s3); }
@@ -308,6 +350,11 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .req-toolbar-end .btn { flex: 1 1 160px; }
   .report-content dl { grid-template-columns: minmax(0, 1fr); gap: 0 var(--s2); }
   .report-content dd { margin-bottom: var(--s2); }
+  .prompt-body { padding: var(--s3) var(--s4); }
+  .prompt-actions { padding: var(--s3) var(--s4); }
+  .prompt-actions-start, .prompt-actions-end { width: 100%; }
+  .prompt-actions-end .btn, .prompt-actions-start .btn { flex: 1 1 150px; }
+  .prompt-dialog.has-preview .prompt-field textarea { height: 96px; }
   /* На узком экране у кнопки PDF-отчёта остаётся название: имя файла уводит её во вторую строку. */
   .md-file-name { display: none; }
 }
@@ -382,6 +429,27 @@ a.brand { text-decoration: none; }
 <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
   <div class="report-head"><h2 id="report-title">Отчёт проверки</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
   <div class="report-body report-content" id="report-body"></div>
+</dialog>
+<dialog class="report-dialog prompt-dialog" id="prompt-dialog" aria-labelledby="prompt-title">
+  <div class="report-head"><h2 id="prompt-title">Задача агенту</h2><button type="button" class="btn btn-sm" data-action="close-prompt">Закрыть</button></div>
+  <div class="prompt-body">
+    <div class="prompt-context" id="prompt-context"></div>
+    <label class="prompt-field"><span>Текст задачи агенту</span><textarea id="prompt-task-text" rows="10" spellcheck="false"></textarea></label>
+    <p class="prompt-count" id="prompt-count"></p>
+    <p class="prompt-preview-note" id="prompt-preview-note" hidden><span>Собранный промпт — только просмотр. Правится текст задачи выше.</span><button type="button" class="btn btn-sm" data-action="prompt-edit">Править текст задачи</button></p>
+    <pre class="prompt-preview" id="prompt-preview" hidden></pre>
+    <p class="prompt-status" id="prompt-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="prompt-actions">
+    <span class="prompt-actions-start">
+      <button type="button" class="btn btn-sm" data-action="prompt-typical">Типовая</button>
+      <button type="button" class="btn btn-sm" data-action="prompt-preview-toggle" aria-pressed="false">Что уйдёт агенту</button>
+    </span>
+    <span class="prompt-actions-end">
+      <button type="button" class="btn btn-sm" data-action="prompt-revert" id="prompt-revert" hidden>Отменить правки</button>
+      <button type="button" class="btn btn-sm btn-primary" data-action="prompt-save" id="prompt-save">Сохранить</button>
+    </span>
+  </div>
 </dialog>
 <script>
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
@@ -459,6 +527,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
   setInterval(pollPageState, PAGE_POLL_MS);
   const CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
+  const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
@@ -836,6 +905,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const result = record.result;
     const status = statusOf(record);
     const resultId = `result-${record.id}`;
+    // Дата и время последней проверки записи; у результата без времени — прочерк.
+    const checkedMs = result?.checkedAt ? Date.parse(result.checkedAt) : 0;
+    const checkedText = checkedMs ? stampText(checkedMs) : '—';
+    const checkedTitle = checkedMs ? 'Дата и время последней проверки' : 'Дата последней проверки не сохранена';
     return `<article class="requirement" id="${esc(recordAnchor(record))}" data-record="${esc(record.id)}">
       <div class="req-row">
         <span class="req-main">
@@ -844,8 +917,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
           <span class="req-sub" title="${esc(result?.evidence ?? '')}">${result ? esc(result.evidence) : `${esc(SEVERITY[record.severity])} · ${esc(record.domain)} · п. ${esc(record.section)} · стр. ${record.page}`}${record.approval ? ' · <span class="tag approval">Требует согласования</span>' : ''}</span>
         </span>
         <span class="req-fact" title="${esc(result ? result.fact : status.text)}">${esc(result ? result.fact : status.text)}</span>
-        <span class="verdict verdict-${status.tone}">${status.label}</span>
+        <span class="req-status">
+          <span class="verdict verdict-${status.tone}">${status.label}</span>
+          <span class="req-check-time" title="${esc(checkedTitle)}">${esc(checkedText)}</span>
+          <button type="button" class="btn btn-sm btn-primary req-run" data-action="run-task" data-id="${esc(record.id)}" title="Запустить новую проверку с сохранённым текстом задачи">Запустить проверку</button>
+          <span class="req-run-note" data-run-note="${esc(record.id)}" role="status" aria-live="polite"></span>
+        </span>
         <span class="req-actions">
+          <button type="button" class="req-icon req-gear" data-action="show-prompt" data-id="${esc(record.id)}" aria-label="Задача агенту ${esc(record.id)}: ${esc(record.short)}" title="Задача агенту: прочитать, сохранить, запустить проверку">${GEAR_ICON}</button>
           <button type="button" class="req-icon req-trash" data-action="remove" data-id="${esc(record.id)}" aria-label="Скрыть требование ${esc(record.id)} до сброса" title="Скрыть требование до сброса">${TRASH_ICON}</button>
           <button type="button" class="req-toggle" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" aria-label="${result ? 'Результат' : 'Состояние'} проверки ${esc(record.id)}: ${esc(record.short)}" title="Показать состояние или сохранённый результат проверки">${CHEVRON_ICON}</button>
         </span>
@@ -1210,6 +1289,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
     renderOutline();
     applyFilters();
+    syncRunButtons();
     syncChapterCards();
     $('#chapter-live').textContent = `${part.short}. ${part.topic}. ${summaryText(chapter.stats)}`;
   }
@@ -1374,6 +1454,378 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
+  /* ---------- Задача агенту: чтение, сохранение, новая проверка ---------- */
+
+  // Задачи читаются из data/agent-tasks.md сервером демо: текст задачи правится и сохраняется,
+  // собранный промпт уходит заданием на сайт NW, а завершённый ответ обновляет результат записи.
+  const JOB_POLL_MS = 2000;
+  const JOB_PHASE_TEXT = { queued: 'Задание в очереди…', sent: 'Задание отправлено на сайт NW…', running: 'Агент проверяет документацию…' };
+  const tasksState = { status: 'loading', message: '', data: null };
+  const settingsState = { status: 'loading', message: '', agentId: '' };
+  const taskDrafts = new Map();
+  let promptRecord = null;
+  let promptKey = '';
+  let promptPreviewOpen = false;
+  let promptSaving = false;
+  // Запись, проверка которой идёт: её статус обновляется, другой записи — нет.
+  let promptRunning = '';
+
+  const readJson = async (response) => {
+    try {
+      return await response.json();
+    } catch (error) {
+      return null; // причина отказа — в коде ответа; тело страницы ошибки не разбирается
+    }
+  };
+  const taskOf = (id) => tasksState.data?.tasks[id] ?? null;
+  const savedTaskText = (id) => taskOf(id)?.text ?? '';
+  const fmtCount = (n) => n.toLocaleString('ru-RU');
+
+  // Промпт, который уходит агенту: адрес записи в ТЗ, объект, требование, материалы, текст задачи и общая инструкция.
+  function promptOf(record, taskText = '') {
+    if (!record || !taskText.trim()) return '';
+    const part = CHAPTER_BY_ID.get(RECORD_OWNER.get(record.id))?.part;
+    const materials = DATA.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    return [
+      `Задача: ${record.id} · ${record.short}`,
+      `Объект: ${DATA.object?.quarter ?? '?'}, дом ${DATA.object?.house ?? '?'}`,
+      `Требование ТЗ (${part?.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`,
+      `Правило: ${record.rule}`,
+      `Материалы: ${record.domain} — ${materials}`,
+      '',
+      taskText.trim(),
+      '',
+      'Общая инструкция:',
+      tasksState.data?.common ?? '',
+    ].join('\n');
+  }
+
+  async function loadTasks() {
+    tasksState.status = 'loading';
+    try {
+      const response = await fetch('/api/agent-tasks', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !body?.tasks) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      tasksState.status = 'ready';
+      tasksState.message = '';
+      tasksState.data = body;
+    } catch (error) {
+      tasksState.status = 'error';
+      tasksState.message = error instanceof TypeError ? 'сервер демо не отвечает — откройте демо через TZ2.bat' : error.message;
+      tasksState.data = null;
+    }
+    // Пока шёл запрос, окно задачи могло открыться: поле получает сохранённый текст без правок.
+    if ($('#prompt-dialog').open && promptKey && !taskDrafts.has(promptKey)) {
+      $('#prompt-task-text').value = savedTaskText(promptKey);
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+    syncRunButtons();
+  }
+
+  async function loadSettings() {
+    settingsState.status = 'loading';
+    try {
+      const response = await fetch('/api/agent-settings', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      settingsState.status = 'ready';
+      settingsState.agentId = typeof body?.agentId === 'string' ? body.agentId : '';
+      settingsState.message = '';
+    } catch (error) {
+      settingsState.status = 'error';
+      settingsState.message = error instanceof TypeError ? 'сервер демо не отвечает' : error.message;
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+    syncRunButtons();
+  }
+
+  function setPromptStatus(message, tone = '') {
+    const node = $('#prompt-status');
+    node.textContent = message;
+    node.className = `prompt-status${tone ? ` is-${tone}` : ''}`;
+  }
+
+  // Строка «источник задачи» в окне: типовая или своя задача и путь файла задач.
+  function updatePromptSource() {
+    const node = $('#prompt-source');
+    if (!node) return;
+    if (tasksState.status === 'loading') node.textContent = 'задачи загружаются…';
+    else if (tasksState.status === 'error') node.textContent = `недоступны: ${tasksState.message}`;
+    else node.textContent = taskOf(promptKey) ? `${taskOf(promptKey).typical ? 'типовая' : 'своя'} · ${tasksState.data.file}` : 'задача не составлена';
+  }
+
+  // Причина, по которой проверку записи запустить нельзя; пустая строка — можно.
+  function runBlockReasonFor(record, text) {
+    if (!record) return 'Запись не найдена';
+    if (promptRunning === record.id) return 'Проверка этой записи уже идёт';
+    if (promptRunning) return `Идёт проверка записи ${promptRunning} — дождитесь ответа`;
+    if (tasksState.status === 'loading') return 'Задачи агенту загружаются';
+    if (tasksState.status === 'error') return `Задачи агенту недоступны: ${tasksState.message}`;
+    const draft = taskDrafts.get(record.id);
+    if (draft !== undefined && draft !== savedTaskText(record.id)) return 'Есть несохранённая правка задачи — сохраните её в окне задачи';
+    if (!taskOf(record.id)) return 'Задача агенту не составлена';
+    if (!text.trim()) return 'Текст задачи пуст';
+    const { limits } = tasksState.data;
+    if (text.trim().length > limits.task) return 'Текст задачи длиннее предела';
+    if (promptOf(record, text).length > limits.prompt) return 'Собранный промпт длиннее предела';
+    if (settingsState.status === 'loading') return 'Настройка агента загружается';
+    if (settingsState.status === 'error') return `Настройка агента недоступна: ${settingsState.message}`;
+    if (!settingsState.agentId) return 'Агент проверки не выбран';
+    if (!DATA.object?.quarter || !DATA.object?.house) return 'Страница не привязана к кварталу и дому — пересоберите демо';
+    return '';
+  }
+
+  // Кнопки запуска в строках требований: причина выключения та же, что у окна задачи; у идущей записи меняется подпись.
+  function syncRunButtons() {
+    for (const button of document.querySelectorAll('[data-action="run-task"]')) {
+      const record = records.find((item) => item.id === button.dataset.id);
+      if (!record) continue;
+      const running = promptRunning === record.id;
+      const reason = runBlockReasonFor(record, savedTaskText(record.id));
+      button.disabled = Boolean(reason);
+      button.title = reason || 'Запустить новую проверку с сохранённым текстом задачи';
+      button.textContent = running ? 'Проверка идёт…' : 'Запустить проверку';
+      button.classList.toggle('is-running', running);
+      button.setAttribute('aria-busy', String(running));
+    }
+  }
+
+  // Строка состояния под кнопкой запуска: ход проверки, отказ или итог.
+  function reportRow(record, message, tone = '') {
+    const note = document.querySelector(`[data-run-note="${CSS.escape(record.id)}"]`);
+    if (!note) return;
+    note.textContent = message;
+    note.className = `req-run-note${tone ? ` is-${tone}` : ''}`;
+  }
+
+  function updatePromptState() {
+    const field = $('#prompt-task-text');
+    if (!field) return;
+    const text = field.value;
+    const ready = tasksState.status === 'ready';
+    const dirty = ready && text !== savedTaskText(promptKey);
+    const prompt = ready ? promptOf(promptRecord, text) : '';
+    const limits = tasksState.data?.limits;
+    const overTask = limits ? text.trim().length > limits.task : false;
+    const overPrompt = limits ? prompt.length > limits.prompt : false;
+    const count = $('#prompt-count');
+    count.textContent = limits
+      ? `Текст задачи: ${fmtCount(text.trim().length)} / ${fmtCount(limits.task)} · собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`
+      : 'Пределы длины станут известны после загрузки задач';
+    count.classList.toggle('is-over', Boolean(limits) && (overTask || overPrompt));
+    const editable = ready && !promptSaving;
+    field.disabled = !editable;
+    $('#prompt-save').disabled = !editable || !dirty || !text.trim() || overTask || overPrompt;
+    $('#prompt-revert').hidden = !dirty;
+    updatePromptSource();
+    const preview = $('#prompt-preview');
+    if (!preview.hidden) preview.textContent = prompt;
+  }
+
+  // Текст в поле — правка записи: живёт в памяти до сохранения или отмены.
+  function setPromptDraft(text) {
+    if (text === savedTaskText(promptKey)) taskDrafts.delete(promptKey);
+    else taskDrafts.set(promptKey, text);
+    setPromptStatus('');
+    updatePromptState();
+    syncRunButtons();
+  }
+
+  function setPromptField(text) {
+    $('#prompt-task-text').value = text;
+    setPromptDraft(text);
+  }
+
+  // Просмотр собранного промпта: текст задачи уступает место, подсказка объясняет, что править нужно поле выше.
+  function setPromptPreview(open) {
+    promptPreviewOpen = open;
+    $('#prompt-dialog [data-action="prompt-preview-toggle"]').setAttribute('aria-pressed', String(open));
+    $('#prompt-preview').hidden = !open;
+    $('#prompt-preview-note').hidden = !open;
+    $('#prompt-dialog').classList.toggle('has-preview', open);
+    updatePromptState();
+  }
+
+  // Окно задачи записи: место в ТЗ, требование и правило, текст задачи, собранный промпт и действия.
+  function openPrompt(record) {
+    promptRecord = record;
+    promptKey = record.id;
+    $('#prompt-title').textContent = `Задача агенту · ${record.id}`;
+    const chapter = CHAPTER_BY_ID.get(RECORD_OWNER.get(record.id));
+    $('#prompt-context').innerHTML = `
+      <p><small>Место в ТЗ</small>${esc(chapter?.part.short ?? '')}. ${esc(chapter?.part.topic ?? '')} · п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</p>
+      <p><small>Требование</small></p>
+      <blockquote>«${esc(record.quote)}»</blockquote>
+      <p><small>Правило</small><code>${esc(record.rule)}</code></p>
+      <p><small>Источник задачи</small><span id="prompt-source"></span></p>`;
+    $('#prompt-task-text').value = taskDrafts.has(record.id) ? taskDrafts.get(record.id) : savedTaskText(record.id);
+    setPromptPreview(false);
+    $('.prompt-body').scrollTop = 0;
+    setPromptStatus(promptRunning === record.id ? 'Проверка этой записи уже идёт — дождитесь ответа' : promptRunning ? `Идёт проверка записи ${promptRunning} — дождитесь ответа` : '', promptRunning ? 'running' : '');
+    updatePromptState();
+    if (tasksState.status === 'error') setPromptStatus(`Задачи агенту недоступны: ${tasksState.message}`, 'error');
+    $('#prompt-dialog').showModal();
+    // Курсор сразу в поле задачи: видно, где править текст; начало правки — в конце текста.
+    const field = $('#prompt-task-text');
+    if (!field.disabled) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }
+
+  // «Типовая»: заменяет текст в поле типовым текстом записи с сервера; правка остаётся несохранённой.
+  async function insertTypicalTask() {
+    if (promptSaving) return;
+    try {
+      const response = await fetch(`/api/agent-tasks/typical/${encodeURIComponent(promptKey)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      if ($('#prompt-dialog').open && promptKey) setPromptField(body.text);
+    } catch (error) {
+      setPromptStatus(`Типовая задача не получена: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+    }
+  }
+
+  // Сохранение текста задачи: версия файла сверяется сервером, ответ целиком заменяет задачи страницы.
+  async function savePromptTask() {
+    if (promptSaving || tasksState.status !== 'ready') return false;
+    const field = $('#prompt-task-text');
+    const id = promptKey;
+    const sent = field.value;
+    promptSaving = true;
+    updatePromptState();
+    setPromptStatus('Сохранение…', 'running');
+    let status = 0;
+    try {
+      const response = await fetch(`/api/agent-tasks/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: sent, version: tasksState.data.version }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      tasksState.data = body;
+      // Черновик снят, только если с момента отправки он не менялся.
+      if (taskDrafts.get(id) === sent) taskDrafts.delete(id);
+      promptSaving = false;
+      // Пока шёл запрос, окно могло перейти к другой записи: поле и статус принадлежат только своей.
+      if (promptKey === id) field.value = savedTaskText(id);
+      updatePromptState();
+      syncRunButtons();
+      if (promptKey === id && $('#prompt-dialog').open) setPromptStatus('Сохранено в agent-tasks.md', 'ok');
+      return true;
+    } catch (error) {
+      promptSaving = false;
+      updatePromptState();
+      if (promptKey === id && $('#prompt-dialog').open) {
+        setPromptStatus(status === 409 ? 'Файл изменён вне окна — перезагрузите страницу' : `Не сохранено: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  // Пересборка страниц после ответа агента: надзорник встраивает новый результат, вкладка перезагрузится
+  // сама по опросу /api/page-state.
+  async function rebuildPages() {
+    try {
+      await fetch('/api/restart', { method: 'POST', cache: 'no-store' });
+    } catch (error) {
+      // Сервер без надзорника: новый результат появится после пересборки вручную.
+      void error;
+    }
+  }
+
+  // Опрос задания до терминальной фазы: report — строка состояния записи в строке требования.
+  async function followJob(jobId, report) {
+    for (;;) {
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
+      const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      const job = body.jobs.find((item) => item.id === jobId);
+      if (!job) continue;
+      if (JOB_PHASE_TEXT[job.phase]) {
+        report(JOB_PHASE_TEXT[job.phase], 'running');
+      } else if (job.phase === 'done') {
+        const result = job.recordUpdated
+          ? `Проверка завершена · результат записи обновлён${job.updateNote ? ` (${job.updateNote})` : ''}`
+          : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`;
+        report(`${result} · страницы пересобираются…`, job.recordUpdated ? 'ok' : 'error');
+        await rebuildPages();
+        return;
+      } else if (job.phase === 'failed') {
+        report(`Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
+        return;
+      }
+    }
+  }
+
+  // Новая проверка записи: собранный из сохранённого текста задачи промпт уходит заданием серверу демо.
+  async function startJobFor(record, report) {
+    promptRunning = record.id;
+    syncRunButtons();
+    report('Запускаю проверку…', 'running');
+    let jobId;
+    try {
+      const response = await fetch('/api/nw/jobs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: DATA.object.quarter, house: DATA.object.house }),
+      });
+      const body = await readJson(response);
+      if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      jobId = body.job.id;
+    } catch (error) {
+      promptRunning = '';
+      syncRunButtons();
+      report(`Проверка не запустилась: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+      return;
+    }
+    try {
+      await followJob(jobId, report);
+    } catch (error) {
+      // Задание продолжает жить на сервере; страница обновит результат после пересборки.
+      report(`Опрос проверки прерван: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+    }
+    promptRunning = '';
+    syncRunButtons();
+  }
+
+  // Кнопка «Запустить проверку» строки: причина отказа видна там же, где ход проверки.
+  async function startRowCheck(record) {
+    const reason = runBlockReasonFor(record, savedTaskText(record.id));
+    if (reason) {
+      reportRow(record, reason, 'error');
+      return;
+    }
+    await startJobFor(record, (message, tone) => reportRow(record, message, tone));
+  }
+
+  $('#prompt-dialog').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]');
+    if (!action) {
+      if (event.target === event.currentTarget) event.currentTarget.close();
+      return;
+    }
+    const name = action.dataset.action;
+    if (name === 'close-prompt') $('#prompt-dialog').close();
+    else if (name === 'prompt-typical') insertTypicalTask();
+    else if (name === 'prompt-preview-toggle') setPromptPreview(!promptPreviewOpen);
+    else if (name === 'prompt-edit') {
+      setPromptPreview(false);
+      const field = $('#prompt-task-text');
+      if (!field.disabled) {
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      }
+    } else if (name === 'prompt-revert') setPromptField(savedTaskText(promptKey));
+    else if (name === 'prompt-save') savePromptTask();
+  });
+  $('#prompt-dialog').addEventListener('input', (event) => {
+    if (event.target.id === 'prompt-task-text') setPromptDraft(event.target.value);
+  });
+
   // Раскрытие строки повторяет строку проверки из «Итогов»: шеврон и клик по строке
   // показывают и прячут состояние или сохранённый результат проверки.
   function setDetailOpen(card, open) {
@@ -1409,6 +1861,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
     if (action.dataset.action === 'close-report') {
       $('#report-dialog').close();
+      return;
+    }
+    if (action.dataset.action === 'show-prompt') {
+      const item = records.find((entry) => entry.id === action.dataset.id);
+      if (item) openPrompt(item);
+      return;
+    }
+    if (action.dataset.action === 'run-task') {
+      const item = records.find((entry) => entry.id === action.dataset.id);
+      if (item) startRowCheck(item);
       return;
     }
     const card = action.closest('.requirement');
@@ -1491,6 +1953,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   initChapterSlider();
   loadChapter(DATA.defaultPart);
   syncHash();
+  void loadTasks();
+  void loadSettings();
   window.addEventListener('resize', positionChapterArrows);
   // Ссылка на пункт другой главы открывает её слайд после раскладки: до неё ширина полосы ещё нулевая.
   window.addEventListener('load', () => {

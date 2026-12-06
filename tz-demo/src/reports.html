@@ -934,7 +934,7 @@ a.brand { text-decoration: none; }
             reportPath: job.reportPath, reportName: job.reportName,
           });
           finish('done', job.recordUpdated
-            ? 'Анализ завершён · запись обновлена'
+            ? `Анализ завершён · запись обновлена${job.updateNote ? ` (${job.updateNote})` : ''}`
             : `Анализ завершён · запись не обновлена${job.updateNote ? `: ${job.updateNote}` : ''}`);
           // Строка получает время анализа; пересборка встраивает его в обе вкладки, они подтянут её опросом.
           markAnalysedRow(recordId, Date.now());

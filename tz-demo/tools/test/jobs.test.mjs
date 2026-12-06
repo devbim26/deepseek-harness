@@ -176,27 +176,57 @@ test('результат: итог-блок обновляет запись и �
   assert.doesNotMatch(job.answer, /```json|"verdict"/);
   assert.match(job.answer, /Ширина прохода 1,8 м подтверждена, порог не закрыт/);
   const results = JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8'));
-  assert.deepEqual(results, [{
+  assert.equal(results.length, 1);
+  const [result] = results;
+  assert.ok(Number.isFinite(Date.parse(result.checkedAt)), 'время проверки записано');
+  const { checkedAt, ...rest } = result;
+  assert.deepEqual(rest, {
     id: 'ТЗ5-0001', verdict: 'partial', fact: 'Ширина прохода 1,8 м подтверждена',
     evidence: '7.3-АР · лист 7', note: 'Порог не закрыт; запрошен размерный узел.',
     jobId: 'run-test-1', answer: job.answer, crops: [],
-  }]);
+  });
   // Тот же ответ видит страница «Итоги»: технического блока в нём нет.
   const saved = JSON.parse(readFileSync(join(dir, 'analyses.json'), 'utf8'));
   assert.equal(saved['ТЗ5-0001'].answer, job.answer);
 });
 
-test('результат: без итог-блока запись не меняется, причина видна в статусе', async (t) => {
+test('результат: без вердикта запись не меняется, причина видна в статусе', async (t) => {
   const nw = await startFakeNw(t);
   const { call, dir } = await startDemo(t, nw.base);
   const previous = [{ id: 'ТЗ5-0001', verdict: 'fail', fact: 'Старый факт', evidence: '7.3-АР · лист 1', note: '', jobId: 'run-old', answer: 'Старый ответ', crops: [] }];
   writeFileSync(join(dir, 'structured-results.json'), `${JSON.stringify(previous, null, 2)}\n`);
+  nw.state.runResult = { answer: 'Просто текст без вердикта.' };
   await call('POST', '/api/nw/jobs', TASK);
   assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
   const job = jobOf(await jobsOf(call), 'ТЗ5-0001');
   assert.equal(job.recordUpdated, false);
-  assert.match(job.updateNote, /итог-блока/);
+  assert.match(job.updateNote, /вердикт не распознан/);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8')), previous);
+});
+
+test('результат: ответ без итог-блока собирает поля из текста', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  nw.state.runResult = {
+    answer: [
+      '**Итог: отклонение.** Проверены высоты потолков и проёмов МОП по АР дома 7.3.',
+      '',
+      '- Лист 94: потолки двух тамбуров — 2,480 м, ниже требования на 20 мм.',
+      '- Лист 17: проём П3 — 2,100 м от чистого пола, ниже требования на 400 мм.',
+      '- Высоты под всеми балками с окончательной отделкой не подтверждены; нужны дополнительные разрезы и узлы.',
+    ].join('\n'),
+  };
+  await call('POST', '/api/nw/jobs', TASK);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  const job = jobOf(await jobsOf(call), 'ТЗ5-0001');
+  assert.equal(job.recordUpdated, true);
+  assert.match(job.updateNote, /поля собраны из ответа/);
+  const results = JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8'));
+  assert.equal(results[0].verdict, 'fail');
+  assert.equal(results[0].fact, 'Лист 94: потолки двух тамбуров — 2,480 м, ниже требования на 20 мм.');
+  assert.equal(results[0].evidence, 'Лист 94; Лист 17');
+  assert.match(results[0].note, /нужны дополнительные разрезы/);
+  assert.equal(results[0].answer, job.answer);
 });
 
 test('результат: у ненастроенной записи результат не обновляется', async (t) => {

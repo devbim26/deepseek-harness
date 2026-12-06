@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resultFromAnswer, updateStructuredResult } from '../structured-update.mjs';
+import { fallbackResultFromAnswer, resultFromAnswer, updateStructuredResult } from '../structured-update.mjs';
 
 const block = (body) => ['**Вердикт: соответствует частично.** Факт найден.', '', 'Запросить: узел.', '', '```json', body, '```'].join('\n');
 const RESULT = '{"verdict":"соответствует частично","fact":"Ширина 1,8 м","evidence":"7.3-АР · лист 7","note":"Нужен узел порога."}';
@@ -73,6 +73,26 @@ test('итог-блок: битый JSON и пустые поля отклоня
 
 test('итог-блок: ответ без текста, кроме блока, отклоняется', () => {
   assert.throws(() => resultFromAnswer(['```json', RESULT, '```'].join('\n')), /нет текста, кроме итог-блока/);
+});
+
+test('ответ без блока: поля собираются из текста агента', () => {
+  const answer = [
+    '**Итог: отклонение.** Проверены высоты потолков и проёмов МОП по АР дома 7.3.',
+    '',
+    '- Лист 94: потолки двух тамбуров — 2,480 м, ниже требования на 20 мм.',
+    '- Лист 17: проём П3 — 2,100 м от чистого пола, ниже требования на 400 мм.',
+    '- Высоты под всеми балками с окончательной отделкой не подтверждены; нужны дополнительные разрезы и узлы.',
+  ].join('\n');
+  const parsed = fallbackResultFromAnswer(answer);
+  assert.equal(parsed.verdict, 'fail');
+  assert.equal(parsed.fact, 'Лист 94: потолки двух тамбуров — 2,480 м, ниже требования на 20 мм.');
+  assert.equal(parsed.evidence, 'Лист 94; Лист 17');
+  assert.match(parsed.note, /нужны дополнительные разрезы/);
+  assert.equal(parsed.answer, answer);
+});
+
+test('ответ без блока: без вердикта результат не собирается', () => {
+  assert.throws(() => fallbackResultFromAnswer('Проверка выполнена, см. отчёт.'), /вердикт не распознан/);
 });
 
 test('результат записи: файл создаётся, запись добавляется и заменяется', () => {

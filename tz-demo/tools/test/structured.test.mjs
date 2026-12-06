@@ -5,7 +5,7 @@ import { STRUCTURED_MARKER, STRUCTURED_PART, structuredHtml } from '../structure
 const TEMPLATE = '<script>\n/*__STRUCTURED_DATA__*/\n</script>';
 const MANIFEST = { n: 5, name: 'ТЗ по жилым домам', date: '06.08.2026', pages: 292, firstTextPage: 6, textPages: 47, appendices: 38 };
 const FIELDS = ['id', 'section', 'title', 'page', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote'];
-const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'answer', 'crops'];
+const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops'];
 const RESULT_ID = 'ТЗ5-0116';
 const SECOND_PART = 'R3-2';
 const SECOND_ID = 'ТЗ5-0900';
@@ -40,6 +40,7 @@ function makeResult(overrides = {}) {
     evidence: 'АР · лист 14',
     note: '',
     jobId: 'job-1',
+    checkedAt: '2026-12-06T16:15:04.828Z',
     answer: 'Соответствует частично',
     crops: [],
     ...overrides,
@@ -230,6 +231,8 @@ const invalidResultCases = [
   ['дубликат результата', () => ({ configuredIds: [RESULT_ID], results: [makeResult(), makeResult()] }), /ТЗ5-0116.*повтор/],
   ['неизвестный вердикт', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ verdict: 'other' })] }), /ТЗ5-0116.*verdict/],
   ['нетекстовый note', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ note: null })] }), /ТЗ5-0116.*note/],
+  ['нетекстовое время проверки', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ checkedAt: 5 })] }), /ТЗ5-0116.*checkedAt/],
+  ['время проверки не дата', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ checkedAt: 'вчера' })] }), /ТЗ5-0116.*checkedAt/],
   ['crops не массив', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ crops: null })] }), /ТЗ5-0116.*crops/],
   ['кроп не объект', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ crops: [null] })] }), /ТЗ5-0116.*crops\[0\]/],
   ['не-data-URL кроп', () => ({ configuredIds: [RESULT_ID], results: [makeResult({ crops: [{ caption: 'План', source: 'АР', image: 'crop.png' }] })] }), /ТЗ5-0116.*crops\[0\]\.image/],

@@ -25,6 +25,7 @@ const UPLOADS_TEMPLATE = resolve(DEMO, 'src', 'uploads.html');
 const UPLOADS_OUTPUT = resolve(DEMO, 'TZ-uploads.html');
 const RAW_DOCS = resolve(ROOT, 'NW_documents_raw');
 const RUNS = resolve(DEMO, 'runs');
+const ANALYSES_PATH = resolve(DEMO, 'data', 'analyses.json');
 const MARKER = '/*__DATA__*/';
 const VERDICTS = Object.freeze(['pass', 'fail', 'na']);
 const fail = (message) => {
@@ -297,14 +298,43 @@ const payload = { tzRevisions: manifest, revisions, buildings };
 const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 writeFileSync(OUTPUT, template.replace(MARKER, () => `const DATA = ${json};`));
 const configuredIds = [...readTasks().tasks.keys()];
-const results = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));
+const storedResults = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));
+
+// Дата и время последней проверки: новый результат несёт checkedAt; у старых записей время берётся
+// из сохранённого анализа той же записи (data/analyses.json, пишется сервером демо при завершении задания).
+const analyses = existsSync(ANALYSES_PATH) ? readJson(ANALYSES_PATH, 'analyses.json') : {};
+if (analyses === null || typeof analyses !== 'object' || Array.isArray(analyses)) fail('analyses.json: ожидался объект «id → анализ»');
+const checkedAtOf = (id) => {
+  const doneAt = analyses[id]?.doneAt;
+  return typeof doneAt === 'string' && Number.isFinite(Date.parse(doneAt)) ? doneAt : '';
+};
+const results = storedResults.map((result) => ({ ...result, checkedAt: result.checkedAt || checkedAtOf(result.id) }));
+
+// Комплекты дома по домену для строки «Материалы» промпта страницы глав: «выпуск (100 л.), изм. 1 (56 л.)»;
+// у домена из нескольких марок каждая начинается своей маркой — как в промпте рабочего демо.
+function houseMaterials(house) {
+  const byDomain = new Map();
+  for (const section of house.sections) {
+    if (!section.domain) continue;
+    if (!byDomain.has(section.domain)) byDomain.set(section.domain, []);
+    byDomain.get(section.domain).push({ mark: section.mark, files: section.files.map((file) => `${file.label} (${file.sheets} л.)`).join(', ') });
+  }
+  return Object.fromEntries([...byDomain].map(([domain, sections]) => [domain, sections.length > 1
+    ? sections.map((section) => `${section.mark}: ${section.files}`).join('; ')
+    : sections[0].files]));
+}
+const promptHouse = buildings[0].houses[0];
 let structuredDocument;
 let reportsDocument;
 let uploadsDocument;
 let uploadsSeedData;
 let reportInputs;
 try {
-  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), { configuredIds, results });
+  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), {
+    configuredIds, results,
+    object: { quarter: buildings[0].name, house: promptHouse.name },
+    materials: houseMaterials(promptHouse),
+  });
   reportInputs = visibleRuns(collectReports());
   const partTopics = new Map(current.parts.map((part) => [part.id, part.topic]));
   const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({

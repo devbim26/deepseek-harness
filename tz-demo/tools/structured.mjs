@@ -4,7 +4,7 @@ export const STRUCTURED_MARKER = '/*__STRUCTURED_DATA__*/';
 
 const CHAPTER_SHORT = /^Глава \d+$/;
 const FIELDS = ['id', 'section', 'title', 'page', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote'];
-const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'answer', 'crops'];
+const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops'];
 const CROP_FIELDS = ['caption', 'source', 'image'];
 const REQUIRED_TEXT = ['id', 'section', 'domain', 'cls', 'severity', 'short', 'rule', 'quote'];
 const REQUIRED_RESULT_TEXT = ['id', 'verdict', 'fact', 'evidence', 'jobId', 'answer'];
@@ -39,6 +39,10 @@ function resultOf(result, configuredIds, knownIds) {
   if (!configuredIds.has(result.id)) fail(`результат ${id}: запись не настроена`);
   if (!VERDICTS.has(result.verdict)) fail(`результат ${id}: неизвестный result.verdict ${result.verdict}`);
   if (typeof result.note !== 'string') fail(`результат ${id}: нетекстовый result.note`);
+  if (result.checkedAt !== undefined) {
+    if (typeof result.checkedAt !== 'string') fail(`результат ${id}: нетекстовый result.checkedAt`);
+    if (result.checkedAt && !Number.isFinite(Date.parse(result.checkedAt))) fail(`результат ${id}: result.checkedAt не дата «${result.checkedAt}»`);
+  }
   if (!Array.isArray(result.crops)) fail(`результат ${id}: result.crops не массив`);
   return Object.fromEntries(RESULT_FIELDS.map((field) => [field, field === 'crops'
     ? result.crops.map((crop, index) => {
@@ -50,7 +54,30 @@ function resultOf(result, configuredIds, knownIds) {
       if (!crop.image.startsWith(PNG_PREFIX)) fail(`результат ${id}: ${path}.image не PNG data URL`);
       return Object.fromEntries(CROP_FIELDS.map((cropField) => [cropField, crop[cropField]]));
     })
-    : result[field]]));
+    : field === 'checkedAt' ? (typeof result.checkedAt === 'string' ? result.checkedAt : '') : result[field]]));
+}
+
+// Объект проверки для промпта: квартал и дом, к которым привязаны задания агента.
+function objectOf(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) fail('object должен быть объектом с полями quarter и house');
+  for (const field of ['quarter', 'house']) {
+    if (typeof value[field] !== 'string' || !value[field].trim()) fail(`object.${field} — пустая или нетекстовая строка`);
+  }
+  return { quarter: value.quarter, house: value.house };
+}
+
+// Комплекты дома по домену для строки «Материалы» промпта.
+function materialsOf(value) {
+  if (value === undefined) return {};
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail('materials должен быть объектом «домен → комплекты»');
+  const materials = {};
+  for (const [domain, text] of Object.entries(value)) {
+    if (!domain.trim()) fail('materials содержит пустой домен');
+    if (typeof text !== 'string' || !text.trim()) fail(`materials[${domain}] — пустая или нетекстовая строка`);
+    materials[domain] = text;
+  }
+  return materials;
 }
 
 function outlineKeys(outline) {
@@ -109,9 +136,11 @@ function chapterStats(records) {
  * @param {object} [options] Настройки и подтверждённые результаты текущей ревизии.
  * @param {string[]} [options.configuredIds=[]] Идентификаторы настроенных задач.
  * @param {object[]} [options.results=[]] Reviewed-результаты настроенных задач.
+ * @param {{quarter: string, house: string}} [options.object] Объект проверки: квартал и дом для заданий агента.
+ * @param {Record<string, string>} [options.materials] Комплекты дома по домену для строки «Материалы» промпта.
  * @returns {string} Автономный HTML с объявлением DATA.
  */
-export function structuredHtml(template, revision, manifest, { configuredIds = [], results = [] } = {}) {
+export function structuredHtml(template, revision, manifest, { configuredIds = [], results = [], object: objectValue, materials: materialsValue } = {}) {
   const label = `ревизия ${manifest?.n ?? revision?.n ?? '?'}`;
   if (!template.includes(STRUCTURED_MARKER)) fail(`${label}: в шаблоне нет маркера ${STRUCTURED_MARKER}`);
   if (!Array.isArray(configuredIds)) fail(`${label}: configuredIds не массив`);
@@ -164,6 +193,8 @@ export function structuredHtml(template, revision, manifest, { configuredIds = [
   const payload = {
     revision: manifest,
     defaultPart: STRUCTURED_PART,
+    object: objectOf(objectValue),
+    materials: materialsOf(materialsValue),
     chapters: projected,
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');

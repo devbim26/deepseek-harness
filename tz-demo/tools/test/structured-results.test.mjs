@@ -110,8 +110,12 @@ test('build.mjs использует активные задачи и reviewed-�
     "import { readTasks } from './agent-tasks.mjs';",
     "import { loadStructuredResults } from './structured-results.mjs';",
     'const configuredIds = [...readTasks().tasks.keys()];',
-    "const results = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));",
-    'current, manifest.at(-1), { configuredIds, results }',
+    "const storedResults = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));",
+    'const results = storedResults.map((result) => ({ ...result, checkedAt: result.checkedAt || checkedAtOf(result.id) }));',
+    'current, manifest.at(-1), {',
+    'configuredIds, results,',
+    'object: { quarter: buildings[0].name, house: promptHouse.name },',
+    'materials: houseMaterials(promptHouse),',
     'настроено ${configuredIds.length}; подтверждённых результатов ${results.length}',
   ];
   for (const snippet of snippets) assert.ok(source.includes(snippet), `в build.mjs нет: ${snippet}`);

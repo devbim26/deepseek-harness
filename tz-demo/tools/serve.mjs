@@ -25,7 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { LIMITS, TASKS_PATH, readTasks, typicalTask, withCommon, withTask, writeTasks } from './agent-tasks.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
-import { RESULT_INSTRUCTION, resultFromAnswer, updateStructuredResult } from './structured-update.mjs';
+import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer, updateStructuredResult } from './structured-update.mjs';
 
 const PORT = Number(process.env.PORT ?? 8766);
 const DEMO = resolve(ROOT, 'tz-demo');
@@ -710,14 +710,21 @@ export function createDemoServer({
     }
     if (phase === 'done') {
       // Итог-блок разбирается всегда: технический блок не должен попасть в текст ответа на странице.
+      // Агент не всегда присылает блок — тогда поля собираются из ответа, а статус говорит об этом.
       let parsed = null;
+      let fallback = false;
       let parseError = null;
       try {
         parsed = resultFromAnswer(job.answer);
-        job.answer = parsed.answer;
-      } catch (error) {
-        parseError = error;
+      } catch (blockError) {
+        try {
+          parsed = fallbackResultFromAnswer(job.answer);
+          fallback = true;
+        } catch (error) {
+          parseError = error;
+        }
       }
+      if (parsed !== null) job.answer = parsed.answer;
       try {
         // Результат меняется только у настроенной записи: сборка отвергает результат без задачи.
         if (!readTasks(tasksPath).tasks.has(job.recordId)) {
@@ -728,11 +735,14 @@ export function createDemoServer({
           job.updateNote = parseError.message;
         } else {
           updateStructuredResult(structuredResultsFile(), {
-            id: job.recordId, verdict: parsed.verdict, fact: parsed.fact, evidence: parsed.evidence,
-            note: parsed.note, jobId: job.runId || job.id, answer: parsed.answer, crops: [],
+            id: job.recordId, verdict: parsed.verdict, fact: parsed.fact,
+            // Без адресов листов в ответе доказательством служит опубликованный отчёт агента.
+            evidence: parsed.evidence || job.reportName || 'См. ответ агента',
+            note: parsed.note, jobId: job.runId || job.id, checkedAt: new Date(job.doneAt).toISOString(),
+            answer: parsed.answer, crops: [],
           });
           job.recordUpdated = true;
-          job.updateNote = '';
+          job.updateNote = fallback ? 'итог-блок не пришёл — поля собраны из ответа' : '';
         }
       } catch (error) {
         // Запись остаётся с прошлым результатом; страница покажет причину в статусе анализа.

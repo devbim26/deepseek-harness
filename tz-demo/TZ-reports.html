@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="page-built-at" content="2026-12-06T14:43:41.655Z">
-<meta name="last-analysis-record" content="ТЗ5-0133">
-<meta name="last-analysis-at" content="2026-12-06T14:37:10.107Z">
+<meta name="page-built-at" content="2026-12-06T16:37:58.663Z">
+<meta name="last-analysis-record" content="ТЗ5-0176">
+<meta name="last-analysis-at" content="2026-12-06T16:30:06.954Z">
 <link rel="icon" href="data:,">
 <title>NW · Итоги проверок</title>
 <style>
@@ -934,7 +934,7 @@ const DATA = {"runs":[{"id":"2026-12-05-7.3-first-batch","date":"05.12.2026","ti
             reportPath: job.reportPath, reportName: job.reportName,
           });
           finish('done', job.recordUpdated
-            ? 'Анализ завершён · запись обновлена'
+            ? `Анализ завершён · запись обновлена${job.updateNote ? ` (${job.updateNote})` : ''}`
             : `Анализ завершён · запись не обновлена${job.updateNote ? `: ${job.updateNote}` : ''}`);
           // Строка получает время анализа; пересборка встраивает его в обе вкладки, они подтянут её опросом.
           markAnalysedRow(recordId, Date.now());

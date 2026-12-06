@@ -2,7 +2,7 @@
 // доказательством и примечанием; сервер заменяет результат записи в structured-results.json,
 // сохраняя остальные записи. Ответ без блока результат не меняет — старый остаётся подтверждённым.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { VERDICT_CODES } from './verdict.mjs';
+import { VERDICT_CODES, pickVerdict } from './verdict.mjs';
 
 /** Требование к формату ответа: дописывается к заданию на сайте; сохранённый текст задачи не меняется. */
 export const RESULT_INSTRUCTION = [
@@ -15,6 +15,11 @@ export const RESULT_INSTRUCTION = [
 const fail = (message) => {
   throw new Error(`Итог анализа: ${message}`);
 };
+
+const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const SHEET = /(?:лист[а-яё]*|л\.)\s*\d+(?:\s*[,–-]\s*\d+)*/giu;
+const NOTE_LINE = /(?:запросить|запрошены|нужн|требуются|не подтвержд|не закрыт|уточнить)/iu;
+const clip = (text, limit) => (text.length <= limit ? text : `${text.slice(0, limit).replace(/\s+\S*$/, '')}…`);
 
 // Конец сбалансированного JSON-объекта с учётом строк: скобки внутри значений не считаются.
 function balancedObject(text, start) {
@@ -102,6 +107,32 @@ export function resultFromAnswer(answer) {
   const cleaned = withoutBlock(text, block);
   if (!cleaned) fail('в ответе нет текста, кроме итог-блока');
   return { answer: cleaned, verdict, fact, evidence, note };
+}
+
+/**
+ * Запасной разбор ответа без итог-блока: вердикт — из первой строки, факт — первый пункт,
+ * доказательство — адреса листов, примечание — строки «нужны/запросить». Значения берутся
+ * из текста агента, а не придумываются; без распознанного вердикта результат не собирается.
+ * @param {string} answer Полный ответ агента.
+ * @returns {{answer: string, verdict: string, fact: string, evidence: string, note: string}} Итог и ответ.
+ * @throws {Error} Вердикт в первой строке не распознан.
+ */
+export function fallbackResultFromAnswer(answer) {
+  const text = String(answer ?? '').trim();
+  const word = pickVerdict(text);
+  if (word === null) fail('вердикт не распознан в первой строке ответа');
+  const lines = text.split('\n').map((line) => line.trim());
+  const first = lines.findIndex((line) => line !== '');
+  const rest = lines.slice(first + 1).filter((line) => line !== '' && !line.startsWith('|'));
+  const bullet = rest.find((line) => LIST_MARKER.test(line)) ?? rest[0] ?? lines[first];
+  const fact = clip(bullet.replace(LIST_MARKER, ''), 320);
+  const sheets = [...text.matchAll(SHEET)].map((match) => match[0].replace(/\s+/g, ' '));
+  const evidence = [...new Set(sheets.map((sheet) => sheet.toLowerCase()))]
+    .map((key) => sheets.find((sheet) => sheet.toLowerCase() === key))
+    .join('; ');
+  const note = clip(rest.filter((line) => NOTE_LINE.test(line) && line !== bullet)
+    .map((line) => line.replace(LIST_MARKER, '')).join(' '), 400);
+  return { answer: text, verdict: VERDICT_CODES[word], fact, evidence, note };
 }
 
 /**
