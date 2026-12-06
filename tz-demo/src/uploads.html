@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>NW · Загрузка документов</title>
+<style>
+:root {
+  --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
+  --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc;
+  --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c;
+  --fail: #cf3b3b;
+  --radius: 10px; --radius-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, dl, dt, dd { margin: 0; }
+h1, h2, h3 { font-weight: 500; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.topbar { position: sticky; top: 0; z-index: 10; height: 64px; display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 500; }
+.brand-name { font-size: 17px; font-weight: 500; }
+.brand-sep { width: 1px; height: 20px; margin: 0 var(--s1); background: var(--line-strong); }
+.brand-product { color: var(--ink-2); font-size: 14px; }
+.page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.page-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border-radius: 999px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.page-nav a:hover { background: var(--bg); color: var(--accent-strong); }
+.page-nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
+.page { width: min(1080px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
+.eyebrow { color: var(--accent-strong); font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
+.lead { max-width: 70ch; color: var(--ink-2); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card { margin-top: var(--s5); padding: var(--s5); }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--s3); }
+.card-head h2 { font-size: 20px; }
+.card-sub { margin-top: var(--s1); color: var(--ink-2); font-size: 13px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.btn-primary { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-sm { min-height: 30px; padding: 4px 10px; }
+.btn:disabled { border-color: var(--line); background: var(--bg); color: var(--ink-3); cursor: not-allowed; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s4); }
+.chip { min-height: 32px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; cursor: pointer; }
+.chip[aria-selected="true"] { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 500; }
+.version-detail { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s3); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2) var(--s5); }
+.facts dt { color: var(--ink-3); font-size: 12px; }
+.facts dd { overflow-wrap: anywhere; }
+.sections { margin-top: var(--s4); border-top: 1px solid var(--line); }
+.section + .section { border-top: 1px solid var(--line); }
+.section-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) 0; }
+.section-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); min-width: 0; padding: var(--s1) 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.section-code { font-size: 16px; font-weight: 600; }
+.section-current { padding: 2px 10px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-strong); font-size: 13px; font-weight: 500; }
+.section-meta { color: var(--ink-3); font-size: 13px; }
+.section-chevron { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--ink-3); transition: transform .2s ease; }
+.section-toggle[aria-expanded="true"] .section-chevron { transform: rotate(180deg); }
+.section-body { padding: 0 0 var(--s3); }
+.version-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s2) 0; border-top: 1px dashed var(--line); }
+.version-label { font-weight: 500; white-space: nowrap; }
+.version-file { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.version-size, .version-date { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.upload-dialog { width: min(520px, calc(100% - 32px)); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px rgba(15, 27, 45, .18); }
+.upload-dialog::backdrop { background: rgba(15, 27, 45, .4); }
+.upload-dialog h3 { font-size: 18px; }
+.upload-target { margin-top: var(--s1); color: var(--ink-2); font-size: 13px; }
+.upload-file { display: block; margin-top: var(--s4); width: 100%; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.upload-error { margin-top: var(--s2); color: var(--fail); font-size: 13px; }
+.progress { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); }
+.progress-bar { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .1s linear; }
+.progress-label { min-width: 44px; text-align: right; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s5); }
+@media (max-width: 720px) {
+  .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  .brand-product, .brand-sep, .brand-name { display: none; }
+  .page-nav { gap: var(--s1); }
+  .page { padding: var(--s4) var(--s4) 32px; }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .version-row { grid-template-columns: 72px minmax(0, 1fr) auto; }
+  .version-size, .version-row .btn { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-control.html">Контроль</a><a href="TZ-structured.html">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a><a href="TZ-uploads.html" aria-current="page">Загрузка документов</a></nav>
+</header>
+<main class="page">
+  <p class="eyebrow">Документы проекта</p>
+  <h1>Загрузка документов</h1>
+  <p class="lead">Техническое задание и проектная документация по разделам. У каждого документа — история версий с датой и временем загрузки.</p>
+
+  <section class="panel card" aria-labelledby="tz-title">
+    <div class="card-head">
+      <div>
+        <h2 id="tz-title">Техническое задание</h2>
+        <p class="card-sub" id="tz-sub"></p>
+      </div>
+      <button type="button" class="btn btn-primary" id="tz-upload">Загрузить новую версию ТЗ</button>
+    </div>
+    <div class="chips" id="tz-chips" role="tablist" aria-label="Версии ТЗ"></div>
+    <div class="version-detail" id="tz-detail"></div>
+  </section>
+
+  <section class="panel card" aria-labelledby="sections-title">
+    <div class="card-head">
+      <div>
+        <h2 id="sections-title">Проектная документация</h2>
+        <p class="card-sub" id="sections-sub"></p>
+      </div>
+    </div>
+    <div class="sections" id="sections"></div>
+  </section>
+</main>
+
+<dialog class="upload-dialog" id="upload-dialog" aria-labelledby="upload-title">
+  <h3 id="upload-title">Загрузка документа</h3>
+  <p class="upload-target" id="upload-target"></p>
+  <input type="file" class="upload-file" id="upload-file" accept="application/pdf,.pdf">
+  <p class="upload-error" id="upload-error" role="alert" hidden></p>
+  <div class="progress" id="upload-progress" hidden>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <span class="progress-label" id="progress-label">0%</span>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="upload-cancel">Отмена</button>
+    <button type="button" class="btn btn-primary" id="upload-start" disabled>Загрузить</button>
+  </div>
+</dialog>
+
+<script>window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });</script>
+<script>
+/*__UPLOADS_DATA__*/
+const STORE_KEY = 'tz-demo.uploads.v1';
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const pad = (n) => String(n).padStart(2, '0');
+const fmtNow = () => {
+  const d = new Date();
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fmtSize = (bytes) => bytes >= 1048576
+  ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} МБ`
+  : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+const plural = (n, one, few, many) => {
+  const m10 = n % 10, m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+};
+
+// Реестр загрузок: первичное наполнение — seed сборки, дальнейшее состояние — localStorage.
+function loadRegistry() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.tz && Array.isArray(parsed.sections)) return parsed;
+    }
+  } catch (error) {
+    console.warn(`Реестр загрузок сброшен: ${error.message}`);
+  }
+  return structuredClone(SEED);
+}
+const registry = loadRegistry();
+const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(registry));
+let selectedTz = registry.tz.versions.at(-1).n;
+
+const CHEVRON = '<svg class="section-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
+
+function renderTz() {
+  const versions = registry.tz.versions;
+  const current = versions.at(-1);
+  $('tz-sub').textContent = `${registry.tz.name} · Ревизия №${current.n} · ${current.date}${current.pages ? ` · ${current.pages} стр.` : ''}`;
+  $('tz-chips').innerHTML = versions.map((v) =>
+    `<button type="button" class="chip" role="tab" aria-selected="${v.n === selectedTz}" data-n="${v.n}">№${v.n}</button>`).join('');
+  const v = versions.find((item) => item.n === selectedTz) ?? current;
+  $('tz-detail').innerHTML = `
+    <dl class="facts">
+      <div><dt>Файл</dt><dd>${esc(v.file)}</dd></div>
+      <div><dt>Дата документа</dt><dd>${esc(v.date)}</dd></div>
+      <div><dt>Загружено</dt><dd>${esc(v.uploadedAt)}</dd></div>
+      <div><dt>Размер</dt><dd>${fmtSize(v.size)}${v.pages ? ` · ${v.pages} стр.` : ''}</dd></div>
+    </dl>
+    ${v.href ? `<a class="btn" href="${v.href}">Открыть PDF</a>` : ''}`;
+}
+
+const nextSectionNum = (section) => Math.max(...section.versions.map((v) => v.num)) + 1;
+
+function renderSections() {
+  const total = registry.sections.reduce((sum, s) => sum + s.versions.length, 0);
+  $('sections-sub').textContent = `${registry.sections.length} ${plural(registry.sections.length, 'раздел', 'раздела', 'разделов')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
+  $('sections').innerHTML = registry.sections.map((section) => {
+    const current = section.versions.at(-1);
+    return `<div class="section" data-code="${esc(section.code)}">
+      <div class="section-row">
+        <button type="button" class="section-toggle" aria-expanded="false">
+          <span class="section-code">${esc(section.code)}</span>
+          <span class="section-current">${esc(current.label)}</span>
+          <span class="section-meta">${section.versions.length} ${plural(section.versions.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current.uploadedAt)}</span>
+          ${CHEVRON}
+        </button>
+        <button type="button" class="btn btn-sm section-upload" data-code="${esc(section.code)}">Загрузить версию</button>
+      </div>
+      <div class="section-body" hidden>
+        ${section.versions.slice().reverse().map((v) => `
+          <div class="version-row">
+            <span class="version-label">${esc(v.label)}</span>
+            <span class="version-file">${esc(v.file)}</span>
+            <span class="version-size">${fmtSize(v.size)}</span>
+            <span class="version-date">${esc(v.uploadedAt)}</span>
+            ${v.href ? `<a class="btn btn-sm" href="${v.href}">Открыть PDF</a>` : '<span></span>'}
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Диалог загрузки: выбор PDF, симуляция прогресса 2–4 с, запись появляется по завершении.
+const dialog = $('upload-dialog');
+const fileInput = $('upload-file');
+const startBtn = $('upload-start');
+let uploadTarget = null;
+let cancelSimulation = null;
+
+function openUpload(target) {
+  uploadTarget = target;
+  $('upload-error').hidden = true;
+  $('upload-progress').hidden = true;
+  fileInput.value = '';
+  startBtn.disabled = true;
+  $('upload-target').textContent = target.kind === 'tz'
+    ? `Следующая версия: ревизия №${registry.tz.versions.at(-1).n + 1}`
+    : `Раздел ${target.code} · следующая версия: изм.${nextSectionNum(registry.sections.find((s) => s.code === target.code))}`;
+  dialog.showModal();
+}
+
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files[0];
+  $('upload-error').hidden = true;
+  startBtn.disabled = true;
+  if (!file) return;
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    $('upload-error').textContent = `«${file.name}» — не PDF. Выберите файл в формате PDF.`;
+    $('upload-error').hidden = false;
+    return;
+  }
+  startBtn.disabled = false;
+});
+
+startBtn.addEventListener('click', () => {
+  const file = fileInput.files[0];
+  if (!file || !uploadTarget) return;
+  startBtn.disabled = true;
+  $('upload-progress').hidden = false;
+  const fill = $('progress-fill');
+  const label = $('progress-label');
+  // Длительность пропорциональна размеру файла: 2–4 с.
+  const total = Math.min(4000, Math.max(2000, 1500 + (file.size / 1048576) * 60));
+  const started = performance.now();
+  const tick = () => {
+    const pct = Math.min(100, Math.round(((performance.now() - started) / total) * 100));
+    fill.style.width = `${pct}%`;
+    label.textContent = `${pct}%`;
+    if (pct < 100) {
+      const timer = setTimeout(tick, 80);
+      cancelSimulation = () => clearTimeout(timer);
+      return;
+    }
+    finishUpload(file);
+  };
+  tick();
+});
+
+function finishUpload(file) {
+  const now = fmtNow();
+  const record = { file: file.name, size: file.size, date: now.slice(0, 10), uploadedAt: now, href: null, seeded: false };
+  if (uploadTarget.kind === 'tz') {
+    const n = registry.tz.versions.at(-1).n + 1;
+    registry.tz.versions.push({ n, pages: null, ...record });
+    selectedTz = n;
+    renderTz();
+  } else {
+    const section = registry.sections.find((s) => s.code === uploadTarget.code);
+    const num = nextSectionNum(section);
+    section.versions.push({ num, label: `изм.${num}`, ...record });
+    renderSections();
+  }
+  save();
+  dialog.close();
+}
+
+$('upload-cancel').addEventListener('click', () => { cancelSimulation?.(); dialog.close(); });
+dialog.addEventListener('cancel', () => cancelSimulation?.());
+
+$('tz-upload').addEventListener('click', () => openUpload({ kind: 'tz' }));
+$('tz-chips').addEventListener('click', (event) => {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  selectedTz = Number(chip.dataset.n);
+  renderTz();
+});
+$('sections').addEventListener('click', (event) => {
+  const uploadBtn = event.target.closest('.section-upload');
+  if (uploadBtn) {
+    openUpload({ kind: 'section', code: uploadBtn.dataset.code });
+    return;
+  }
+  const toggle = event.target.closest('.section-toggle');
+  if (toggle) {
+    const body = toggle.closest('.section').querySelector('.section-body');
+    const expanded = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!expanded));
+    body.hidden = expanded;
+  }
+});
+
+renderTz();
+renderSections();
+</script>
+</body>
+</html>

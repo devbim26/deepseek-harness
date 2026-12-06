@@ -103,3 +103,18 @@ test('uploadsHtml: маркер заменён одним объявлением
 test('uploadsHtml: шаблон без маркера — ошибка', () => {
   assert.throws(() => uploadsHtml('<script></script>', {}), new RegExp(UPLOADS_MARKER.replace(/[/*]/g, '\\$&')));
 });
+
+import { readFileSync } from 'node:fs';
+import { dirname, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DEMO = resolvePath(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+test('шаблон uploads.html: маркер, навигация и ключ реестра', () => {
+  const template = readFileSync(resolvePath(DEMO, 'src', 'uploads.html'), 'utf8');
+  assert.ok(template.includes(UPLOADS_MARKER), 'в шаблоне есть маркер данных');
+  for (const href of ['TZ-control.html', 'TZ-structured.html', 'TZ-reports.html']) {
+    assert.ok(template.includes(`href="${href}"`), `навигация содержит ${href}`);
+  }
+  assert.ok(template.includes('tz-demo.uploads.v1'), 'ключ localStorage зафиксирован');
+});
