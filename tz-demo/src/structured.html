@@ -61,8 +61,6 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-weight: 500; letter-spacing: .02em; cursor: pointer; }
 .btn-sm { min-height: 30px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 .btn-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
-.btn-trash { width: 30px; height: 30px; flex: none; padding-inline: 0; border-color: var(--warn); background: var(--warn); color: #fff; }
-.btn-trash svg { width: 15px; height: 15px; }
 .btn-ghost { margin-left: auto; border-color: transparent; background: transparent; color: var(--accent-strong); }
 .count { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
 .layout { position: relative; display: grid; grid-template-columns: var(--outline-w, 320px) var(--s4) minmax(0, 1fr); align-items: start; margin-top: var(--s4); }
@@ -103,14 +101,33 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .section-num { color: var(--accent-strong); font-weight: 500; }
 .section-count { flex: none; color: var(--ink-3); font-size: 12px; }
 .doc-children { display: grid; gap: var(--s2); margin-left: var(--s4); }
-.requirements { display: grid; gap: var(--s2); }
-.requirement { overflow: hidden; scroll-margin-top: 80px; }
-.req-line { display: grid; grid-template-columns: minmax(150px, .75fr) minmax(0, 1.5fr) auto; gap: var(--s4); align-items: center; padding: var(--s3) var(--s4); }
-.req-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); min-width: 0; }
+.requirements { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.requirement { min-width: 0; scroll-margin-top: 80px; }
+.requirement + .requirement { border-top: 1px solid var(--line); }
+/* Строка требования повторяет строку проверки из «Итогов»: id и название | факт | вердикт | дата прогона | действия. */
+.req-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto 96px auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); cursor: pointer; }
+.req-main { display: grid; gap: 2px; min-width: 0; }
+.req-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); min-width: 0; }
 .detail-id { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
-.req-severity { color: var(--ink-2); font-size: 13px; }
-.req-title { min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
-.req-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--s4); }
+.req-title { min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.req-sub { color: var(--ink-3); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.req-fact { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ink-3); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.req-date { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.req-actions { display: flex; align-items: center; gap: var(--s1); }
+.req-icon, .req-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
+.req-icon svg { width: 15px; height: 15px; }
+.req-toggle svg { width: 16px; height: 16px; transition: transform .2s ease; }
+.requirement.is-open .req-toggle svg { transform: rotate(180deg); }
+.req-detail { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--accent); background: var(--accent-tint); }
+.req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
+.req-facts { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--s2) var(--s3); margin: 0; font-size: 14px; line-height: 1.55; }
+.req-facts dt { color: var(--ink-3); font-size: 12px; }
+.req-facts dd { margin: 0; overflow-wrap: anywhere; }
+.req-quote { margin: 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--accent); background: var(--surface); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.req-quote-id { display: block; color: var(--ink-3); font: 12px/1.5 var(--mono); }
+code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .class-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
 .cls-badge { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 500; }
 .cls-a { background: var(--c-a-bg); color: var(--c-a-ink); }
@@ -124,31 +141,7 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .verdict-pass { background: var(--pass-bg); color: var(--pass-ink); }
 .verdict-fail { background: var(--fail-bg); color: var(--fail-ink); }
 .verdict-na { background: var(--na-bg); color: var(--na-ink); }
-.verdict-nd { border: 1px dashed var(--line-strong); background: var(--surface); color: var(--ink-3); }
-.req-proof { border-top: 1px solid var(--accent); background: var(--accent-tint); }
-.req-proof-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); width: 100%; padding: var(--s2) var(--s4); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.req-proof-agent { display: inline-flex; align-items: baseline; flex: none; gap: var(--s2); }
-.req-proof-agent small, .req-answer > small { color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
-.req-proof-agent b { font-weight: 500; }
-.req-proof-fact { display: flex; align-items: baseline; flex: 1 1 260px; flex-wrap: wrap; gap: 2px var(--s2); min-width: 0; overflow-wrap: anywhere; }
-.req-proof-fact b { font-weight: 500; }
-.req-proof-source { color: var(--ink-2); font-size: 13px; }
-.req-proof-more { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-strong); font-size: 13px; font-weight: 500; white-space: nowrap; }
-.req-proof-head svg { flex: none; width: 14px; height: 14px; transition: transform .2s ease; }
-.req-proof-head > svg { width: 16px; height: 16px; margin-left: auto; }
-.req-proof-head[aria-expanded="true"] svg { transform: rotate(180deg); }
-.req-proof-region { display: grid; gap: var(--s3); padding: 0 var(--s4) var(--s3); }
-.req-proof-region[hidden] { display: none; }
-.req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
-.req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
-.req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
-.req-answer { display: grid; gap: var(--s3); color: var(--ink-2); font-size: 15px; line-height: 1.55; }
-.req-answer b { color: var(--ink); font-weight: 500; }
-.req-answer-label { display: block; margin-bottom: var(--s1); color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
-code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.req-original { line-height: 1.55; overflow-wrap: anywhere; }
-.req-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); color: var(--ink-2); font-size: 12px; }
-.req-note { color: var(--ink-2); font-size: 13px; }
+.verdict-nd { background: var(--na-bg); color: var(--na-ink); }
 .report-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
 .report-dialog::backdrop { background: rgba(15, 27, 45, .35); }
 .report-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
@@ -169,14 +162,16 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
   .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
   .btn-primary:hover { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
-  .btn-trash:hover { border-color: var(--warn-strong); background: var(--warn-strong); color: #fff; }
-  .req-proof-head:hover { background: var(--accent-tint); }
+  .req-row:hover { background: var(--bg); }
+  .requirement.is-open > .req-row { background: var(--accent-tint); }
+  .req-toggle:hover { color: var(--accent-strong); }
+  .req-trash:hover { color: var(--warn); }
   .tree-row:hover { background: var(--bg); }
   .split:hover::before { width: 4px; background: var(--accent); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .req-proof-head svg { transition: none; }
+  .req-toggle svg { transition: none; }
 }
 @media (pointer: coarse) { .search input { font-size: 16px; } }
 @media (max-width: 1180px) {
@@ -193,13 +188,15 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .count { order: 3; }
   .btn-ghost { margin-left: 0; }
   .doc-children { margin-left: 0; }
-  .req-line { grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--s3); padding: var(--s3); }
-  .req-head { grid-column: 1; grid-row: 1; }
-  .req-title { grid-column: 1; grid-row: 2; }
-  .req-actions { grid-column: 1; grid-row: 3; justify-content: flex-start; gap: var(--s2); }
-  .req-proof-head { padding-inline: var(--s3); }
-  .req-proof-fact { flex-basis: 100%; }
-  .req-proof-region { padding: 0 var(--s3) var(--s3); }
+  .req-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s1) var(--s2); padding: var(--s3); }
+  .req-main { grid-column: 1; grid-row: 1; }
+  .req-row .verdict { grid-column: 2; grid-row: 1; align-self: start; }
+  .req-fact { grid-column: 1 / -1; grid-row: 2; }
+  .req-date { grid-column: 1; grid-row: 3; }
+  .req-actions { grid-column: 2; grid-row: 3; justify-self: end; }
+  .req-detail { padding: var(--s3); }
+  .req-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .req-facts dd { margin-bottom: var(--s2); }
   .req-toolbar { align-items: stretch; }
   .req-toolbar-end { width: 100%; }
   .req-toolbar-end .btn { flex: 1 1 160px; }
@@ -215,7 +212,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
-  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Отчёты</a></nav>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a></nav>
 </header>
 <main class="page">
   <section aria-labelledby="part-title" data-od-id="document-header">
@@ -349,45 +346,37 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const demo = record.demo;
     const verdict = VERDICTS[demo?.verdict ?? 'nd'];
     const resultId = `result-${record.id}`;
-    const proofId = `proof-${record.id}`;
-    const fact = demo
-      ? `<b>${esc(demo.fact)}</b><span class="req-proof-source"> · ${esc(demo.evidence)}</span>`
-      : '<b>Демонстрационный результат не задан</b>';
-    return `<article class="panel requirement" id="${esc(recordAnchor(record))}" data-record="${esc(record.id)}">
-      <div class="req-line">
-        <div class="req-head"><span class="detail-id">${esc(record.id)}</span><span class="req-severity">${esc(SEVERITY[record.severity])}</span>${record.approval ? '<span class="tag approval">Требует согласования</span>' : ''}</div>
-        <p class="req-title">${esc(record.short)}</p>
-        <div class="req-actions">
-          <button type="button" class="btn btn-sm btn-primary" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" title="Показать записанный демонстрационный результат">Проверить</button>
-          <button type="button" class="btn btn-sm btn-trash" data-action="remove" data-id="${esc(record.id)}" aria-label="Скрыть требование ${esc(record.id)} до сброса" title="Скрыть требование до сброса">${TRASH_ICON}</button>
-        </div>
+    return `<article class="requirement" id="${esc(recordAnchor(record))}" data-record="${esc(record.id)}">
+      <div class="req-row">
+        <span class="req-main">
+          <span class="req-head"><span class="detail-id">${esc(record.id)}</span><span class="req-title">${esc(record.short)}</span></span>
+          <span class="req-sub">${esc(SEVERITY[record.severity])} · ${esc(record.domain)} · п. ${esc(record.section)} · стр. ${record.page}${record.approval ? ' · <span class="tag approval">Требует согласования</span>' : ''}</span>
+        </span>
+        <span class="req-fact${demo ? '' : ' req-fact-none'}"${demo ? ` title="${esc(demo.fact)}"` : ''}>${demo ? esc(demo.fact) : '—'}</span>
+        <span class="verdict verdict-${verdict.tone}">${verdict.label}</span>
+        <span class="req-date" title="Дата последнего прогона, в котором проверялась запись">${record.lastCheck ? esc(record.lastCheck) : '—'}</span>
+        <span class="req-actions">
+          <button type="button" class="req-icon req-trash" data-action="remove" data-id="${esc(record.id)}" aria-label="Скрыть требование ${esc(record.id)} до сброса" title="Скрыть требование до сброса">${TRASH_ICON}</button>
+          <button type="button" class="req-toggle" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" aria-label="Результат проверки ${esc(record.id)}: ${esc(record.short)}" title="Показать записанный демонстрационный результат">${CHEVRON_ICON}</button>
+        </span>
       </div>
-      <div class="req-proof" id="${esc(resultId)}" hidden>
-        <button type="button" class="req-proof-head" data-action="toggle-proof" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(proofId)}">
-          <span class="req-proof-agent"><small>Демо-результат</small><b>Проверки ТЗ</b></span>
-          <span class="req-proof-fact">${fact}</span>
-          <span class="verdict verdict-${verdict.tone}">${verdict.label}</span>
-          <span class="req-proof-more"><span data-proof-label>Подробнее</span>${CHEVRON_ICON}</span>
-          ${CHEVRON_ICON}
-        </button>
-        <div class="req-proof-region" id="${esc(proofId)}" hidden>
-          <div class="req-toolbar">
-            <button type="button" class="btn btn-sm" data-action="show-report" data-id="${esc(record.id)}">Показать отчёт</button>
-            <span class="req-toolbar-end">
-              <button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}">${OPEN_ICON}<span>Открыть отчёт</span></button>
-              <button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать отчёт</span></button>
-            </span>
-          </div>
-          <div class="req-answer">
-            <small>Детали проверки</small>
-            <p><b>${verdict.label}</b></p>
-            <p>${fact}</p>
-            <p><span class="req-answer-label">Правило</span><code>${esc(record.rule)}</code></p>
-            <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
-            <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
-            ${demo?.note ? `<p class="req-note">${esc(demo.note)}</p>` : ''}
-          </div>
+      <div class="req-detail" id="${esc(resultId)}" hidden>
+        <div class="req-toolbar">
+          <button type="button" class="btn btn-sm" data-action="show-report" data-id="${esc(record.id)}">Показать отчёт</button>
+          <span class="req-toolbar-end">
+            <button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}">${OPEN_ICON}<span>Открыть отчёт</span></button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать отчёт</span></button>
+          </span>
         </div>
+        <dl class="req-facts">
+          <dt>Установлено</dt><dd>${demo ? esc(demo.fact) : 'Демонстрационный результат не задан'}</dd>
+          ${demo?.evidence ? `<dt>Источник факта</dt><dd>${esc(demo.evidence)}</dd>` : ''}
+          <dt>Вывод</dt><dd>${verdict.label}</dd>
+          <dt>Класс</dt><dd><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span></dd>
+          <dt>Правило</dt><dd><code>${esc(record.rule)}</code></dd>
+          ${demo?.note ? `<dt>Примечание</dt><dd>${esc(demo.note)}</dd>` : ''}
+        </dl>
+        <blockquote class="req-quote"><span class="req-quote-id">${esc(record.id)} · п. ${esc(record.section)} · стр. ${record.page}</span>«${esc(record.quote)}»</blockquote>
       </div>
     </article>`;
   }
@@ -725,15 +714,24 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
-  function setProofOpen(zone, open) {
-    const head = zone.querySelector('.req-proof-head');
-    const region = zone.querySelector('.req-proof-region');
-    head.setAttribute('aria-expanded', String(open));
-    region.hidden = !open;
-    zone.querySelector('[data-proof-label]').textContent = open ? 'Свернуть' : 'Подробнее';
+  // Раскрытие строки повторяет строку проверки из «Итогов»: шеврон и клик по строке
+  // показывают и прячут записанный демонстрационный результат.
+  function setDetailOpen(card, open) {
+    const toggle = card.querySelector('[data-action="check"]');
+    const detail = card.querySelector('.req-detail');
+    toggle.setAttribute('aria-expanded', String(open));
+    detail.hidden = !open;
+    card.classList.toggle('is-open', open);
   }
 
   document.addEventListener('click', (event) => {
+    // Клик по строке вне кнопок раскрывает её, как строка проверки в «Итогах».
+    const row = event.target.closest('.req-row');
+    if (row && !event.target.closest('a, button')) {
+      const card = row.closest('.requirement');
+      setDetailOpen(card, card.querySelector('.req-detail').hidden);
+      return;
+    }
     const action = event.target.closest('[data-action]');
     if (!action) return;
     if (action.dataset.action === 'reset' || action.dataset.action === 'reset-filters') {
@@ -776,12 +774,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       return;
     }
     if (action.dataset.action === 'check') {
-      card.querySelector('.req-proof').hidden = false;
-      action.setAttribute('aria-expanded', 'true');
-      return;
-    }
-    if (action.dataset.action === 'toggle-proof') {
-      setProofOpen(card.querySelector('.req-proof'), action.getAttribute('aria-expanded') !== 'true');
+      setDetailOpen(card, card.querySelector('.req-detail').hidden);
       return;
     }
     if (action.dataset.action === 'remove') {
@@ -795,17 +788,35 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
   });
 
+  // Якоря из адресов других страниц могут быть percent-кодированными; битый код не должен ломать переход.
+  const safeDecode = (value) => { try { return decodeURIComponent(value); } catch { return value; } };
   function syncHash() {
-    const key = NODE_BY_HASH.get(location.hash.slice(1));
-    if (!key) return;
-    const restoreFocus = outlineNode.contains(document.activeElement);
-    // Ссылка на пункт главы показывает его список в правой части, как перетаскивание.
-    state.added.add(key);
-    state.focus = key;
-    openBranch(key);
+    const hash = location.hash.slice(1);
+    const key = NODE_BY_HASH.get(hash) ?? NODE_BY_HASH.get(safeDecode(hash));
+    if (key) {
+      const restoreFocus = outlineNode.contains(document.activeElement);
+      // Ссылка на пункт главы показывает его список в правой части, как перетаскивание.
+      state.added.add(key);
+      state.focus = key;
+      openBranch(key);
+      renderOutline();
+      applyFilters();
+      if (restoreFocus) focusNode(key);
+      return;
+    }
+    // Ссылка на запись реестра открывает её пункт и прокручивает к карточке требования.
+    const recordHash = /^record-(.+)$/.exec(safeDecode(hash));
+    if (!recordHash) return;
+    const record = records.find((item) => item.id === recordHash[1]);
+    if (!record) return;
+    const sectionKey = `${DATA.part.id}|${record.section}`;
+    if (!NODE_BY_KEY.has(sectionKey)) return;
+    state.added.add(sectionKey);
+    state.focus = sectionKey;
+    openBranch(sectionKey);
     renderOutline();
     applyFilters();
-    if (restoreFocus) focusNode(key);
+    document.getElementById(recordAnchor(record))?.scrollIntoView({ block: 'start' });
   }
   window.addEventListener('hashchange', syncHash);
   applyFilters();
