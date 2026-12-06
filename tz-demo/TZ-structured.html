@@ -319,12 +319,17 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .slide-btn { width: 34px; height: 34px; }
   .chapter-track { gap: var(--s3); }
 }
+/* Кнопка Harness — центр шапки, синий текст: переход на сайт NW. */
+.topbar { position: relative; }
+.harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 14px; border-radius: 999px; }
+.harness-link:hover { color: #fff; background: #1e88e5; }
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
-  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a><a href="TZ-uploads.html">Загрузка документов</a><a href="https://north-waterfront.dev-bim.com/">Harness</a></nav>
+  <a class="harness-link" href="https://north-waterfront.dev-bim.com/">Harness</a>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a><a href="TZ-uploads.html">Загрузка документов</a></nav>
 </header>
 <main class="page">
   <h1 class="visually-hidden">Структурированное ТЗ</h1>
