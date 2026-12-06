@@ -242,13 +242,14 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 }
 /* Кнопка Harness — центр шапки, синий текст: переход на сайт NW. */
 .topbar { position: relative; }
+a.brand { text-decoration: none; }
 .harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 14px; border-radius: 999px; }
 .harness-link:hover { color: #fff; background: #1e88e5; }
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
+  <a class="brand" href="TZ-structured.html"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></a>
   <a class="harness-link" href="https://north-waterfront.dev-bim.com/">Harness</a>
   <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html">Структурированное ТЗ</a><a href="TZ-reports.html" aria-current="page">Итоги</a><a href="TZ-uploads.html">Загрузка документов</a></nav>
 </header>
