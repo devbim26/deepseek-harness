@@ -350,7 +350,8 @@ const DATA = {"revision":{"n":5,"name":"ТЗ по жилым домам","date":
       <div class="req-row">
         <span class="req-main">
           <span class="req-head"><span class="detail-id">${esc(record.id)}</span><span class="req-title">${esc(record.short)}</span></span>
-          <span class="req-sub">${esc(SEVERITY[record.severity])} · ${esc(record.domain)} · п. ${esc(record.section)} · стр. ${record.page}${record.approval ? ' · <span class="tag approval">Требует согласования</span>' : ''}</span>
+          <!-- У проверенной записи вторая строка — источник факта (комплект и листы), как в развёрнутом виде; у непроверенной — реквизиты ТЗ. -->
+          <span class="req-sub" title="${esc(demo?.evidence ?? '')}">${demo?.evidence ? esc(demo.evidence) : `${esc(SEVERITY[record.severity])} · ${esc(record.domain)} · п. ${esc(record.section)} · стр. ${record.page}`}${record.approval ? ' · <span class="tag approval">Требует согласования</span>' : ''}</span>
         </span>
         <span class="req-fact${demo ? '' : ' req-fact-none'}"${demo ? ` title="${esc(demo.fact)}"` : ''}>${demo ? esc(demo.fact) : '—'}</span>
         <span class="verdict verdict-${verdict.tone}">${verdict.label}</span>
