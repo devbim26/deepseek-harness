@@ -33,9 +33,17 @@ a { color: inherit; }
 .brand-sep { width: 1px; height: 20px; margin: 0 var(--s1); background: var(--line-strong); }
 .brand-product { color: var(--ink-2); font-size: 14px; }
 .page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
-.page-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border-radius: 999px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.page-nav a:hover { background: var(--bg); color: var(--accent-strong); }
-.page-nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
+.page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.page-nav a:hover svg { color: var(--accent-strong); }
+.page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.page-nav a[aria-current="page"] svg { color: #fff; }
+.page-nav a[aria-current="page"]:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+/* Загрузка документов — эмблема: только значок, название в подсказке. */
+.page-nav .nav-emblem { width: 34px; padding: 0; justify-content: center; }
+.page-nav .nav-emblem svg { color: var(--accent-strong); }
+.page-nav .nav-emblem[aria-current="page"] svg { color: #fff; }
 .page { width: min(1080px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
 .eyebrow { color: var(--accent-strong); font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
 h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
@@ -92,6 +100,10 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
   .version-row { grid-template-columns: 72px minmax(0, 1fr) auto; }
   .version-size, .version-row .btn { display: none; }
 }
+@media (max-width: 520px) {
+  .page-nav a { padding: 0 10px; }
+  .page-nav a:not(.nav-emblem) svg { display: none; }
+}
 /* Кнопка Harness — центр шапки, синий текст: переход на сайт NW. */
 .topbar { position: relative; }
 a.brand { text-decoration: none; }
@@ -103,7 +115,7 @@ a.brand { text-decoration: none; }
 <header class="topbar">
   <a class="brand" href="TZ-structured.html"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></a>
   <a class="harness-link" href="https://north-waterfront.dev-bim.com/">Harness</a>
-  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a><a href="TZ-uploads.html" aria-current="page">Загрузка документов</a></nav>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Структурированное ТЗ</a><a href="TZ-reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a><a class="nav-emblem" href="TZ-uploads.html" aria-current="page" aria-label="Загрузка документов" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a></nav>
 </header>
 <main class="page">
   <p class="eyebrow">Документы проекта</p>
