@@ -11,7 +11,7 @@ import { readTasks } from './agent-tasks.mjs';
 import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { loadStructuredResults } from './structured-results.mjs';
 import { structuredHtml } from './structured.mjs';
-import { reportOutputFiles, reportsHtml, visibleRuns } from './reports.mjs';
+import { recordCheckPdfs, reportOutputFiles, reportsHtml, visibleRuns } from './reports.mjs';
 import { uploadsHtml, uploadsSeed } from './uploads.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
@@ -76,6 +76,31 @@ function collectCrops(runDir, directory) {
   return crops;
 }
 
+// Отчёты проверок прогона: checks/_index.json пишет build-check-pdfs.mjs. Индекс связывает
+// проверку с отдельным PDF; без индекса кнопки «Открыть/Скачать PDF» остаются выключенными.
+function collectCheckReports(runDir, directory) {
+  const checkDir = resolve(runDir, 'checks');
+  const indexPath = resolve(checkDir, '_index.json');
+  if (!existsSync(indexPath)) return {};
+  const index = readJson(indexPath, `Отчёты проверок: ${indexPath}`);
+  if (index === null || typeof index !== 'object' || Array.isArray(index)) {
+    throw new Error(`Реестр отчётов: прогон ${directory}: checks/_index.json должен быть объектом «id → файл»`);
+  }
+  const reports = {};
+  for (const [id, entry] of Object.entries(index)) {
+    if (entry === null || typeof entry !== 'object' || typeof entry.file !== 'string' || !entry.file
+      || entry.file === '.' || entry.file === '..' || /[\\/]/.test(entry.file)) {
+      throw new Error(`Реестр отчётов: прогон ${directory}: у проверки ${id} некорректный файл отчёта`);
+    }
+    const path = resolve(checkDir, entry.file);
+    if (!existsSync(path)) continue;
+    const info = statSync(path);
+    if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: checks/${entry.file} не является обычным файлом`);
+    reports[id] = { name: entry.file, size: info.size, signature: pdfSignature(path) };
+  }
+  return reports;
+}
+
 function collectReports() {
   if (!existsSync(RUNS)) return [];
   const inputs = [];
@@ -95,7 +120,7 @@ function collectReports() {
       if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: ${name} не является обычным файлом`);
       files[name] = { size: info.size, signature: pdfSignature(path) };
     }
-    inputs.push({ directory, data, files, dirTime: statSync(runDir).mtimeMs, crops: collectCrops(runDir, directory) });
+    inputs.push({ directory, data, files, dirTime: statSync(runDir).mtimeMs, crops: collectCrops(runDir, directory), checkReports: collectCheckReports(runDir, directory) });
   }
   return inputs;
 }
@@ -111,18 +136,17 @@ const failBuilding = (message) => {
 };
 if (!Array.isArray(buildings) || !buildings.length) failBuilding('файл должен быть непустым массивом кварталов');
 const quarterNames = new Set();
-let houseTotal = 0;
-let houseRecord = null;
+const houseNames = new Set();
 for (const quarter of buildings) {
   if (typeof quarter?.name !== 'string' || !quarter.name.trim()) failBuilding('у квартала пустое name');
+  if (quarter.short !== undefined && (typeof quarter.short !== 'string' || !quarter.short.trim())) failBuilding(`у квартала «${quarter.name}» пустое short`);
   if (quarterNames.has(quarter.name)) failBuilding(`имя квартала «${quarter.name}» повторяется`);
   quarterNames.add(quarter.name);
   if (!Array.isArray(quarter.houses) || !quarter.houses.length) failBuilding(`у квартала «${quarter.name}» пустой houses`);
   for (const house of quarter.houses) {
-    houseTotal += 1;
-    if (houseTotal > 1) failBuilding(`второй дом «${house?.name}» — результаты прогона в данных страницы общие, и он показал бы результаты дома «${houseRecord?.name}» под своим именем`);
     if (typeof house?.name !== 'string' || !house.name.trim()) failBuilding(`у дома в квартале «${quarter.name}» пустое name`);
-    houseRecord = house;
+    if (houseNames.has(house.name)) failBuilding(`имя дома «${house.name}» повторяется: дом должен быть один во всех кварталах`);
+    houseNames.add(house.name);
     if (!Array.isArray(house.sections)) failBuilding(`у дома «${house.name}» sections — не массив`);
     const marks = new Set();
     for (const section of house.sections) {
@@ -323,19 +347,78 @@ function houseMaterials(house) {
     ? sections.map((section) => `${section.mark}: ${section.files}`).join('; ')
     : sections[0].files]));
 }
-const promptHouse = buildings[0].houses[0];
+// Дом результата проверки: прогон, чьи проверки ссылаются на запись реестра; дом назван
+// каталогом прогона — «2026-12-05-7.3-first-batch». Результат без прогона принадлежит
+// единственному дому данных; при нескольких домах такой результат — ошибка данных.
+function resultsWithHouse(results, reportInputs, houses) {
+  const houseByRecord = new Map();
+  for (const input of reportInputs) {
+    const house = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(input.directory)?.[1];
+    if (!house) continue;
+    for (const check of input.data.checks ?? []) {
+      for (const item of check.registry ?? []) {
+        if (typeof item?.id === 'string') houseByRecord.set(item.id, house);
+      }
+    }
+  }
+  const known = new Set(houses.map((house) => house.house));
+  return results.map((result) => {
+    const house = houseByRecord.get(result.id) ?? (houses.length === 1 ? houses[0].house : '');
+    if (!house) fail(`Результат проверки «${result.id}» не привязан к дому: добавьте прогон этого дома в runs/ или оставьте один дом в buildings.json`);
+    if (!known.has(house)) fail(`Результат проверки «${result.id}» привязан к дому «${house}», которого нет в buildings.json`);
+    return { ...result, house };
+  });
+}
+// Кварталы и дома страницы глав: из них выбирается объект проверки в шапке, у каждого дома
+// своя подпись квартала и свои комплекты по домену.
+const houses = buildings.flatMap((quarter) => quarter.houses.map((house) => ({
+  quarter: quarter.name,
+  short: quarter.short ?? quarter.name,
+  house: house.name,
+  materials: houseMaterials(house),
+})));
+// Опубликованные отчёты по записям: поиск на сайте NW по идентификатору записи. Поиск по дереву
+// отчётов идёт несколько секунд, поэтому запросы идут параллельно, а сайт может быть выключен —
+// тогда остаётся PDF проверки прогона.
+async function publishedReports(ids, quarter) {
+  const nwUrl = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
+  const found = await Promise.all(ids.map(async (id) => {
+    try {
+      const response = await fetch(`${nwUrl}/plugins/reports/api/search?q=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) return null;
+      const body = await response.json();
+      const items = Array.isArray(body?.items) ? body.items : [];
+      const own = items.filter((item) => item?.kind === 'file' && typeof item.path === 'string' && typeof item.name === 'string'
+        && (!quarter || item.path.includes(`/${quarter}/`)) && item.name.includes(id)
+        && !/d/.test(item.name.slice(item.name.indexOf(id) + id.length, item.name.indexOf(id) + id.length + 1)));
+      const newest = own.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))[0];
+      return newest ? [id, { href: `/api/nw/report?path=${encodeURIComponent(newest.path)}`, name: newest.name, size: newest.size ?? 0 }] : null;
+    } catch (error) {
+      // Сайт NW недоступен или поиск ничего не нашёл: остаётся PDF проверки прогона.
+      void error;
+      return null;
+    }
+  }));
+  return new Map(found.filter(Boolean));
+}
+
 let structuredDocument;
 let reportsDocument;
 let uploadsDocument;
 let uploadsSeedData;
 let reportInputs;
 try {
-  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), {
-    configuredIds, results,
-    object: { quarter: buildings[0].name, house: promptHouse.name },
-    materials: houseMaterials(promptHouse),
-  });
   reportInputs = visibleRuns(collectReports());
+  const recordReports = Object.fromEntries(recordCheckPdfs(reportInputs));
+  // Опубликованный отчёт записи важнее PDF прогона: агент собрал его по задаче и положил в панель «Отчёты».
+  for (const [id, published] of await publishedReports(Object.keys(recordReports), buildings[0].name)) {
+    recordReports[id] = { ...recordReports[id], ...published };
+  }
+  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), {
+    configuredIds, results: resultsWithHouse(results, reportInputs, houses),
+    houses,
+    recordReports,
+  });
   const partTopics = new Map(current.parts.map((part) => [part.id, part.topic]));
   const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({
     id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
@@ -405,6 +488,7 @@ console.log(`Структурированное ТЗ: ${structuredChapters.lengt
 const reportFiles = reportInputs.flatMap((input) => Object.values(reportOutputFiles(input.data, input.directory)).map((name) => ({ input, name })));
 const reportReady = reportFiles.filter(({ input, name }) => Object.hasOwn(input.files, name)).length;
 const reportChecks = reportInputs.reduce((sum, input) => sum + input.data.checks.length, 0);
-console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const reportChecksReady = reportInputs.reduce((sum, input) => sum + input.data.checks.filter((check) => Object.hasOwn(input.checkReports ?? {}, check.id)).length, 0);
+console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}, PDF проверок ${reportChecksReady}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
 const uploadFiles = uploadsSeedData.sections.reduce((sum, section) => sum + section.versions.length, 0);
 console.log(`Загрузка документов: ${uploadsSeedData.sections.length} ${plural(uploadsSeedData.sections.length, 'раздел', 'раздела', 'разделов')}, ${uploadFiles} ${plural(uploadFiles, 'файл', 'файла', 'файлов')}; ${UPLOADS_OUTPUT} (${(readFileSync(UPLOADS_OUTPUT).length / 1024).toFixed(0)} КБ)`);

@@ -464,6 +464,14 @@ a.brand { text-decoration: none; }
     return `<a class="md-file" href="${esc(reportsHref)}" target="_blank" rel="noopener" title="PDF-отчёт прогона — «Итоги проверок»"><span class="md-file-icon" aria-hidden="true">PDF</span><span>${mdEmphasis(esc(label))}</span>${name}${OPEN_ICON}</a>`;
   };
 
+  // Ссылка-чип на PDF в ответе агента: открывает отчёт этой проверки, а не страницу реестра.
+  const reportChips = (html, href, name) => {
+    if (!href) return html;
+    return html.replace(/(<a class="md-file" href=")[^"]*(")/g, (_, open, close) => `${open}${esc(href)}${close}`)
+      .replace(/(<span class="md-file-name">)[^<]*/g, (_, open) => `${open}${esc(name ?? '')}`)
+      .replace(/title="PDF-отчёт прогона — «Итоги проверок»"/g, 'title="PDF-отчёт по проверке"');
+  };
+
   // Ссылка: http(s) открывается в новой вкладке, файл вложения — через сервер демо, PDF-отчёт — кнопкой,
   // иной адрес остаётся текстом с путём.
   const mdLink = (label, target) => {
@@ -722,11 +730,13 @@ a.brand { text-decoration: none; }
     return `<div class="check-fact"><p>${fact.sheet ? `<b>${esc(fact.sheet)}</b> — ` : ''}${esc(fact.text)}</p>${crops}</div>`;
   }
 
-  function checkDetailHtml(check, key, run) {
-    const appendix = run.documents.find((doc) => doc.kind === 'appendix') ?? run.documents[0];
-    const pdfActions = appendix?.ready
-      ? `<a class="btn btn-sm" href="${esc(appendix.href)}" target="_blank" rel="noopener" title="${esc(appendix.title)}">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${esc(appendix.href)}" download="${esc(appendix.name)}" title="${esc(appendix.title)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`
-      : '<button type="button" class="btn btn-sm" disabled>Открыть PDF</button><button type="button" class="btn btn-sm" disabled>Скачать PDF</button>';
+  function checkDetailHtml(check, key) {
+    // Отчёт проверки — её собственный PDF (checks/<id>.pdf), без общего приложения прогона.
+    const report = check.report;
+    const reportTitle = `PDF-отчёт по проверке ${check.id}${check.title ? ` · ${check.title}` : ''}`;
+    const pdfActions = report?.ready
+      ? `<a class="btn btn-sm" data-pdf="open" href="${esc(report.href)}" target="_blank" rel="noopener" title="${esc(reportTitle)}">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" data-pdf="download" href="${esc(report.href)}" download="${esc(report.name)}" title="${esc(reportTitle)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`
+      : '<button type="button" class="btn btn-sm" disabled title="PDF проверки не собран">Открыть PDF</button><button type="button" class="btn btn-sm" disabled title="PDF проверки не собран">Скачать PDF</button>';
     const rows = [
       check.requirement ? `<dt>Требование</dt><dd>${esc(check.requirement)}</dd>` : '',
       check.found ? `<dt>Что установлено</dt><dd>${esc(check.found)}</dd>` : '',
@@ -792,7 +802,7 @@ a.brand { text-decoration: none; }
         <span class="check-date"${run.time ? ` title="Обновление данных прогона: ${esc(run.time)}"` : ''}><span>${esc(run.date)}</span>${run.time ? `<small>${esc(run.time.slice(-5))}</small>` : ''}</span>
         <button type="button" class="check-toggle" data-action="toggle-check" data-check="${esc(key)}" aria-expanded="${open}" aria-controls="${esc(region)}" aria-label="Подробности проверки ${esc(check.id)}: ${esc(check.title || 'Проверка')}"><svg class="check-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>
       </div>
-      <div class="check-detail" id="${esc(region)}"${open ? '' : ' hidden'}>${checkDetailHtml(check, key, run)}</div>
+      <div class="check-detail" id="${esc(region)}"${open ? '' : ' hidden'}>${checkDetailHtml(check, key)}</div>
     </article>`;
   }
 
@@ -845,14 +855,28 @@ a.brand { text-decoration: none; }
     return body;
   }
 
+  // Кнопки PDF в карточке проверки: опубликованный отчёт агента по этой записи заменяет
+  // статический отчёт проверки — он собран по задаче и содержит только её факты.
+  function applyReportActions(answerBlock, reportPath, reportName) {
+    if (!reportPath) return;
+    const slot = answerBlock.closest('.check-detail')?.querySelector('.check-toolbar-pdf');
+    if (!slot) return;
+    const href = `/api/nw/report?path=${encodeURIComponent(reportPath)}`;
+    slot.innerHTML = `<a class="btn btn-sm" href="${href}" target="_blank" rel="noopener" title="Открыть отчёт агента по этой проверке">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${href}&amp;download=1" download="${esc(reportName || 'отчёт.pdf')}" title="Скачать отчёт агента по этой проверке">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`;
+  }
+
   // Ответ агента в карточке проверки: шапка задания, ссылка на отчёт и markdown с кропами.
   // Разметка общая для свежего ответа и ответа, восстановленного из сохранённой записи.
-  function renderAnswer(answerBlock, { jobId, agentName, answer, reportPath, reportName }) {
+  function renderAnswer(answerBlock, { jobId, agentName, answer, reportPath, reportName }, check) {
     const reportLink = reportPath
       ? `<a href="/api/nw/report?path=${encodeURIComponent(reportPath)}" target="_blank" rel="noopener">${esc(reportName || 'Отчёт сайта')}</a>`
       : '';
-    answerBlock.innerHTML = `<div class="check-answer-head"><small>Ответ агента</small><span class="check-answer-job">Задание <code>${esc(jobId)}</code>${agentName ? ` · ${esc(agentName)}` : ''}</span>${reportLink}</div><div class="md">${renderMarkdown(answer || 'Ответ агента пуст.')}</div>`;
+    // Чип в тексте ответа ведёт на отчёт проверки: опубликованный агентом, иначе PDF проверки прогона.
+    const chipHref = reportPath ? `/api/nw/report?path=${encodeURIComponent(reportPath)}` : (check?.report?.ready ? check.report.href : '');
+    const chipName = reportPath ? (reportName || '') : (check?.report?.ready ? check.report.name : '');
+    answerBlock.innerHTML = `<div class="check-answer-head"><small>Ответ агента</small><span class="check-answer-job">Задание <code>${esc(jobId)}</code>${agentName ? ` · ${esc(agentName)}` : ''}</span>${reportLink}</div><div class="md">${reportChips(renderMarkdown(answer || 'Ответ агента пуст.'), chipHref, chipName)}</div>`;
     answerBlock.hidden = false;
+    applyReportActions(answerBlock, reportPath, reportName);
   }
 
   // Сохранённые ответы: сервер пишет последний успешный анализ записи, страница возвращает его в карточку
@@ -875,7 +899,7 @@ a.brand { text-decoration: none; }
       const analysis = byRecord.get(check?.registry?.[0]?.id);
       if (!analysis) continue;
       const answerBlock = article.querySelector('.check-answer');
-      if (answerBlock) renderAnswer(answerBlock, analysis);
+      if (answerBlock) renderAnswer(answerBlock, analysis, check);
       markAnalysedRow(analysis.recordId, Date.parse(analysis.doneAt));
     }
   }
@@ -932,7 +956,7 @@ a.brand { text-decoration: none; }
           renderAnswer(answerBlock, {
             jobId: job.id, agentName: job.agentName, answer: job.answer,
             reportPath: job.reportPath, reportName: job.reportName,
-          });
+          }, check);
           finish('done', job.recordUpdated
             ? `Анализ завершён · запись обновлена${job.updateNote ? ` (${job.updateNote})` : ''}`
             : `Анализ завершён · запись не обновлена${job.updateNote ? `: ${job.updateNote}` : ''}`);

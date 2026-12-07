@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lastCheckDates, REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
+import { lastCheckDates, recordCheckPdfs, REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
 
 const DEMO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -127,6 +127,7 @@ test('итоги проверки проецируются с разделом, 
     id: 'П-01', status: 'частично', tone: 'warn', title: 'Дефлекторы', domain: 'ОВ', section: '3.6',
     requirement: 'Дефлекторы — оцинкованная сталь', found: 'Оцинкованная сталь подтверждена',
     conclusion: 'Окраска не подтверждена', sheets: '2, 35',
+    report: { name: null, href: null, ready: false, size: null },
     facts: [{ sheet: '7.3-ОВ.2', text: 'Общие данные', crops: [] }],
     comparison: { header: ['Требование ТЗ', 'Проект', 'Итог'], rows: [['Оцинкованная сталь', 'Подтверждено', 'Соответствует']] },
     remarks: ['Окраска не указана'], request: ['Уточнение проектировщика'],
@@ -198,8 +199,68 @@ test('необязательные итоги проверки проециру�
   const item = payloadOf(reportsHtml(TEMPLATE, [makeInput()])).runs[0].checkItems[0];
   assert.deepEqual(item, {
     id: 'П-соответствует', status: 'соответствует', tone: 'pass', title: '', domain: '', section: '',
-    requirement: '', found: '', conclusion: '', sheets: '', facts: [], comparison: null, remarks: [], request: [], registry: [], targets: [],
+    requirement: '', found: '', conclusion: '', sheets: '',
+    report: { name: null, href: null, ready: false, size: null },
+    facts: [], comparison: null, remarks: [], request: [], registry: [], targets: [],
   });
+});
+
+test('отчёт проверки — её собственный PDF, а не приложение прогона', () => {
+  const input = makeInput();
+  input.data.checks = [{ id: 'П-03', status: 'частично', title: 'Нумерация секций' }];
+  input.checkReports = { 'П-03': { name: 'П-03.pdf', size: 4321, signature: '%PDF' } };
+  const run = payloadOf(reportsHtml(TEMPLATE, [input])).runs[0];
+  const appendix = run.documents.find((doc) => doc.kind === 'appendix');
+  assert.deepEqual(run.checkItems[0].report, {
+    name: 'П-03_Нумерация секций_7.3.pdf',
+    href: `runs/${encodeURIComponent(input.directory)}/checks/${encodeURIComponent('П-03.pdf')}`,
+    ready: true,
+    size: 4321,
+  });
+  assert.notEqual(run.checkItems[0].report.href, appendix.href, 'общее приложение прогона не подставляется');
+});
+
+test('имя скачиваемого PDF проверки очищается от знаков пути', () => {
+  const input = makeInput();
+  input.data.checks = [{ id: 'П-1', status: 'частично', title: 'А/Б: «вопрос»' }];
+  input.checkReports = { 'П-1': { name: 'П-1.pdf', size: 10, signature: '%PDF' } };
+  const report = payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].checkItems[0].report;
+  assert.equal(report.name, 'П-1_А-Б- «вопрос»_7.3.pdf');
+});
+
+test('без PDF проверки кнопки остаются выключенными: общее приложение не подставляется', () => {
+  const input = makeInput();
+  input.data.checks = [{ id: 'П-03', status: 'частично', title: 'Нумерация секций' }];
+  const report = payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].checkItems[0].report;
+  assert.deepEqual(report, { name: null, href: null, ready: false, size: null });
+});
+
+test('PDF проверок проецируются на записи реестра: поздний прогон перекрывает ранний', () => {
+  const older = makeInput();
+  older.data.checks = [{ id: 'П-1', status: 'частично', title: 'Старый отчёт', registry: [{ id: 'ТЗ5-0116' }] }];
+  older.checkReports = { 'П-1': { name: 'old.pdf', size: 10, signature: '%PDF' } };
+  const newer = makeInput();
+  newer.directory = '2026-12-01-7.3-other';
+  newer.data.run.id = newer.directory;
+  newer.data.run.date = '01.12.2026';
+  newer.data.checks = [{ id: 'П-2', status: 'частично', title: 'Новый отчёт', registry: [{ id: 'ТЗ5-0116' }, { id: 'ТЗ5-0117' }] }];
+  newer.checkReports = { 'П-2': { name: 'new.pdf', size: 20, signature: '%PDF' } };
+  const reports = recordCheckPdfs([newer, older]);
+  const expected = {
+    name: 'П-2_Новый отчёт_7.3.pdf',
+    href: `runs/${encodeURIComponent(newer.directory)}/checks/${encodeURIComponent('new.pdf')}`,
+    ready: true,
+    size: 20,
+  };
+  assert.deepEqual(reports.get('ТЗ5-0116'), expected);
+  assert.deepEqual(reports.get('ТЗ5-0117'), expected);
+  assert.equal(reports.size, 2);
+});
+
+test('PDF проверки без файла не проецируется на запись', () => {
+  const input = makeInput();
+  input.data.checks = [{ id: 'П-1', status: 'частично', title: 'Без файла', registry: [{ id: 'ТЗ5-0116' }] }];
+  assert.equal(recordCheckPdfs([input]).size, 0);
 });
 
 test('дата последней проверки берётся из самого нового прогона', () => {
@@ -266,6 +327,10 @@ const invalidCases = [
   ['нет files', (input) => { input.files = null; }, TEMPLATE, /files/],
   ['неправильный размер', (input) => { input.files['01_Протокол.pdf'].size = -1; }, TEMPLATE, /size/],
   ['не PDF', (input) => { input.files['01_Протокол.pdf'].signature = 'HTML'; }, TEMPLATE, /%PDF/],
+  ['нетекстовый checkReports', (input) => { input.checkReports = 'нет'; }, TEMPLATE, /checkReports/],
+  ['небезопасный файл отчёта проверки', (input) => { input.checkReports = { 'П-соответствует': { name: '../x.pdf', size: 1, signature: '%PDF' } }; }, TEMPLATE, /отчёт проверки/],
+  ['неправильный размер отчёта проверки', (input) => { input.checkReports = { 'П-соответствует': { name: 'x.pdf', size: -1, signature: '%PDF' } }; }, TEMPLATE, /отчёт проверки/],
+  ['отчёт проверки не PDF', (input) => { input.checkReports = { 'П-соответствует': { name: 'x.pdf', size: 1, signature: 'HTML' } }; }, TEMPLATE, /%PDF/],
 ];
 for (const [name, mutate, template, expected] of invalidCases) {
   test(`отклоняется: ${name}`, () => {
@@ -353,4 +418,12 @@ test('шаблон reports.html: повторный анализ запуска�
   assert.ok(template.includes('/api/agent-tasks/typical/'), 'текст задачи берётся из типовой задачи записи');
   assert.ok(!template.includes('Демонстрационный повторный анализ'), 'демо-подпись кнопки заменена реальной');
   assert.ok(!template.includes('analysisTimers'), 'демо-таймер удалён');
+});
+
+test('шаблон reports.html: кнопки проверки открывают её отчёт, а не приложение прогона', () => {
+  const template = readFileSync(resolve(DEMO, 'src', 'reports.html'), 'utf8');
+  assert.ok(template.includes('const report = check.report;'), 'кнопки берут отчёт проверки');
+  assert.ok(template.includes('data-pdf="open"') && template.includes('data-pdf="download"'), 'у кнопок есть назначение открыть и скачать');
+  assert.ok(!template.includes("const appendix = run.documents.find"), 'общее приложение под проверку не подставляется');
+  assert.ok(template.includes('applyReportActions'), 'опубликованный отчёт агента заменяет кнопки проверки');
 });

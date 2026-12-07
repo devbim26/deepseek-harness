@@ -113,9 +113,9 @@ test('build.mjs использует активные задачи и reviewed-�
     "const storedResults = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));",
     'const results = storedResults.map((result) => ({ ...result, checkedAt: result.checkedAt || checkedAtOf(result.id) }));',
     'current, manifest.at(-1), {',
-    'configuredIds, results,',
-    'object: { quarter: buildings[0].name, house: promptHouse.name },',
-    'materials: houseMaterials(promptHouse),',
+    'configuredIds, results: resultsWithHouse(results, reportInputs, houses),',
+    'houses,',
+    'const houses = buildings.flatMap((quarter) => quarter.houses.map((house) => ({',
     'настроено ${configuredIds.length}; подтверждённых результатов ${results.length}',
   ];
   for (const snippet of snippets) assert.ok(source.includes(snippet), `в build.mjs нет: ${snippet}`);

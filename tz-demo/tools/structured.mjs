@@ -4,10 +4,10 @@ export const STRUCTURED_MARKER = '/*__STRUCTURED_DATA__*/';
 
 const CHAPTER_SHORT = /^Глава \d+$/;
 const FIELDS = ['id', 'section', 'title', 'page', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote'];
-const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops'];
+const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops', 'house'];
 const CROP_FIELDS = ['caption', 'source', 'image'];
 const REQUIRED_TEXT = ['id', 'section', 'domain', 'cls', 'severity', 'short', 'rule', 'quote'];
-const REQUIRED_RESULT_TEXT = ['id', 'verdict', 'fact', 'evidence', 'jobId', 'answer'];
+const REQUIRED_RESULT_TEXT = ['id', 'verdict', 'fact', 'evidence', 'jobId', 'answer', 'house'];
 const CLASSES = new Set(['A', 'B', 'C', 'D', 'E']);
 const SEVERITIES = new Set(['blocking', 'recommended', 'approval']);
 const VERDICTS = new Set(['pass', 'partial', 'fail', 'na', 'nd']);
@@ -57,14 +57,22 @@ function resultOf(result, configuredIds, knownIds) {
     : field === 'checkedAt' ? (typeof result.checkedAt === 'string' ? result.checkedAt : '') : result[field]]));
 }
 
-// Объект проверки для промпта: квартал и дом, к которым привязаны задания агента.
-function objectOf(value) {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'object' || Array.isArray(value)) fail('object должен быть объектом с полями quarter и house');
-  for (const field of ['quarter', 'house']) {
-    if (typeof value[field] !== 'string' || !value[field].trim()) fail(`object.${field} — пустая или нетекстовая строка`);
-  }
-  return { quarter: value.quarter, house: value.house };
+// Кварталы и дома, из которых выбирается объект проверки в шапке страницы: у каждого дома
+// своя подпись квартала и свои комплекты по домену.
+function housesOf(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.length) fail('houses должен быть непустым массивом домов');
+  const keys = new Set();
+  return value.map((house) => {
+    if (house === null || typeof house !== 'object' || Array.isArray(house)) fail('house должен быть объектом с полями quarter, short, house и materials');
+    for (const field of ['quarter', 'short', 'house']) {
+      if (typeof house[field] !== 'string' || !house[field].trim()) fail(`house.${field} — пустая или нетекстовая строка`);
+    }
+    const key = `${house.quarter}|${house.house}`;
+    if (keys.has(key)) fail(`дом «${house.house}» квартала «${house.quarter}» повторяется`);
+    keys.add(key);
+    return { quarter: house.quarter, short: house.short, house: house.house, materials: materialsOf(house.materials) };
+  });
 }
 
 // Комплекты дома по домену для строки «Материалы» промпта.
@@ -78,6 +86,23 @@ function materialsOf(value) {
     materials[domain] = text;
   }
   return materials;
+}
+
+// PDF проверок по записям: берутся только записи текущей ревизии, отчёт без файла не проецируется.
+function reportsOf(value, knownIds) {
+  if (value === undefined) return new Map();
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail('recordReports должен быть объектом «id → PDF»');
+  const reports = new Map();
+  for (const [id, report] of Object.entries(value)) {
+    if (!knownIds.has(id)) continue;
+    if (report === null || typeof report !== 'object' || Array.isArray(report)) fail(`recordReports[${id}] — не объект`);
+    if (report.ready !== true) continue;
+    if (typeof report.href !== 'string' || !report.href.trim()) fail(`recordReports[${id}].href — пустая или нетекстовая строка`);
+    if (typeof report.name !== 'string' || !report.name.trim()) fail(`recordReports[${id}].name — пустая или нетекстовая строка`);
+    if (!Number.isInteger(report.size) || report.size < 0) fail(`recordReports[${id}].size — не целое неотрицательное число`);
+    reports.set(id, { href: report.href, name: report.name, ready: true, size: report.size });
+  }
+  return reports;
 }
 
 function outlineKeys(outline) {
@@ -108,24 +133,19 @@ function countOutline(outline, own) {
   return counts;
 }
 
-// Сводка карточки главы: требования, настроенные и проверенные записи, исходы проверок и записи без проверки.
+// Сводка карточки главы: требования и настройки — свойства главы, исходы проверок — свойства дома,
+// поэтому сводка хранит их отдельно: у выбранного дома свои числа, у остальных домов — нули.
 function chapterStats(records) {
-  const verdicts = { pass: 0, partial: 0, fail: 0, na: 0, nd: 0 };
-  let checked = 0;
+  const configured = records.filter((record) => record.configured).length;
+  const byHouse = {};
   for (const record of records) {
     if (!record.result) continue;
-    checked += 1;
-    verdicts[record.result.verdict] += 1;
+    const house = byHouse[record.result.house] ?? (byHouse[record.result.house] = { checked: 0, pass: 0, partial: 0, fail: 0, na: 0, nd: 0 });
+    house.checked += 1;
+    house[record.result.verdict] += 1;
   }
-  const configured = records.filter((record) => record.configured).length;
-  return {
-    total: records.length,
-    configured,
-    checked,
-    pending: configured - checked,
-    unchecked: records.length - configured,
-    ...verdicts,
-  };
+  for (const house of Object.values(byHouse)) house.pending = configured - house.checked;
+  return { total: records.length, configured, unchecked: records.length - configured, byHouse };
 }
 
 /**
@@ -136,11 +156,11 @@ function chapterStats(records) {
  * @param {object} [options] Настройки и подтверждённые результаты текущей ревизии.
  * @param {string[]} [options.configuredIds=[]] Идентификаторы настроенных задач.
  * @param {object[]} [options.results=[]] Reviewed-результаты настроенных задач.
- * @param {{quarter: string, house: string}} [options.object] Объект проверки: квартал и дом для заданий агента.
- * @param {Record<string, string>} [options.materials] Комплекты дома по домену для строки «Материалы» промпта.
+ * @param {{quarter: string, short: string, house: string, materials: Record<string, string>}[]} [options.houses=[]] Кварталы и дома, доступные для выбора объекта проверки в шапке.
+ * @param {Record<string, {href: string, name: string, ready: boolean, size: number}>} [options.recordReports] PDF проверок по идентификаторам записей.
  * @returns {string} Автономный HTML с объявлением DATA.
  */
-export function structuredHtml(template, revision, manifest, { configuredIds = [], results = [], object: objectValue, materials: materialsValue } = {}) {
+export function structuredHtml(template, revision, manifest, { configuredIds = [], results = [], recordReports: recordReportsValue, houses: housesValue } = {}) {
   const label = `ревизия ${manifest?.n ?? revision?.n ?? '?'}`;
   if (!template.includes(STRUCTURED_MARKER)) fail(`${label}: в шаблоне нет маркера ${STRUCTURED_MARKER}`);
   if (!Array.isArray(configuredIds)) fail(`${label}: configuredIds не массив`);
@@ -168,6 +188,7 @@ export function structuredHtml(template, revision, manifest, { configuredIds = [
 
   const knownIds = new Set(chapters.flatMap((chapter) => chapter.selected.map((record) => record.id)));
   const configured = new Set(configuredIds);
+  const recordReports = reportsOf(recordReportsValue, knownIds);
   const resultById = new Map();
   for (const result of results) {
     const projected = resultOf(result, configured, knownIds);
@@ -179,7 +200,8 @@ export function structuredHtml(template, revision, manifest, { configuredIds = [
     const records = selected.map((record) => {
       const fields = Object.fromEntries([...FIELDS, 'configured'].map((field) => [field, field === 'configured' ? configured.has(record.id) : record[field]]));
       const result = resultById.get(record.id);
-      return result ? { ...fields, result } : fields;
+      const report = recordReports.get(record.id);
+      return { ...fields, ...(report ? { report } : {}), ...(result ? { result } : {}) };
     });
     const own = new Map();
     for (const record of records) {
@@ -193,8 +215,7 @@ export function structuredHtml(template, revision, manifest, { configuredIds = [
   const payload = {
     revision: manifest,
     defaultPart: STRUCTURED_PART,
-    object: objectOf(objectValue),
-    materials: materialsOf(materialsValue),
+    houses: housesOf(housesValue),
     chapters: projected,
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');

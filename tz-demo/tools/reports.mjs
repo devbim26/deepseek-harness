@@ -296,16 +296,43 @@ function cropOf(crop, directory, cropFiles, label) {
   };
 }
 
-function projectCheck(check, label, directory, cropFiles, context) {
+// Имя скачиваемого PDF проверки: «П-03_Нумерация секций_7.3.pdf». Знаки пути и служебные
+// символы имени файла заменяются дефисом; подпись из check.title необязательна.
+function checkReportName(check, title, houseKey) {
+  const raw = `${check.id}_${title || 'проверка'}_${houseKey}.pdf`;
+  return raw.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+}
+
+// Отчёт проверки — отдельный PDF из приложения прогона (checks/<id>.pdf). Отсутствие файла
+// оставляет кнопки выключенными: общее приложение под проверкой не открывается.
+function reportOf(check, label, directory, checkReports, title, houseKey) {
+  const file = checkReports[check.id];
+  if (file === undefined) return { name: null, href: null, ready: false, size: null };
+  if (!object(file) || typeof file.name !== 'string' || !file.name || /[\\/]/.test(file.name)) {
+    fail(`${label}: отчёт проверки ${check.id} имеет некорректное имя файла`);
+  }
+  if (!Number.isInteger(file.size) || file.size < 0) fail(`${label}: отчёт проверки ${check.id} имеет некорректный size`);
+  if (file.signature !== '%PDF') fail(`${label}: отчёт проверки ${check.id} не начинается с %PDF`);
+  return {
+    name: checkReportName(check, title, houseKey),
+    href: `runs/${encodeURIComponent(directory)}/checks/${encodeURIComponent(file.name)}`,
+    ready: true,
+    size: file.size,
+  };
+}
+
+function projectCheck(check, label, directory, cropFiles, context, checkReports, houseKey) {
   const facts = checkFacts(check, label).map((fact) => ({
     ...fact,
     crops: fact.crops.map((crop) => cropOf(crop, directory, cropFiles, label)),
   }));
+  const texts = Object.fromEntries(CHECK_TEXT_FIELDS.map((field) => [field, checkText(check, field, label)]));
   return {
     id: check.id,
     status: check.status,
     tone: toneOf(check.status),
-    ...Object.fromEntries(CHECK_TEXT_FIELDS.map((field) => [field, checkText(check, field, label)])),
+    ...texts,
+    report: reportOf(check, label, directory, checkReports, texts.title, houseKey),
     facts,
     comparison: comparisonOf(check, label),
     ...Object.fromEntries(CHECK_LIST_FIELDS.map((field) => [field, checkStrings(check, field, label)])),
@@ -376,11 +403,13 @@ function projectRun(input, context) {
       ready: file !== undefined, size: file?.size ?? null,
     };
   });
-  const checkItems = checks.map((check) => projectCheck(check, label, directory, cropFiles, context));
   // Ключ дома в id прогона: «2026-11-26-7.3-demo» → «7.3»; по нему из buildings.json проецируются
   // имена квартала и дома — задание повторного анализа отправляет их плагину сайта. Дом вне buildings.json
   // оставляет пару пустой: кнопка анализа на странице сообщает об отсутствии привязки.
   const houseKey = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(run.id)?.[1];
+  const checkReports = input.checkReports ?? {};
+  if (!object(checkReports)) fail(`${label}: checkReports должен быть объектом PDF проверок`);
+  const checkItems = checks.map((check) => projectCheck(check, label, directory, cropFiles, context, checkReports, houseKey ?? run.id));
   const quarter = houseKey !== undefined && context.quarterByHouse.has(houseKey) ? context.quarterByHouse.get(houseKey) : null;
   return {
     order: dateOrder(run.date, label),
@@ -396,6 +425,32 @@ function projectRun(input, context) {
       house: quarter === null ? null : houseKey,
     },
   };
+}
+
+/** Отдельные PDF проверок по записям реестра: поздний прогон перекрывает ранний.
+ * Проверка попадает на каждую запись, которую она проверяет; отчёт без файла не проецируется.
+ * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
+ * @returns {Map<string, {name: string, href: string, ready: true, size: number}>} PDF по идентификатору записи.
+ */
+export function recordCheckPdfs(inputs) {
+  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
+  const ordered = visibleRuns(inputs).map((input) => {
+    const label = `прогон ${input.directory}`;
+    const { run, checks } = validateRun(input.data, input.directory);
+    return { input, run, checks, label, order: dateOrder(run.date, label) };
+  }).sort((a, b) => a.order - b.order || a.run.id.localeCompare(b.run.id, 'ru'));
+  const reports = new Map();
+  for (const { input, run, checks, label } of ordered) {
+    const checkReports = input.checkReports ?? {};
+    if (!object(checkReports)) fail(`${label}: checkReports должен быть объектом PDF проверок`);
+    const houseKey = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(run.id)?.[1] ?? run.id;
+    for (const check of checks) {
+      const report = reportOf(check, label, input.directory, checkReports, typeof check.title === 'string' ? check.title : '', houseKey);
+      if (!report.ready) continue;
+      for (const item of checkRegistry(check, label)) reports.set(item.id, report);
+    }
+  }
+  return reports;
 }
 
 /** Встраивает минимальную проекцию прогонов и итогов в автономный шаблон.

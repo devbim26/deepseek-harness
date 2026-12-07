@@ -55,7 +55,13 @@ a { color: inherit; }
 h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
 /* Шапка документа: слайдер глав. */
 .document-header { margin-top: var(--s2); }
-.chapter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.chapter-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+/* Объект проверки в шапке: квартал и дом выбираются здесь же. */
+.object-pick { display: flex; align-items: center; gap: var(--s4); }
+.object-field { display: inline-flex; align-items: center; gap: var(--s2); }
+.object-name { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
+.object-field select { min-height: 28px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.object-field select:hover { border-color: var(--accent); }
 .chapter-pos { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .build-stamp { margin-top: var(--s2); color: var(--ink-3); font-size: 12px; }
 .slide-btn { position: absolute; top: 50%; z-index: 2; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); box-shadow: 0 4px 12px rgba(15, 27, 45, .16); cursor: pointer; transform: translateY(-50%); }
@@ -382,6 +388,10 @@ a.brand { text-decoration: none; }
   <section class="document-header" data-od-id="document-header">
     <div class="chapter-head">
       <p class="eyebrow" id="revision-label"></p>
+      <div class="object-pick">
+        <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
+        <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
+      </div>
       <span class="chapter-pos" id="chapter-pos" aria-hidden="true"></span>
     </div>
     <div class="chapter-slider">
@@ -487,9 +497,55 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     na: { label: 'Неприменимо', tone: 'na' },
     nd: { label: 'Не проверено', tone: 'nd' },
   };
+  // Объект проверки: квартал и дом выбираются в шапке страницы. Выбор хранится в адресе —
+  // он переживает перезагрузку и им можно поделиться ссылкой.
+  const HOUSES = DATA.houses ?? [];
+  const QUARTERS = [];
+  for (const house of HOUSES) {
+    const quarter = QUARTERS.find((item) => item.quarter === house.quarter);
+    if (quarter) quarter.houses.push(house);
+    else QUARTERS.push({ quarter: house.quarter, short: house.short, houses: [house] });
+  }
+  const wanted = new URLSearchParams(location.search);
+  let selected = HOUSES.find((item) => item.house === wanted.get('house') && (!wanted.get('quarter') || item.quarter === wanted.get('quarter')))
+    ?? QUARTERS.find((item) => item.quarter === wanted.get('quarter'))?.houses[0]
+    ?? HOUSES[0]
+    ?? null;
+  // Результат проверки принадлежит дому: у другого дома подтверждённых результатов нет.
+  const resultOf = (record) => (selected && record.result?.house === selected.house ? record.result : null);
+  // Шапка: список кварталов и домов — из данных демо, выбранный дом — в адресе страницы.
+  function renderObjectPick() {
+    const quarterSelect = $('#quarter-select');
+    const houseSelect = $('#house-select');
+    if (!quarterSelect || !houseSelect) return;
+    quarterSelect.innerHTML = QUARTERS.map((item) => `<option value="${esc(item.quarter)}"${item.quarter === selected?.quarter ? ' selected' : ''}>${esc(item.short)}</option>`).join('');
+    const houses = QUARTERS.find((item) => item.quarter === selected?.quarter)?.houses ?? [];
+    houseSelect.innerHTML = houses.map((item) => `<option value="${esc(item.house)}"${item.house === selected?.house ? ' selected' : ''}>${esc(item.house)}</option>`).join('');
+  }
+  // Смена дома меняет объект проверки: результаты и сводка главы собираются заново.
+  function selectHouse(house) {
+    if (!house || house.house === selected?.house) return;
+    selected = house;
+    const url = new URL(location.href);
+    url.searchParams.set('quarter', house.quarter);
+    url.searchParams.set('house', house.house);
+    history.replaceState(null, '', url);
+    renderObjectPick();
+    chapterTrack.innerHTML = CHAPTERS.map((chapter) => chapterCardHtml(chapter)).join('');
+    loadChapter(activePartId);
+  }
+  function initObjectPick() {
+    renderObjectPick();
+    $('#quarter-select').addEventListener('change', (event) => {
+      selectHouse(QUARTERS.find((item) => item.quarter === event.target.value)?.houses[0]);
+    });
+    $('#house-select').addEventListener('change', (event) => {
+      selectHouse(HOUSES.find((item) => item.house === event.target.value && item.quarter === selected?.quarter));
+    });
+  }
   // Запись настроена, но подтверждённого результата ещё нет.
   const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
-  const statusOf = (record) => (record.result ? VERDICTS[record.result.verdict] : PENDING);
+  const statusOf = (record) => { const result = resultOf(record); return result ? VERDICTS[result.verdict] : PENDING; };
 
   /* ---------- Штамп сборки и автообновление ---------- */
 
@@ -550,8 +606,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const rest = text.slice(at + '/attachments/v1/objects/'.length);
     return /^[^\/]+\/[^\/]+$/.test(rest) ? text : '';
   };
+  // Адрес сервера целиком: отчёт открывается и отдельным blob-документом, где пути от корня
+  // не разрешаются. Без http(s) адрес остаётся от корня — так разметку проверяют тесты в Node.
+  const serverOrigin = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin : '';
   // Адрес файла вложения в демо: сервер отдаёт файл вложения в браузер.
-  const attachmentUrl = (file) => `/api/nw/attachment?path=${encodeURIComponent(file)}`;
+  const attachmentUrl = (file) => `${serverOrigin}/api/nw/attachment?path=${encodeURIComponent(file)}`;
   // «Итоги проверок» рядом со страницей: адрес считается от текущей страницы, поэтому работает и из file://, и с сервера.
   const reportsHref = (() => {
     const href = typeof location === 'undefined' ? '' : location.href;
@@ -589,6 +648,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const mdFile = (label, address) => {
     const name = label.trim() === address ? '' : `<span class="md-file-name">${esc(address)}</span>`;
     return `<a class="md-file" href="${esc(reportsHref)}" target="_blank" rel="noopener" title="PDF-отчёт прогона — «Итоги проверок»"><span class="md-file-icon" aria-hidden="true">PDF</span><span>${mdEmphasis(esc(label))}</span>${name}${OPEN_ICON}</a>`;
+  };
+
+  // Ссылка-чип на PDF в ответе агента: открывает отчёт самой записи, а не страницу реестра.
+  const reportChips = (html, report) => {
+    const href = report?.ready ? report.href : '';
+    if (!href) return html;
+    return html.replace(/(<a class="md-file" href=")[^"]*(")/g, (_, open, close) => `${open}${esc(href)}${close}`)
+      .replace(/(<span class="md-file-name">)[^<]*/g, (_, open) => `${open}${esc(report.name ?? '')}`)
+      .replace(/title="PDF-отчёт прогона — «Итоги проверок»"/g, 'title="PDF-отчёт по задаче"');
   };
 
   // Ссылка: http(s) открывается в новой вкладке, файл вложения — через сервер демо, PDF-отчёт — кнопкой,
@@ -856,6 +924,23 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     for (const child of node.children) indexTree(child, node.key);
   }
 
+  // Сводка главы для выбранного дома: требования и настройки — свойства главы, исходы проверок — свойства дома.
+  function statsFor(chapter) {
+    const house = chapter.stats.byHouse?.[selected?.house ?? ''] ?? {};
+    const checked = house.checked ?? 0;
+    return {
+      total: chapter.stats.total,
+      configured: chapter.stats.configured,
+      unchecked: chapter.stats.unchecked,
+      checked,
+      pending: chapter.stats.configured - checked,
+      pass: house.pass ?? 0,
+      partial: house.partial ?? 0,
+      fail: house.fail ?? 0,
+      na: house.na ?? 0,
+      nd: house.nd ?? 0,
+    };
+  }
   function summaryText(stats) {
     return `${stats.total} ${plural(stats.total, 'требование', 'требования', 'требований')}; проверено ${stats.checked}; без проверки ${stats.unchecked}`;
   }
@@ -887,7 +972,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="chapter-cover" aria-hidden="true"><span class="chapter-cover-kicker">Глава</span><span class="chapter-cover-num">${esc(number ? number.padStart(2, '0') : '—')}</span></div>
       <div class="chapter-body">
         <h2 class="chapter-title"><button type="button" class="chapter-select" data-part="${esc(chapter.part.id)}"${active ? ' aria-current="true"' : ''}>${esc(chapter.part.short)}. ${esc(chapter.part.topic)}</button></h2>
-        <div class="chapter-details"><div>${summaryHtml(chapter.stats)}</div></div>
+        <div class="chapter-details"><div>${summaryHtml(statsFor(chapter))}</div></div>
       </div>
     </article>`;
   }
@@ -902,9 +987,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   function recordHtml(record) {
     const cls = CLASSES[record.cls];
-    const result = record.result;
+    const result = resultOf(record);
     const status = statusOf(record);
     const resultId = `result-${record.id}`;
+    // Отчёт записи — PDF проверки прогона; без него остаётся локальная HTML-сводка.
+    const report = record.report;
+    const reportActions = report?.ready
+      ? `<a class="btn btn-sm" href="${esc(report.href)}" target="_blank" rel="noopener" title="Открыть PDF-отчёт по записи ${esc(record.id)} в новой вкладке">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${esc(report.href)}" download="${esc(report.name)}" title="Скачать PDF-отчёт по записи ${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`
+      : `<button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}" title="Открыть локальную HTML-сводку проверки">${OPEN_ICON}<span>Открыть HTML</span></button><button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}" title="Скачать локальную HTML-сводку проверки">${DOWNLOAD_ICON}<span>Скачать HTML</span></button>`;
     // Дата и время последней проверки записи; у результата без времени — прочерк.
     const checkedMs = result?.checkedAt ? Date.parse(result.checkedAt) : 0;
     const checkedText = checkedMs ? stampText(checkedMs) : '—';
@@ -932,14 +1022,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="req-detail" id="${esc(resultId)}" hidden>
         ${result ? `<div class="req-toolbar">
           <button type="button" class="btn btn-sm" data-action="show-report" data-id="${esc(record.id)}">Показать отчёт</button>
-          <span class="req-toolbar-end">
-            <button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}">${OPEN_ICON}<span>Открыть отчёт</span></button>
-            <button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать отчёт</span></button>
-          </span>
+          <span class="req-toolbar-end">${reportActions}</span>
         </div>` : ''}
         <div class="req-answer">
           ${result ? `<div class="req-answer-head"><small>Ответ агента</small><span class="req-answer-job">Задание <code>${esc(result.jobId)}</code></span></div>
-          <div class="md">${renderMarkdown(result.answer)}</div>
+          <div class="md">${reportChips(renderMarkdown(result.answer), record.report)}</div>
           ${cropsHtml(result)}` : `<p class="req-note">${status.text}</p>`}
           <div class="req-basis">
             ${result?.evidence ? `<div><span class="req-answer-label">Источник факта</span>${esc(result.evidence)}</div>` : ''}
@@ -1291,7 +1378,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     applyFilters();
     syncRunButtons();
     syncChapterCards();
-    $('#chapter-live').textContent = `${part.short}. ${part.topic}. ${summaryText(chapter.stats)}`;
+    $('#chapter-live').textContent = `${part.short}. ${part.topic}. ${summaryText(statsFor(chapter))}`;
   }
 
   const chapterTrack = $('#chapter-track');
@@ -1413,7 +1500,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     applyFilters();
   });
   function reportContent(record) {
-    const result = record.result;
+    const result = resultOf(record);
     const status = statusOf(record);
     return `<h3>${esc(record.short)}</h3><dl>
       <dt>ID</dt><dd>${esc(record.id)}</dd>
@@ -1427,12 +1514,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       ${result?.note ? `<dt>Примечание</dt><dd>${esc(result.note)}</dd>` : ''}
     </dl>
     <h3>Ответ агента</h3>
-    <div class="md">${renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен')}</div>
+    <div class="md">${reportChips(renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен'), record.report)}</div>
     ${cropsHtml(result)}`;
   }
 
   function reportDocument(record) {
-    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${record.result ? `Сформирован локально из сохранённого ответа агента (задание ${esc(record.result.jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${resultOf(record) ? `Сформирован локально из сохранённого ответа агента (задание ${esc(resultOf(record).jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
   }
 
   const reportUrls = new Set();
@@ -1444,6 +1531,39 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   window.addEventListener('beforeunload', () => {
     for (const url of reportUrls) URL.revokeObjectURL(url);
   });
+
+  // Опубликованный PDF агента по записи заменяет статический PDF прогона: он собран по задаче.
+  // Отчёт запоминается в DATA, чтобы переключение главы не вернуло старый файл.
+  function applyPdfReport(recordId, reportPath, reportName) {
+    if (!reportPath) return;
+    const href = `/api/nw/report?path=${encodeURIComponent(reportPath)}`;
+    const record = DATA.chapters.flatMap((chapter) => chapter.records).find((item) => item.id === recordId);
+    if (record) record.report = { href, name: reportName || 'отчёт.pdf', ready: true, size: record.report?.size ?? 0, live: true };
+    const card = [...document.querySelectorAll('.requirement')].find((item) => item.dataset.record === recordId);
+    const slot = card?.querySelector('.req-toolbar-end');
+    if (!slot) return;
+    slot.innerHTML = `<a class="btn btn-sm" href="${href}" target="_blank" rel="noopener" title="Открыть PDF-отчёт агента по записи">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${href}&amp;download=1" download="${esc(reportName || 'отчёт.pdf')}" title="Скачать PDF-отчёт агента по записи">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`;
+    // Чип в тексте ответа ведёт на тот же опубликованный отчёт, что и кнопки.
+    const answer = card?.querySelector('.req-answer .md');
+    if (answer && resultOf(record)) answer.innerHTML = reportChips(renderMarkdown(resultOf(record).answer), record.report);
+  }
+
+  // Сохранённые анализы: у записи уже есть опубликованный PDF — кнопки открывают его.
+  async function restoreRecordReports() {
+    let list;
+    try {
+      const body = await readJson(await fetch('/api/nw/analyses', { cache: 'no-store' }));
+      list = Array.isArray(body?.analyses) ? body.analyses : [];
+    } catch (error) {
+      // Страница открыта без сервера демо или он перезапускается: остаются PDF проверок прогона.
+      void error;
+      return;
+    }
+    for (const item of list) {
+      if (typeof item?.recordId !== 'string' || typeof item?.reportPath !== 'string') continue;
+      applyPdfReport(item.recordId, item.reportPath, item.reportName);
+    }
+  }
 
   function showReport(record) {
     $('#report-title').textContent = `Отчёт проверки · ${record.id}`;
@@ -1485,10 +1605,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function promptOf(record, taskText = '') {
     if (!record || !taskText.trim()) return '';
     const part = CHAPTER_BY_ID.get(RECORD_OWNER.get(record.id))?.part;
-    const materials = DATA.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    const materials = selected?.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
     return [
       `Задача: ${record.id} · ${record.short}`,
-      `Объект: ${DATA.object?.quarter ?? '?'}, дом ${DATA.object?.house ?? '?'}`,
+      `Объект: ${selected?.quarter ?? '?'}, дом ${selected?.house ?? '?'}`,
       `Требование ТЗ (${part?.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`,
       `Правило: ${record.rule}`,
       `Материалы: ${record.domain} — ${materials}`,
@@ -1571,7 +1691,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (settingsState.status === 'loading') return 'Настройка агента загружается';
     if (settingsState.status === 'error') return `Настройка агента недоступна: ${settingsState.message}`;
     if (!settingsState.agentId) return 'Агент проверки не выбран';
-    if (!DATA.object?.quarter || !DATA.object?.house) return 'Страница не привязана к кварталу и дому — пересоберите демо';
+    if (!selected?.quarter || !selected?.house) return 'Страница не привязана к кварталу и дому — пересоберите демо';
     return '';
   }
 
@@ -1751,6 +1871,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         const result = job.recordUpdated
           ? `Проверка завершена · результат записи обновлён${job.updateNote ? ` (${job.updateNote})` : ''}`
           : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`;
+        applyPdfReport(job.recordId, job.reportPath, job.reportName);
         report(`${result} · страницы пересобираются…`, job.recordUpdated ? 'ok' : 'error');
         await rebuildPages();
         return;
@@ -1771,7 +1892,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const response = await fetch('/api/nw/jobs', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: DATA.object.quarter, house: DATA.object.house }),
+        body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: selected.quarter, house: selected.house }),
       });
       const body = await readJson(response);
       if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
@@ -1951,10 +2072,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
   window.addEventListener('hashchange', syncHash);
   initChapterSlider();
+  initObjectPick();
   loadChapter(DATA.defaultPart);
   syncHash();
   void loadTasks();
   void loadSettings();
+  void restoreRecordReports();
   window.addEventListener('resize', positionChapterArrows);
   // Ссылка на пункт другой главы открывает её слайд после раскладки: до неё ширина полосы ещё нулевая.
   window.addEventListener('load', () => {

@@ -20,14 +20,14 @@ const PAGES = [
     file: 'structured.html',
     from: '/* ---------- Разметка ответа агента ---------- */',
     to: '/* ---------- Детали записи ---------- */',
-    returns: '{ renderMarkdown, renderMarkdownBlocks }',
+    returns: '{ renderMarkdown, renderMarkdownBlocks, reportChips }',
   },
   {
     name: 'итоги проверок',
     file: 'reports.html',
     from: '/* ---------- Разметка ответа агента ---------- */',
     to: '/* ---------- Повторный анализ ---------- */',
-    returns: '{ renderMarkdown, renderMarkdownBlocks }',
+    returns: '{ renderMarkdown, renderMarkdownBlocks, reportChips }',
   },
 ];
 
@@ -35,13 +35,14 @@ const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&a
 const OPEN_ICON = '<svg data-open></svg>';
 
 // Разбор страницы получает esc и значок ссылки — то, что страница объявляет рядом с разметкой.
-function loadPage(page) {
+// hostLocation подменяет location страницы: от него зависит абсолютный адрес файла вложения.
+function loadPage(page, hostLocation) {
   const html = readFileSync(resolve(SRC, page.file), 'utf8');
   const from = html.indexOf(page.from);
   const to = html.indexOf(page.to);
   assert.ok(from >= 0 && to > from, `${page.file}: разметка ответа между маркерами не найдена`);
   const source = html.slice(from, to);
-  return new Function('esc', 'OPEN_ICON', `${source}\nreturn ${page.returns};`)(esc, OPEN_ICON);
+  return new Function('esc', 'OPEN_ICON', 'location', `${source}\nreturn ${page.returns};`)(esc, OPEN_ICON, hostLocation);
 }
 
 const pages = PAGES.map((page) => ({ ...page, renderer: loadPage(page) }));
@@ -250,4 +251,23 @@ test('рабочее демо: поздние слова абзаца и дру�
   assert.equal(agentVerdict('Высота ручки 1,5 м по листу 58.\n\nВердикт: соответствует.'), '');
   assert.equal(agentVerdict(''), '');
   assert.equal(agentVerdict(null), '');
+});
+
+test('структурированное ТЗ: в blob-отчёте адрес вложения абсолютный', () => {
+  const page = pages.find((item) => item.name === 'структурированное ТЗ');
+  const { renderMarkdown } = loadPage(page, { protocol: 'http:', origin: 'http://127.0.0.1:8790' });
+  const html = renderMarkdown(`![Кроп цоколя](<${ATTACHMENT}>)`);
+  const url = `http://127.0.0.1:8790/api/nw/attachment?path=${encodeURIComponent(ATTACHMENT)}`;
+  assert.ok(html.includes(`src="${url}"`), 'картинка получает адрес с хостом: в blob-документе путь от корня не разрешается');
+});
+
+test('чип на PDF в ответе ведёт на отчёт проверки, а не на страницу реестра', () => {
+  const structured = pages.find((page) => page.name === 'структурированное ТЗ').renderer;
+  const registry = pages.find((page) => page.name === 'итоги проверок').renderer;
+  const answer = 'Опубликован [PDF-отчёт](<ТЗ5-0160_7.3.pdf>) в панели «Отчёты».';
+  const structuredHtml = structured.reportChips(structured.renderMarkdown(answer), { ready: true, href: 'runs/run/checks/П-05.pdf' });
+  assert.ok(structuredHtml.includes('href="runs/run/checks/П-05.pdf"'), 'чип ведёт на PDF проверки');
+  assert.equal(structuredHtml.includes('title="PDF-отчёт прогона — «Итоги проверок»"'), false);
+  const registryHtml = registry.reportChips(registry.renderMarkdown(answer), '/api/nw/report?path=NW%2F7.pdf');
+  assert.ok(registryHtml.includes('href="/api/nw/report?path=NW%2F7.pdf"'), 'чип ведёт на опубликованный отчёт');
 });

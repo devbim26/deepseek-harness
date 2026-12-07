@@ -5,7 +5,7 @@ import { STRUCTURED_MARKER, STRUCTURED_PART, structuredHtml } from '../structure
 const TEMPLATE = '<script>\n/*__STRUCTURED_DATA__*/\n</script>';
 const MANIFEST = { n: 5, name: 'ТЗ по жилым домам', date: '06.08.2026', pages: 292, firstTextPage: 6, textPages: 47, appendices: 38 };
 const FIELDS = ['id', 'section', 'title', 'page', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote'];
-const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops'];
+const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops', 'house'];
 const RESULT_ID = 'ТЗ5-0116';
 const SECOND_PART = 'R3-2';
 const SECOND_ID = 'ТЗ5-0900';
@@ -43,6 +43,7 @@ function makeResult(overrides = {}) {
     checkedAt: '2026-12-06T16:15:04.828Z',
     answer: 'Соответствует частично',
     crops: [],
+    house: '7.3',
     ...overrides,
   };
 }
@@ -116,7 +117,10 @@ test('проецируются настройка и reviewed-результат
   assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.1.1`], { total: 1, configured: 0 });
   assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.2`], { total: 0, configured: 0 });
   assert.deepEqual(chapter.counts[STRUCTURED_PART], { total: 2, configured: 1 });
-  assert.deepEqual(chapter.stats, { total: 2, configured: 1, checked: 1, pending: 0, unchecked: 1, pass: 0, partial: 1, fail: 0, na: 0, nd: 0 });
+  assert.deepEqual(chapter.stats, {
+    total: 2, configured: 1, unchecked: 1,
+    byHouse: { '7.3': { checked: 1, pass: 0, partial: 1, fail: 0, na: 0, nd: 0, pending: 0 } },
+  });
   assert.deepEqual(revision, revisionBefore);
   assert.deepEqual(options, optionsBefore);
 });
@@ -130,8 +134,14 @@ test('главы проецируются в порядке частей со с
   }));
   assert.deepEqual(data.chapters.map((chapter) => chapter.part.id), [STRUCTURED_PART, SECOND_PART]);
   const [first, second] = data.chapters;
-  assert.deepEqual(first.stats, { total: 1, configured: 1, checked: 1, pending: 0, unchecked: 0, pass: 0, partial: 1, fail: 0, na: 0, nd: 0 });
-  assert.deepEqual(second.stats, { total: 1, configured: 1, checked: 1, pending: 0, unchecked: 0, pass: 0, partial: 1, fail: 0, na: 0, nd: 0 });
+  assert.deepEqual(first.stats, {
+    total: 1, configured: 1, unchecked: 0,
+    byHouse: { '7.3': { checked: 1, pass: 0, partial: 1, fail: 0, na: 0, nd: 0, pending: 0 } },
+  });
+  assert.deepEqual(second.stats, {
+    total: 1, configured: 1, unchecked: 0,
+    byHouse: { '7.3': { checked: 1, pass: 0, partial: 1, fail: 0, na: 0, nd: 0, pending: 0 } },
+  });
   assert.equal(second.part.short, 'Глава 2');
   assert.equal(second.records[0].configured, true);
   assert.equal(second.records[0].result.fact, 'Плита 200 мм');
@@ -147,7 +157,7 @@ test('по умолчанию нет настроенных записей и р
   assert.deepEqual(chapter.counts[STRUCTURED_PART], { total: 1, configured: 0 });
   assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.1.1`], { total: 0, configured: 0 });
   assert.deepEqual(chapter.counts[`${STRUCTURED_PART}|1.2`], { total: 0, configured: 0 });
-  assert.deepEqual(chapter.stats, { total: 1, configured: 0, checked: 0, pending: 0, unchecked: 1, pass: 0, partial: 0, fail: 0, na: 0, nd: 0 });
+  assert.deepEqual(chapter.stats, { total: 1, configured: 0, unchecked: 1, byHouse: {} });
 });
 
 test('устаревшее demo игнорируется и не проецируется', () => {
@@ -190,6 +200,39 @@ test('символ < не попадает во встроенный JSON без
 test('пустой title допустим', () => {
   const data = payloadOf(structuredHtml(TEMPLATE, makeRevision([makeRecord({ title: '' })]), MANIFEST));
   assert.equal(data.chapters[0].records[0].title, '');
+});
+
+test('PDF проверки проецируется на запись, чужие идентификаторы игнорируются', () => {
+  const report = { href: 'runs/run/checks/П-01.pdf', name: 'П-01_Запись_7.3.pdf', ready: true, size: 1024, ignored: true };
+  const options = {
+    configuredIds: [RESULT_ID], results: [makeResult()],
+    recordReports: { [RESULT_ID]: report, 'ТЗ5-9999': report },
+  };
+  const before = structuredClone(options);
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options));
+  assert.deepEqual(data.chapters[0].records[0].report, {
+    href: 'runs/run/checks/П-01.pdf', name: 'П-01_Запись_7.3.pdf', ready: true, size: 1024,
+  });
+  assert.equal(JSON.stringify(data).includes('ТЗ5-9999'), false);
+  assert.deepEqual(options, before);
+});
+
+const invalidReportCases = [
+  ['recordReports не объект', { recordReports: 'нет' }, /recordReports/],
+  ['пустой href отчёта', { recordReports: { [RESULT_ID]: { href: ' ', name: 'x.pdf', ready: true, size: 1 } } }, /recordReports\[ТЗ5-0116\]\.href/],
+  ['пустое имя отчёта', { recordReports: { [RESULT_ID]: { href: 'x.pdf', name: '', ready: true, size: 1 } } }, /recordReports\[ТЗ5-0116\]\.name/],
+  ['неправильный размер отчёта', { recordReports: { [RESULT_ID]: { href: 'x.pdf', name: 'x.pdf', ready: true, size: -1 } } }, /recordReports\[ТЗ5-0116\]\.size/],
+];
+for (const [name, options, expected] of invalidReportCases) {
+  test(`отчёт записи отклоняется: ${name}`, () => {
+    assert.throws(() => structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options), expected);
+  });
+}
+
+test('отчёт без файла не проецируется', () => {
+  const options = { recordReports: { [RESULT_ID]: { href: 'x.pdf', name: 'x.pdf', ready: false, size: 1 } } };
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options));
+  assert.equal('report' in data.chapters[0].records[0], false);
 });
 
 const invalidRevisionCases = [
@@ -243,7 +286,7 @@ for (const [name, makeOptions, expected] of invalidResultCases) {
   });
 }
 
-for (const field of ['id', 'verdict', 'fact', 'evidence', 'jobId', 'answer']) {
+for (const field of ['id', 'verdict', 'fact', 'evidence', 'jobId', 'answer', 'house']) {
   test(`результат отклоняет пустое ${field}`, () => {
     const result = makeResult({ [field]: field === 'id' ? '' : ' ' });
     assert.throws(
@@ -258,6 +301,38 @@ for (const field of ['caption', 'source', 'image']) {
     const crop = { caption: 'План', source: 'АР', image: PNG, [field]: ' ' };
     const options = { configuredIds: [RESULT_ID], results: [makeResult({ crops: [crop] })] };
     assert.throws(() => structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options), new RegExp(`${RESULT_ID}.*crops\\[0\\]\\.${field}`));
+  });
+}
+
+test('кварталы и дома проецируются в шапку страницы: у каждого дома свои комплекты', () => {
+  const houses = [
+    { quarter: 'Квартал 7', short: '7', house: '7.3', materials: { АР: 'выпуск (100 л.)' } },
+    { quarter: 'Квартал 8', short: '8', house: '8.1', materials: { АР: 'выпуск (80 л.)' } },
+  ];
+  const before = structuredClone(houses);
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST, { houses }));
+  assert.deepEqual(data.houses, houses);
+  assert.deepEqual(data.houses.map((house) => house.quarter), ['Квартал 7', 'Квартал 8']);
+  assert.deepEqual(houses, before);
+});
+
+test('без домов шапка остаётся пустой', () => {
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST));
+  assert.deepEqual(data.houses, []);
+});
+
+const invalidHousesCases = [
+  ['houses не массив', { houses: 'нет' }, /houses/],
+  ['houses пустой', { houses: [] }, /houses/],
+  ['у дома пустое quarter', { houses: [{ quarter: ' ', short: '7', house: '7.3', materials: {} }] }, /house\.quarter/],
+  ['у дома пустое short', { houses: [{ quarter: 'Квартал 7', short: '', house: '7.3', materials: {} }] }, /house\.short/],
+  ['у дома пустое имя', { houses: [{ quarter: 'Квартал 7', short: '7', house: '', materials: {} }] }, /house\.house/],
+  ['дом повторяется', { houses: [{ quarter: 'Квартал 7', short: '7', house: '7.3', materials: {} }, { quarter: 'Квартал 7', short: '7', house: '7.3', materials: {} }] }, /повторяется/],
+  ['у дома неверные комплекты', { houses: [{ quarter: 'Квартал 7', short: '7', house: '7.3', materials: { АР: '' } }] }, /materials/],
+];
+for (const [name, options, expected] of invalidHousesCases) {
+  test(`дома отклоняются: ${name}`, () => {
+    assert.throws(() => structuredHtml(TEMPLATE, makeRevision(), MANIFEST, options), expected);
   });
 }
 
