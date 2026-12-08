@@ -53,7 +53,7 @@ a { color: inherit; }
 .page-nav .nav-emblem { width: 34px; padding: 0; justify-content: center; }
 .page-nav .nav-emblem svg { color: var(--accent-strong); }
 .page-nav .nav-emblem[aria-current="page"] svg { color: #fff; }
-.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
+.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 104px; }
 .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-strong); }
 /* Заглавие страницы над главой крупнее подписи экрана на широком окне — те же пороги, что у «Обзора». */
 @media (min-width: 1280px) { #revision-label { font-size: 15px; } }
@@ -206,6 +206,11 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .req-run-note.is-running { color: var(--accent-strong); }
 .req-run-note.is-ok { color: var(--pass-ink); }
 .req-run-note.is-error { color: var(--fail-ink); }
+/* Нижняя панель пакета: запуск и остановка проверок всех показанных требований, счётчик хода. */
+.package-bar { position: fixed; right: var(--s6); bottom: var(--s4); z-index: 20; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2) var(--s3); max-width: calc(100vw - 2 * var(--s6)); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 6px 18px rgba(15, 27, 45, .14); }
+.package-status { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+.package-status:empty { display: none; }
+.package-status.is-error { color: var(--fail-ink); }
 .req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
 .req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 .req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
@@ -339,7 +344,8 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .topbar { padding: 0 var(--s4); gap: var(--s3); }
   .brand-name { font-size: 15px; }
   .brand-product, .brand-sep { display: none; }
-  .page { padding: var(--s4) var(--s4) 32px; }
+  .page { padding: var(--s4) var(--s4) 144px; }
+  .package-bar { right: var(--s3); left: var(--s3); max-width: none; justify-content: space-between; }
   .chapter-head { align-items: flex-start; }
   .chapter-card { flex-basis: min(100%, 88vw); grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .chapter-cover { flex-direction: row; align-items: flex-end; justify-content: space-between; min-height: 76px; padding: var(--s3) var(--s4); }
@@ -447,6 +453,11 @@ a.brand { text-decoration: none; }
     </div>
   </div>
 </main>
+<div class="package-bar" id="package-bar" role="group" aria-label="Пакетная проверка показанных требований">
+  <span class="package-status" id="package-status" role="status" aria-live="polite"></span>
+  <button type="button" class="btn btn-sm" id="package-stop" data-action="stop-package" hidden>Остановить пакет</button>
+  <button type="button" class="btn btn-sm btn-primary" id="package-run" data-action="run-package">Запустить весь пакет</button>
+</div>
 <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
   <div class="report-head"><h2 id="report-title">Отчёт проверки</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
   <div class="report-body report-content" id="report-body"></div>
@@ -1326,6 +1337,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const cls = button.dataset.class;
       button.setAttribute('aria-pressed', String(cls ? state.classes.has(cls) : state.classes.size === 0));
     }
+    syncPackageBar();
   }
 
   // Переключение главы: состояние правой части и фильтров начинается заново, оглавление и документ пересобираются.
@@ -1600,6 +1612,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   let promptSaving = false;
   // Запись, проверка которой идёт: её статус обновляется, другой записи — нет.
   let promptRunning = '';
+  // Пакетная проверка показанных записей: задания создаются сразу и ждут в очереди сервера, страница опрашивает
+  // список до терминальной фазы последнего и пересобирает страницы один раз. packageStatus — сообщение панели
+  // пакета: причина отказа или итог; пока пакет идёт, к нему добавляется счётчик хода.
+  let packageRun = null;
+  let packageStatus = { text: '', tone: '' };
 
   const readJson = async (response) => {
     try {
@@ -1612,11 +1629,26 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const savedTaskText = (id) => taskOf(id)?.text ?? '';
   const fmtCount = (n) => n.toLocaleString('ru-RU');
 
+  // Материалы дома из живого дерева страницы «Загрузка документов»: загруженные там файлы попадают в промпт
+  // проверки. Сервер не ответил — остаются комплекты сборки.
+  let liveMaterials = null;
+  async function refreshMaterials() {
+    if (!selected) return;
+    try {
+      const response = await fetch(`/api/uploads/materials?quarter=${encodeURIComponent(selected.quarter)}&house=${encodeURIComponent(selected.house)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      liveMaterials = response.ok && body?.materials && typeof body.materials === 'object' ? body.materials : null;
+    } catch (error) {
+      liveMaterials = null; // сервер демо недоступен — промпт собирается из данных сборки
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+  }
+
   // Промпт, который уходит агенту: адрес записи в ТЗ, объект, требование, материалы, текст задачи и общая инструкция.
   function promptOf(record, taskText = '') {
     if (!record || !taskText.trim()) return '';
     const part = CHAPTER_BY_ID.get(RECORD_OWNER.get(record.id))?.part;
-    const materials = selected?.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    const materials = liveMaterials?.[record.domain] ?? selected?.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
     return [
       `Задача: ${record.id} · ${record.short}`,
       `Объект: ${selected?.quarter ?? '?'}, дом ${selected?.house ?? '?'}`,
@@ -1685,11 +1717,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     else node.textContent = taskOf(promptKey) ? `${taskOf(promptKey).typical ? 'типовая' : 'своя'} · ${tasksState.data.file}` : 'задача не составлена';
   }
 
-  // Причина, по которой проверку записи запустить нельзя; пустая строка — можно.
-  function runBlockReasonFor(record, text) {
+  // Причина, по которой проверку записи запустить нельзя из-за её задачи, агента или объекта; пустая строка — можно.
+  function taskBlockReasonFor(record, text) {
     if (!record) return 'Запись не найдена';
-    if (promptRunning === record.id) return 'Проверка этой записи уже идёт';
-    if (promptRunning) return `Идёт проверка записи ${promptRunning} — дождитесь ответа`;
     if (tasksState.status === 'loading') return 'Задачи агенту загружаются';
     if (tasksState.status === 'error') return `Задачи агенту недоступны: ${tasksState.message}`;
     const draft = taskDrafts.get(record.id);
@@ -1706,6 +1736,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return '';
   }
 
+  // Причина, по которой проверку записи запустить нельзя с этой страницы; пустая строка — можно.
+  function runBlockReasonFor(record, text) {
+    if (!record) return 'Запись не найдена';
+    if (promptRunning === record.id) return 'Проверка этой записи уже идёт';
+    if (promptRunning) return `Идёт проверка записи ${promptRunning} — дождитесь ответа`;
+    if (packageRun) return 'Идёт пакетная проверка — дождитесь ответа';
+    return taskBlockReasonFor(record, text);
+  }
+
   // Кнопки запуска в строках требований: причина выключения та же, что у окна задачи; у идущей записи меняется подпись.
   function syncRunButtons() {
     for (const button of document.querySelectorAll('[data-action="run-task"]')) {
@@ -1719,6 +1758,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       button.classList.toggle('is-running', running);
       button.setAttribute('aria-busy', String(running));
     }
+    syncPackageBar();
   }
 
   // Строка состояния под кнопкой запуска: ход проверки, отказ или итог.
@@ -1934,6 +1974,208 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     await startJobFor(record, (message, tone) => reportRow(record, message, tone));
   }
 
+  /* ---------- Пакетная проверка показанных требований ---------- */
+
+  const visibleRecords = () => ARTICLES.filter((item) => !item.node.hidden).map((item) => item.record);
+
+  function setPackageStatus(text, tone = '') {
+    packageStatus = { text, tone };
+    syncPackageBar();
+  }
+
+  // Счётчики пакета: фазы заданий плюс записи, которые запустить не удалось.
+  function packageCounts(run) {
+    const counts = { done: 0, active: 0, queued: 0, cancelled: 0, failed: run.notStarted };
+    for (const entry of run.jobs.values()) {
+      if (entry.phase === 'done') counts.done += 1;
+      else if (entry.phase === 'queued') counts.queued += 1;
+      else if (entry.phase === 'cancelled') counts.cancelled += 1;
+      else if (entry.phase === 'failed' || entry.phase === 'lost') counts.failed += 1;
+      else counts.active += 1;
+    }
+    return counts;
+  }
+
+  function packageProgress(run) {
+    const counts = packageCounts(run);
+    const parts = [`${run.stopped ? 'Пакет остановлен' : 'Проверяем пакет'} · готово ${counts.done} из ${run.total}`];
+    if (counts.active) parts.push(`в работе ${counts.active}`);
+    if (counts.queued) parts.push(`в очереди ${counts.queued}`);
+    if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
+    if (counts.failed) parts.push(`ошибок ${counts.failed}`);
+    return parts.join(' · ');
+  }
+
+  // Нижняя панель пакета: состав запуска, счётчик хода и кнопки; причина отказа — в подсказке кнопки.
+  function syncPackageBar() {
+    const runButton = $('#package-run');
+    const stopButton = $('#package-stop');
+    const status = $('#package-status');
+    if (!runButton || !stopButton || !status) return;
+    const visible = visibleRecords().length;
+    status.textContent = packageRun ? [packageProgress(packageRun), packageStatus.text].filter(Boolean).join(' · ') : packageStatus.text;
+    status.className = `package-status${packageStatus.tone ? ` is-${packageStatus.tone}` : ''}`;
+    stopButton.hidden = !packageRun;
+    if (!packageRun) {
+      const reason = promptRunning ? `Идёт проверка записи ${promptRunning} — дождитесь ответа` : visible ? '' : 'В правой части нет настроенных проверок';
+      runButton.disabled = Boolean(reason);
+      runButton.title = reason || 'Запустить проверку всех показанных требований';
+      runButton.textContent = visible ? `Запустить весь пакет (${visible})` : 'Запустить весь пакет';
+      return;
+    }
+    const queued = packageCounts(packageRun).queued;
+    runButton.disabled = true;
+    runButton.title = 'Пакетная проверка идёт — дождитесь ответа';
+    runButton.textContent = 'Пакет идёт…';
+    stopButton.disabled = packageRun.stopping || queued === 0;
+    stopButton.title = queued === 0 ? 'Ждущих задач нет — идущие демо прервать не может' : 'Убрать ждущие задачи пакета из очереди';
+  }
+
+  // «Запустить весь пакет»: задание каждой показанной записи уходит в очередь сервера; запись без задачи
+  // или с несохранённой правкой в пакет не входит, причина видна в её строке.
+  async function startPackage() {
+    if (packageRun || promptRunning) return;
+    const list = visibleRecords();
+    if (!list.length) return;
+    const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false };
+    packageRun = run;
+    packageStatus = { text: '', tone: '' };
+    syncRunButtons();
+    await refreshMaterials();
+    for (const record of list) {
+      const reason = taskBlockReasonFor(record, savedTaskText(record.id));
+      if (reason) {
+        run.notStarted += 1;
+        reportRow(record, reason, 'error');
+        continue;
+      }
+      reportRow(record, 'Запускаю проверку…', 'running');
+      try {
+        const response = await fetch('/api/nw/jobs', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: selected.quarter, house: selected.house }),
+        });
+        const body = await readJson(response);
+        if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+        run.jobs.set(record.id, { id: body.job.id, record, phase: body.job.phase, done: false });
+      } catch (error) {
+        run.notStarted += 1;
+        reportRow(record, `Проверка не запустилась: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+      }
+      syncPackageBar();
+    }
+    await followPackage(run);
+  }
+
+  // Опрос пакета: фазы заданий обновляют строки требований; пакет закрывается, когда все задания терминальны.
+  async function followPackage(run) {
+    let misses = 0;
+    let complete = true;
+    while (run.jobs.size) {
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
+      let jobs;
+      try {
+        const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+        const body = await readJson(response);
+        if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+        jobs = body.jobs;
+      } catch (error) {
+        // Сервер мог перезапускаться: три сбоя подряд — опрос прекращается, задания продолжают идти на сервере.
+        misses += 1;
+        setPackageStatus(`Опрос пакета прерван: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+        if (misses >= 3) {
+          complete = false;
+          break;
+        }
+        continue;
+      }
+      misses = 0;
+      let active = 0;
+      for (const entry of run.jobs.values()) {
+        if (entry.done) continue;
+        const job = jobs.find((item) => item.id === entry.id);
+        if (!job) {
+          entry.done = true;
+          entry.phase = 'lost';
+          reportRow(entry.record, 'Задание не найдено — демо перезапускалось', 'error');
+          continue;
+        }
+        entry.phase = job.phase;
+        if (JOB_PHASE_TEXT[job.phase]) {
+          active += 1;
+          reportRow(entry.record, JOB_PHASE_TEXT[job.phase], 'running');
+          continue;
+        }
+        entry.done = true;
+        if (job.phase === 'done') {
+          applyPdfReport(job.recordId, job.reportPath, job.reportName);
+          reportRow(entry.record, job.recordUpdated
+            ? 'Проверка завершена · результат записи обновлён'
+            : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`, job.recordUpdated ? 'ok' : 'error');
+        } else if (job.phase === 'cancelled') {
+          reportRow(entry.record, 'Проверка отменена');
+        } else {
+          reportRow(entry.record, `Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
+        }
+      }
+      syncPackageBar();
+      if (!active) break;
+    }
+    finishPackage(run, complete);
+  }
+
+  // Пакет закрыт: итог в панели, страницы пересобираются один раз — по результатам завершённых проверок.
+  // Незавершённый пакет не перезапускает демо: перезапуск потерял бы задания, которые ещё идут на сервере.
+  function finishPackage(run, complete) {
+    const counts = packageCounts(run);
+    packageRun = null;
+    if (!complete) {
+      packageStatus = {
+        text: `Опрос пакета прерван · проверено ${counts.done} из ${run.total} — задания продолжают идти на сервере, обновите страницу позже`,
+        tone: 'error',
+      };
+      syncRunButtons();
+      return;
+    }
+    const parts = [`${run.stopped ? 'Пакет остановлен' : 'Пакет завершён'} · проверено ${counts.done} из ${run.total}`];
+    if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
+    if (counts.failed) parts.push(`ошибок ${counts.failed}`);
+    if (counts.done) parts.push('страницы пересобираются…');
+    packageStatus = { text: parts.join(' · '), tone: counts.failed ? 'error' : '' };
+    syncRunButtons();
+    if (counts.done) void rebuildPages();
+  }
+
+  // «Остановить пакет»: ждущие задания убираются из очереди, идущие на сайте доходят до ответа.
+  async function stopPackage() {
+    const run = packageRun;
+    if (!run || run.stopping) return;
+    const ids = [...run.jobs.values()].filter((entry) => !entry.done && entry.phase === 'queued').map((entry) => entry.id);
+    if (!ids.length) return;
+    run.stopping = true;
+    syncPackageBar();
+    try {
+      const response = await fetch('/api/nw/jobs/cancel', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jobs: ids }),
+      });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      for (const job of body.jobs) {
+        const entry = [...run.jobs.values()].find((item) => item.id === job.id);
+        if (entry && !entry.done) entry.phase = job.phase;
+      }
+      run.stopped = true;
+      packageStatus = { text: '', tone: '' };
+    } catch (error) {
+      setPackageStatus(`Остановка не удалась: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+    }
+    run.stopping = false;
+    syncPackageBar();
+  }
+
   $('#prompt-dialog').addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]');
     if (!action) {
@@ -2003,6 +2245,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (action.dataset.action === 'run-task') {
       const item = records.find((entry) => entry.id === action.dataset.id);
       if (item) startRowCheck(item);
+      return;
+    }
+    if (action.dataset.action === 'run-package') {
+      startPackage();
+      return;
+    }
+    if (action.dataset.action === 'stop-package') {
+      stopPackage();
       return;
     }
     const card = action.closest('.requirement');

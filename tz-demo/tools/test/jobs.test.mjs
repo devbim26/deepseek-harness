@@ -1,5 +1,5 @@
 // Задания агента на сервере демо: создание, очередь с пределом параллельности, фоновый опрос
-// прогона на подставном сайте NW, живучесть при сбоях чтения, таймаут и проверка полей маршрутов.
+// прогона на подставном сайте NW, живучесть при сбоях чтения, таймаут, отмена ждущих и проверка полей маршрутов.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -372,4 +372,84 @@ test('задание: поля и методы маршрутов проверя
   }
   assert.equal((await call('POST', '/api/nw/jobs', 'x', { 'content-type': 'text/plain' })).status, 415);
   assert.equal((await call('DELETE', '/api/nw/jobs')).status, 405);
+});
+
+test('отмена: ждущее задание уходит из очереди и не запускается на сайте', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base, { jobSlots: 1 });
+  nw.state.holdRun = true;
+  await call('POST', '/api/nw/jobs', TASK);
+  const second = await call('POST', '/api/nw/jobs', { ...TASK, recordId: 'ТЗ5-0002', task: 'Задача: ТЗ5-0002' });
+  assert.ok(await waitFor(() => nw.state.started.length === 1));
+  const cancelled = await call('POST', '/api/nw/jobs/cancel', { jobs: [second.json.job.id] });
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.json.jobs.length, 1);
+  assert.equal(cancelled.json.jobs[0].phase, 'cancelled');
+  assert.equal(jobOf(await jobsOf(call), 'ТЗ5-0002').phase, 'cancelled');
+  // Слот первого задания освобождается — следующее занимает его; отменённое на сайт не уходит.
+  nw.state.holdRun = false;
+  assert.equal((await call('POST', '/api/nw/jobs', { ...TASK, recordId: 'ТЗ5-0003', task: 'Задача: ТЗ5-0003' })).status, 201);
+  assert.ok(await waitFor(() => nw.state.started.length === 2));
+  assert.deepEqual(nw.state.started.map((item) => item.task.split('\n')[0]), ['Задача: ТЗ5-0001', 'Задача: ТЗ5-0003']);
+});
+
+test('отмена: идущее и завершённое задания возвращаются без изменений', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base);
+  nw.state.holdRun = true;
+  const created = await call('POST', '/api/nw/jobs', TASK);
+  const id = created.json.job.id;
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'running'));
+  const whileRunning = await call('POST', '/api/nw/jobs/cancel', { jobs: [id] });
+  assert.equal(whileRunning.status, 200);
+  assert.equal(whileRunning.json.jobs[0].phase, 'running');
+  // Идущий прогон отмена не прерывает: он доходит до ответа агента.
+  nw.state.holdRun = false;
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  const whenDone = await call('POST', '/api/nw/jobs/cancel', { jobs: [id] });
+  assert.equal(whenDone.status, 200);
+  assert.equal(whenDone.json.jobs[0].phase, 'done');
+  assert.equal(nw.state.started.length, 1);
+});
+
+test('отмена: неизвестный идентификатор — 404, ни одно задание не отменено', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base, { jobSlots: 1 });
+  nw.state.holdRun = true;
+  await call('POST', '/api/nw/jobs', TASK);
+  const second = await call('POST', '/api/nw/jobs', { ...TASK, recordId: 'ТЗ5-0002' });
+  const answer = await call('POST', '/api/nw/jobs/cancel', { jobs: [second.json.job.id, 'job-999'] });
+  assert.equal(answer.status, 404);
+  assert.match(answer.json.error, /не найдено/);
+  assert.equal(jobOf(await jobsOf(call), 'ТЗ5-0002').phase, 'queued');
+});
+
+test('отмена: отменённая запись принимает новое задание без 409', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base, { jobSlots: 1 });
+  nw.state.holdRun = true;
+  await call('POST', '/api/nw/jobs', TASK);
+  const second = await call('POST', '/api/nw/jobs', { ...TASK, recordId: 'ТЗ5-0002' });
+  assert.equal((await call('POST', '/api/nw/jobs/cancel', { jobs: [second.json.job.id] })).status, 200);
+  assert.equal((await call('POST', '/api/nw/jobs', { ...TASK, recordId: 'ТЗ5-0002' })).status, 201);
+});
+
+test('отмена: поля и методы маршрута проверяются', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base);
+  const cases = [
+    ['пустой массив', { jobs: [] }, 400],
+    ['не массив', { jobs: 'job-1' }, 400],
+    ['не строка', { jobs: [1] }, 400],
+    ['пустая строка', { jobs: [' '] }, 400],
+    ['длинный идентификатор', { jobs: ['z'.repeat(65)] }, 400],
+    ['больше 500 идентификаторов', { jobs: Array.from({ length: 501 }, (_, index) => `job-${index}`) }, 400],
+  ];
+  for (const [name, body, expected] of cases) {
+    const { status, json } = await call('POST', '/api/nw/jobs/cancel', body);
+    assert.equal(status, expected, name);
+    assert.equal(typeof json.error, 'string', name);
+  }
+  assert.equal((await call('POST', '/api/nw/jobs/cancel', 'x', { 'content-type': 'text/plain' })).status, 415);
+  assert.equal((await call('GET', '/api/nw/jobs/cancel')).status, 405);
 });

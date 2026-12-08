@@ -5,6 +5,7 @@
 // TZ_DEMO_NW_URL, по умолчанию петля с портом сайта): список агентов и файл отчёта проксируются, а проверка
 // записи — задание на сервере (POST/GET /api/nw/jobs): сервер ставит задания в очередь с пределом
 // параллельности, сам запускает прогон плагина «Автоматизированных проверок» и опрашивает его до ответа;
+// POST /api/nw/jobs/cancel убирает из очереди ждущие задания пакета — идущие на сайте демо прервать не может;
 // /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает разметка ответа агента.
 // /api/nw/analyses отдаёт сохранённые ответы завершённых проверок: страница возвращает их в карточку после перезагрузки.
 // /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
@@ -34,6 +35,7 @@ const REPORTS_PAGE = resolve(DEMO, 'TZ-reports.html');
 const API = '/api/agent-tasks';
 const NW_API = '/api/nw';
 const JOBS_API = `${NW_API}/jobs`;
+const CANCEL_API = `${JOBS_API}/cancel`;
 const SETTINGS_API = '/api/agent-settings';
 const RESTART_API = '/api/restart';
 const PAGE_STATE_API = '/api/page-state';
@@ -835,13 +837,34 @@ export function createDemoServer({
     }
   }
 
-  // Маршруты заданий агента: создание и список. Возвращает true, если путь относится к ним.
+  // Маршруты заданий агента: создание, список и отмена ждущих. Возвращает true, если путь относится к ним.
   async function jobRoutes(req, res, pathname, recordsList) {
-    if (pathname !== JOBS_API) return false;
+    if (pathname !== JOBS_API && pathname !== CANCEL_API) return false;
     try {
       assertSameHost(req);
       const method = req.method ?? 'GET';
-      if (method === 'GET') {
+      if (pathname === CANCEL_API) {
+        if (method !== 'POST') throw new Reply(405, `метод ${method} не поддерживается`);
+        const body = await readJsonBody(req);
+        // Идентификаторы сверяются с реестром до первой отмены: неизвестный — отказ без отменённых заданий.
+        const ids = body?.jobs;
+        if (!Array.isArray(ids) || ids.length < 1 || ids.length > 500
+          || ids.some((id) => typeof id !== 'string' || id.trim() === '' || id.length > 64)) {
+          throw new Reply(400, 'поле «jobs» — массив из 1…500 идентификаторов заданий');
+        }
+        const unknown = ids.find((id) => !jobs.has(id));
+        if (unknown) throw new Reply(404, `задание ${unknown} не найдено — сервер, возможно, перезапускался; обновите страницу`);
+        // Отменяются только ждущие: идущие на сайте и завершённые возвращаются как есть.
+        // Фаза и время ставятся до чистки списка: ответ отдаёт все запрошенные задания, даже если чистка их убрала.
+        const queued = ids.map((id) => jobs.get(id)).filter((job) => job.phase === 'queued');
+        for (const job of queued) {
+          job.phase = 'cancelled';
+          job.doneAt = Date.now();
+        }
+        const views = ids.map((id) => jobView(jobs.get(id)));
+        for (const job of queued) finishJob(job, 'cancelled');
+        sendJson(res, 200, { jobs: views });
+      } else if (method === 'GET') {
         sendJson(res, 200, { jobs: [...jobs.values()].reverse().map(jobView) });
       } else if (method === 'POST') {
         const body = await readJsonBody(req);
