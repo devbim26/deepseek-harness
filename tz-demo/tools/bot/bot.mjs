@@ -38,6 +38,9 @@ const verdictOf = (answer) => {
 /** Предел текста одного сообщения при разбиении сводки. */
 const CHUNK_LIMIT = 4000;
 
+/** Сколько опросов подряд задание может отсутствовать в списке демо, прежде чем считаться потерянным. */
+const LOST_AFTER_POLLS = 3;
+
 /**
  * Разбить текст на части не длиннее предела по границам строк.
  * @param {string} text исходный текст.
@@ -72,6 +75,7 @@ const chunksOf = (text) => {
  */
 export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats }) => {
   const active = new Map();
+  const missing = new Map();
   const rows = new Map();
   const allowed = new Set(allowedChats.map(String));
 
@@ -216,6 +220,22 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   const jobs = async () => {
     if (!active.size) return;
     const list = await demo.jobs();
+    const known = new Set(list.map((job) => job.id));
+    for (const [id, tracked] of active) {
+      if (known.has(id)) {
+        missing.delete(id);
+        continue;
+      }
+      const count = (missing.get(id) ?? 0) + 1;
+      if (count < LOST_AFTER_POLLS) {
+        missing.set(id, count);
+        continue;
+      }
+      missing.delete(id);
+      active.delete(id);
+      await notify(tracked.chatId, `${tracked.recordId}: задание потеряно — сервер демо перезапущен, запустите проверку снова`);
+      rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'задание потеряно', report: false });
+    }
     for (const job of list) {
       const tracked = active.get(job.id);
       if (!tracked) continue;

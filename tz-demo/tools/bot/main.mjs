@@ -68,15 +68,25 @@ export const main = async ({ env }) => {
 
   let offset = 0;
   for (;;) {
+    let updates;
     try {
-      const updates = await telegram.getUpdates({ offset, timeout: 2 });
+      updates = await telegram.getUpdates({ offset, timeout: 2 });
+    } catch (error) {
+      if (error?.status === 401 || error?.status === 403) {
+        await server.stop();
+        throw error;
+      }
+      process.stderr.write(`Бот: ${error instanceof Error ? error.message : String(error)}\n`);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 2000));
+      continue;
+    }
+    try {
       for (const update of updates) {
         offset = update.update_id + 1;
         await bot.handleUpdate(update);
       }
       await bot.jobs();
     } catch (error) {
-      if (error?.status === 401 || error?.status === 403) throw error;
       process.stderr.write(`Бот: ${error instanceof Error ? error.message : String(error)}\n`);
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 2000));
     }

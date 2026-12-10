@@ -98,10 +98,11 @@ test('дом: выбор дома сохраняется в состоянии �
 });
 
 test('запуск: отмеченная проверка получает отчёт и PDF', async (t) => {
-  const { bot, telegram } = await startBot(t);
+  const { bot, telegram, sessions } = await startBot(t);
   await press(bot, 'h:Квартал 7|7.3');
   await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
   await press(bot, 'run');
+  sessions.patch(42, { house: 'другой', quarter: 'Другой квартал' });
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline && !telegram.sent.some((item) => item.kind === 'document')) {
     await bot.jobs();
@@ -153,6 +154,39 @@ test('длинный ответ: сообщение с отчётом не дл�
   const summaryIndex = telegram.sent.findIndex((item) => item.kind === 'message' && item.text.startsWith('Сводка'));
   const summaryChunks = telegram.sent.slice(summaryIndex).filter((item) => item.kind === 'message');
   assert.ok(summaryChunks.every((item) => item.text.length <= 4000), 'часть сводки длиннее 4000 знаков');
+});
+
+test('потерянное задание: после третьего опроса снимается и попадает в сводку', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tz-bot-lost-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const telegram = telegramDouble();
+  const bot = createBot({
+    telegram,
+    demo: {
+      agentTasks: async () => ({ common: '', tasks: {} }),
+      typicalTask: async () => ({ text: 'типовая' }),
+      agentSettings: async () => ({ agentId: AGENT }),
+      createJob: async () => ({ job: { id: 'job-lost', recordId: 'ТЗ5-0001' } }),
+      jobs: async () => [],
+      report: async () => ({ bytes: new Uint8Array(), name: 'x.pdf' }),
+    },
+    tree: TREE,
+    houses: HOUSES,
+    sessions: createSessions({ path: join(dir, 'state.json') }),
+    agentId: AGENT,
+    allowedChats: ['42'],
+  });
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  await bot.jobs();
+  await bot.jobs();
+  await bot.jobs();
+  const lost = () => telegram.sent.filter((item) => item.kind === 'message' && /задание потеряно/.test(item.text));
+  assert.ok(lost().length > 0, 'потерянное задание не отмечено');
+  const count = lost().length;
+  await bot.jobs();
+  assert.equal(lost().length, count, 'сообщение о потере повторилось');
 });
 
 test('сбой доставки: задание снимается, сводка приходит с пометкой', async (t) => {

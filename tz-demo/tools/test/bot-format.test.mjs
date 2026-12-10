@@ -64,6 +64,7 @@ test('отчёт: усечение внутри тега или сущности
 
 test('отчёт: перекрёстная разметка отправляется экранированным текстом', () => {
   const html = reportHtml('**a `b** c`');
+  assert.match(html, /\*\*a/);
   assert.doesNotMatch(html, /<b>|<code>/, html);
   assertBalanced(html);
 });

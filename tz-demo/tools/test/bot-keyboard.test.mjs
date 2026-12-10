@@ -53,8 +53,9 @@ test('записи: длинная формулировка усекается �
     { id: 'ТЗ5-0455', short: 'а'.repeat(100) },
   ] };
   const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[0];
-  assert.ok(button.text.length <= 80, String(button.text.length));
-  assert.ok(button.text.endsWith('…'), button.text);
+  const short = button.text.slice(button.text.indexOf(' · ') + 3);
+  assert.ok(Array.from(short).length <= 61, String(Array.from(short).length));
+  assert.ok(short.endsWith('…'), short);
 });
 
 test('адрес кнопки короче 64 байт', () => {
