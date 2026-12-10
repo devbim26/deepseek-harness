@@ -34,6 +34,7 @@
 - Сводка длиннее одного сообщения разбивается по строкам на части не длиннее 4000 знаков.
 - Недоступный сервер демо отклоняет запуск сообщением в чат, а не молчанием.
 - Отчёт собирается как один текст «идентификатор и ответ», поэтому предел 4096 действует на сообщение целиком, а не отдельно на ответ.
+- Вердикт сводки ограничен 300 знаками, а строка сводки длиннее 4000 знаков режется на куски.
 
 ## Адреса кнопок
 
@@ -1221,6 +1222,7 @@ git commit -m "feat(tz-bot): клиент сервера демо"
 **Notes:**
 - Сбой доставки снимает задание и попадает в сводку строкой «результат не доставлен»; сводка длиннее 4000 знаков уходит несколькими сообщениями по границам строк.
 - Недоступный сервер демо отклоняет запуск сообщением в чат, а не молчанием: пользователь должен узнать, почему проверка не началась.
+- Вердикт сводки — первая строка ответа не длиннее 300 знаков; строка сводки длиннее 4000 знаков режется на куски, чтобы сообщение не превысило предел Telegram.
 
 - [ ] **Step 1: Написать падающий тест**
 
@@ -1352,7 +1354,7 @@ test('сбой доставки: задание снимается, сводка
   assert.match(summary().text, /результат не доставлен/);
 });
 
-test('длинный ответ: сообщение отчёта вместе с заголовком не длиннее 4096', async (t) => {
+test('длинный ответ: все сообщения не длиннее 4096, сводка — 4000', async (t) => {
   const { bot, telegram, nw } = await startBot(t);
   nw.state.runResult = { answer: 'а'.repeat(4090) };
   await press(bot, 'h:Квартал 7|7.3');
@@ -1360,7 +1362,8 @@ test('длинный ответ: сообщение отчёта вместе с
   await press(bot, 'run');
   const deadline = Date.now() + 10000;
   const report = () => telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('ТЗ5-0001'));
-  while (Date.now() < deadline && !report()) {
+  const summary = () => telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('Сводка'));
+  while (Date.now() < deadline && !(report() && summary())) {
     await bot.jobs();
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
   }
@@ -1368,6 +1371,12 @@ test('длинный ответ: сообщение отчёта вместе с
   assert.ok(message, 'отчёт не пришёл');
   assert.ok(message.text.length <= 4096, `длина ${message.text.length}`);
   assert.match(message.text, /…$/);
+  const digest = summary();
+  assert.ok(digest, 'сводка не пришла');
+  assert.ok(digest.text.length <= 4000, `сводка ${digest.text.length}`);
+  for (const item of telegram.sent.filter((entry) => entry.kind === 'message')) {
+    assert.ok(item.text.length <= 4096, `сообщение ${item.text.length}`);
+  }
 });
 
 test('демо недоступен: запуск отвечает отказом в чат', async (t) => {
@@ -1411,36 +1420,48 @@ export const parseCallback = (data) => {
   return { command: head.slice(0, at), args: [head.slice(at + 1), ...args] };
 };
 
+/** Предел вердикта сводки в знаках. */
+const VERDICT_LIMIT = 300;
+
 /**
- * Вердикт из ответа агента: первая строка ответа.
+ * Вердикт из ответа агента: первая строка, усечённая до предела вердикта.
  * @param {string} answer ответ агента.
  * @returns {string} вердикт или «не проверено».
  */
 const verdictOf = (answer) => {
   const first = String(answer ?? '').trim().split('\n')[0] ?? '';
-  return first || 'не проверено';
+  if (!first) return 'не проверено';
+  const chars = Array.from(first);
+  return chars.length > VERDICT_LIMIT ? `${chars.slice(0, VERDICT_LIMIT - 1).join('')}…` : first;
 };
 
 /** Предел текста одного сообщения при разбиении сводки. */
 const CHUNK_LIMIT = 4000;
 
 /**
- * Разбить текст на части не длиннее предела по границам строк.
+ * Разбить текст на части не длиннее предела; строка длиннее предела режется на куски.
  * @param {string} text исходный текст.
  * @returns {string[]} части сообщения.
  */
 const chunksOf = (text) => {
   const chunks = [];
   let current = '';
+  const flush = () => {
+    if (!current) return;
+    chunks.push(current);
+    current = '';
+  };
   for (const line of String(text).split('\n')) {
-    if (current && current.length + 1 + line.length > CHUNK_LIMIT) {
-      chunks.push(current);
-      current = line;
-    } else {
-      current = current ? `${current}\n${line}` : line;
+    let rest = line;
+    while (rest.length > CHUNK_LIMIT) {
+      flush();
+      chunks.push(rest.slice(0, CHUNK_LIMIT));
+      rest = rest.slice(CHUNK_LIMIT);
     }
+    if (current && current.length + 1 + rest.length > CHUNK_LIMIT) flush();
+    current = current ? `${current}\n${rest}` : rest;
   }
-  if (current) chunks.push(current);
+  flush();
   return chunks;
 };
 
