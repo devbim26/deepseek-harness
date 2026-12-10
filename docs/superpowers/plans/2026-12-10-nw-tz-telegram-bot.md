@@ -33,10 +33,11 @@
 - Сбой доставки результата (отказ Telegram, недоступный файл отчёта) снимает задание и попадает в сводку строкой «результат не доставлен»: иначе задание остаётся активным, бот повторяет доставку при каждом опросе и блокирует остальные чаты.
 - Сводка длиннее одного сообщения разбивается по строкам на части не длиннее 4000 знаков.
 - Недоступный сервер демо отклоняет запуск сообщением в чат, а не молчанием.
+- Отчёт собирается как один текст «идентификатор и ответ», поэтому предел 4096 действует на сообщение целиком, а не отдельно на ответ.
 
 ## Адреса кнопок
 
-Адрес кнопки (`callback_data`) — строка с командой и аргументами через `|`:
+Адрес кнопки (`callback_data`) — строка с командой и аргументами: команда отделяется от первого аргумента двоеточием, аргументы — `|`.
 
 | Адрес | Команда | Смысл |
 |---|---|---|
@@ -1082,7 +1083,7 @@ import { createDemoServer } from '../serve.mjs';
 import { AGENT, REPORT_PATH, startFakeNw } from './fake-nw.mjs';
 import { createDemo } from '../bot/demo.mjs';
 
-const RECORDS = [{ id: 'ТЗ5-0001', short: 'Первая запись' }];
+const RECORDS = [{ id: 'ТЗ5-0001', short: 'Первая запись', cls: 'C', domain: 'Общие' }];
 
 async function startDemo(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-bot-demo-'));
@@ -1245,7 +1246,7 @@ const TREE = {
     id: 'R1',
     name: 'Раздел 1 «Общие данные»',
     short: 'Раздел 1',
-    sections: [{ key: 'R1|1.1', title: 'Основания', records: [{ id: 'ТЗ5-0001', short: 'Первая запись', part: 'R1', section: '1.1', page: 6, domain: 'Общие', rule: 'правило', quote: 'цитата' }] }],
+    sections: [{ key: 'R1|1.1', title: 'Основания', records: [{ id: 'ТЗ5-0001', short: 'Первая запись', part: 'R1', section: '1.1', page: 6, domain: 'Общие', cls: 'C', rule: 'правило', quote: 'цитата' }] }],
   }],
 };
 
@@ -1275,7 +1276,7 @@ async function startBot(t, { allowedChats = ['42'], demoBaseUrl } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-bot-run-'));
   const nw = await startFakeNw(t);
   const server = createDemoServer({
-    nwUrl: nw.base, records: [{ id: 'ТЗ5-0001' }], jobPollMs: 20, jobTimeoutMs: 5000,
+    nwUrl: nw.base, records: [{ id: 'ТЗ5-0001', short: 'Первая запись', cls: 'C', domain: 'Общие' }], jobPollMs: 20, jobTimeoutMs: 5000,
   });
   await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
   t.after(() => new Promise((resolvePromise) => {
@@ -1294,7 +1295,7 @@ async function startBot(t, { allowedChats = ['42'], demoBaseUrl } = {}) {
     agentId: AGENT,
     allowedChats,
   });
-  return { bot, telegram };
+  return { bot, telegram, nw };
 }
 
 const press = (bot, data, chatId = 42) => bot.handleUpdate({
@@ -1351,6 +1352,24 @@ test('сбой доставки: задание снимается, сводка
   assert.match(summary().text, /результат не доставлен/);
 });
 
+test('длинный ответ: сообщение отчёта вместе с заголовком не длиннее 4096', async (t) => {
+  const { bot, telegram, nw } = await startBot(t);
+  nw.state.runResult = { answer: 'а'.repeat(4090) };
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  const deadline = Date.now() + 10000;
+  const report = () => telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('ТЗ5-0001'));
+  while (Date.now() < deadline && !report()) {
+    await bot.jobs();
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  }
+  const message = report();
+  assert.ok(message, 'отчёт не пришёл');
+  assert.ok(message.text.length <= 4096, `длина ${message.text.length}`);
+  assert.match(message.text, /…$/);
+});
+
 test('демо недоступен: запуск отвечает отказом в чат', async (t) => {
   const port = await closedPort();
   const { bot, telegram } = await startBot(t, { demoBaseUrl: `http://127.0.0.1:${port}` });
@@ -1378,16 +1397,18 @@ import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
 import {
   homeKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard,
 } from './keyboard.mjs';
-import { escapeHtml, reportHtml, summaryHtml } from './format.mjs';
+import { reportHtml, summaryHtml } from './format.mjs';
 
 /**
- * Разбор адреса кнопки: команда и аргументы через «|».
+ * Разбор адреса кнопки: команда до «:», аргументы через «|».
  * @param {string} data значение `callback_data`.
  * @returns {{command: string, args: string[]}} команда и аргументы.
  */
 export const parseCallback = (data) => {
-  const [command, ...args] = String(data ?? '').split('|');
-  return { command, args };
+  const [head, ...args] = String(data ?? '').split('|');
+  const at = head.indexOf(':');
+  if (at < 0) return { command: head, args };
+  return { command: head.slice(0, at), args: [head.slice(at + 1), ...args] };
 };
 
 /**
@@ -1528,7 +1549,8 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   const deliver = async (tracked, job) => {
     const record = findRecord(tree, tracked.recordId);
     const session = sessions.get(tracked.chatId);
-    await reply(tracked.chatId, `${escapeHtml(record?.id ?? tracked.recordId)}\n${reportHtml(job.answer)}`, undefined, 'HTML');
+    const id = record?.id ?? tracked.recordId;
+    await reply(tracked.chatId, reportHtml(`${id}\n${job.answer}`), undefined, 'HTML');
     if (!job.reportPath) {
       await reply(tracked.chatId, 'Отчёт не опубликован');
       return;
@@ -1622,7 +1644,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
 - [ ] **Step 4: Запустить тест и убедиться, что он проходит**
 
 Run: `node --test "tz-demo/tools/test/bot-run.test.mjs"`
-Expected: PASS — 6 тестов.
+Expected: PASS — 7 тестов.
 
 - [ ] **Step 5: Закоммитить**
 
