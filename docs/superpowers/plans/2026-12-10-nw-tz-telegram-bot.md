@@ -30,6 +30,8 @@
 - Отчёт и сводка отправляются с `parse_mode: 'HTML'`, иначе Telegram показывает теги текстом; вердикт сводки экранируется.
 - Готовность собственного сервера демо определяется по строке `Демо бота:` из stdout дочернего процесса, а не опросом HTTP: на занятом порту HTTP отвечает уже запущенный сервер, и второй запуск прошёл бы молча.
 - Наличие сайта NW проверяется по `/plugins/checks/api/agents` — этот маршрут уже используют демо и подделка NW; любой ответ сайта означает, что он жив.
+- Сбой доставки результата (отказ Telegram, недоступный файл отчёта) снимает задание и попадает в сводку строкой «результат не доставлен»: иначе задание остаётся активным, бот повторяет доставку при каждом опросе и блокирует остальные чаты.
+- Сводка длиннее одного сообщения разбивается по строкам на части не длиннее 4000 знаков.
 
 ## Адреса кнопок
 
@@ -1214,6 +1216,9 @@ git commit -m "feat(tz-bot): клиент сервера демо"
   - `createBot({ telegram, demo, tree, houses, sessions, agentId, allowedChats }): { handleUpdate(update: object): Promise<void>, jobs(): Promise<void> }`
   - `parseCallback(data: string): { command: string, args: string[] }`
 
+**Notes:**
+- Сбой доставки снимает задание и попадает в сводку строкой «результат не доставлен»; сводка длиннее 4000 знаков уходит несколькими сообщениями по границам строк.
+
 - [ ] **Step 1: Написать падающий тест**
 
 Создать `tz-demo/tools/test/bot-run.test.mjs`:
@@ -1317,6 +1322,22 @@ test('запуск: отмеченная проверка получает от�
   assert.ok(telegram.sent.some((item) => item.kind === 'document'), 'PDF не отправлен');
   assert.ok(telegram.sent.some((item) => item.kind === 'document' && item.caption.includes('ТЗ5-0001')));
 });
+
+test('сбой доставки: задание снимается, сводка приходит с пометкой', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  telegram.sendDocument = async () => { throw new Error('Telegram: документ не принят'); };
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  const deadline = Date.now() + 10000;
+  const summary = () => telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('Сводка'));
+  while (Date.now() < deadline && !summary()) {
+    await bot.jobs();
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  }
+  assert.ok(summary(), 'сводка не пришла');
+  assert.match(summary().text, /результат не доставлен/);
+});
 ```
 
 - [ ] **Step 2: Запустить тест и убедиться, что он падает**
@@ -1356,6 +1377,29 @@ export const parseCallback = (data) => {
 const verdictOf = (answer) => {
   const first = String(answer ?? '').trim().split('\n')[0] ?? '';
   return first || 'не проверено';
+};
+
+/** Предел текста одного сообщения при разбиении сводки. */
+const CHUNK_LIMIT = 4000;
+
+/**
+ * Разбить текст на части не длиннее предела по границам строк.
+ * @param {string} text исходный текст.
+ * @returns {string[]} части сообщения.
+ */
+const chunksOf = (text) => {
+  const chunks = [];
+  let current = '';
+  for (const line of String(text).split('\n')) {
+    if (current && current.length + 1 + line.length > CHUNK_LIMIT) {
+      chunks.push(current);
+      current = line;
+    } else {
+      current = current ? `${current}\n${line}` : line;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
 };
 
 /**
@@ -1471,6 +1515,14 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     });
   };
 
+  const notify = async (chatId, text, parseMode) => {
+    try {
+      await reply(chatId, text, undefined, parseMode);
+    } catch (error) {
+      process.stderr.write(`Бот: сообщение в ${chatId} не отправлено: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  };
+
   const jobs = async () => {
     if (!active.size) return;
     const list = await demo.jobs();
@@ -1478,11 +1530,16 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       const tracked = active.get(job.id);
       if (!tracked) continue;
       if (job.phase === 'done') {
-        await deliver(tracked, job);
+        try {
+          await deliver(tracked, job);
+          rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
+        } catch (error) {
+          await notify(tracked.chatId, `${tracked.recordId}: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`);
+          rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'результат не доставлен', report: false });
+        }
         active.delete(job.id);
-        rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
       } else if (job.phase === 'failed') {
-        await reply(tracked.chatId, `${tracked.recordId}: ${job.error}`);
+        await notify(tracked.chatId, `${tracked.recordId}: ${job.error}`);
         active.delete(job.id);
         rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'ошибка', report: false });
       }
@@ -1490,7 +1547,9 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     const busy = new Set([...active.values()].map((tracked) => tracked.chatId));
     for (const [chatId, list2] of rows) {
       if (busy.has(chatId) || !list2.length) continue;
-      await reply(chatId, `Сводка по проверкам\n${summaryHtml(list2)}`, undefined, 'HTML');
+      for (const chunk of chunksOf(`Сводка по проверкам\n${summaryHtml(list2)}`)) {
+        await notify(chatId, chunk, 'HTML');
+      }
       rows.delete(chatId);
     }
   };
@@ -1536,7 +1595,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
 - [ ] **Step 4: Запустить тест и убедиться, что он проходит**
 
 Run: `node --test "tz-demo/tools/test/bot-run.test.mjs"`
-Expected: PASS — 4 теста.
+Expected: PASS — 5 тестов.
 
 - [ ] **Step 5: Закоммитить**
 
