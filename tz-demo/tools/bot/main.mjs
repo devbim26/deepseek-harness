@@ -1,0 +1,78 @@
+// Точка входа бота: окружение, сервер демо, опрос Telegram и раздача заданий.
+import { resolve } from 'node:path';
+import { createBot } from './bot.mjs';
+import { createDemo } from './demo.mjs';
+import { startDemoServer } from './demo-process.mjs';
+import { createSessions } from './session.mjs';
+import { createTelegram } from './telegram.mjs';
+import { currentRevision, loadHouses, loadTree } from './tree.mjs';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+
+/**
+ * Точка входа бота.
+ * @param {{env: Record<string, string | undefined>}} options окружение процесса.
+ * @returns {Promise<void>} выполняется, пока бот работает.
+ */
+export const main = async ({ env }) => {
+  const token = env.TELEGRAM_BOT_TOKEN ?? '';
+  const allowed = (env.TELEGRAM_ALLOWED_CHATS ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+  if (!token) throw new Error('Нет TELEGRAM_BOT_TOKEN — бот не запускается');
+  if (!allowed.length) throw new Error('Пуст TELEGRAM_ALLOWED_CHATS — бот не запускается: без белого списка он открыт любому');
+  const port = Number(env.TZ_BOT_DEMO_PORT ?? 8767);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error(`TZ_BOT_DEMO_PORT — не номер порта: ${env.TZ_BOT_DEMO_PORT ?? ''}`);
+  }
+  const nwUrl = env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
+  const dataDir = resolve(ROOT, env.TZ_DEMO_DATA_DIR ?? 'tz-demo/data');
+  const revision = Number(env.TZ_DEMO_REVISION ?? currentRevision(dataDir));
+
+  let agentsUrl;
+  try {
+    agentsUrl = new URL('/plugins/checks/api/agents', nwUrl);
+  } catch (error) {
+    throw new Error(`TZ_DEMO_NW_URL — не адрес сайта: ${nwUrl} (${error instanceof Error ? error.message : String(error)})`);
+  }
+  const site = await fetch(agentsUrl).catch(() => null);
+  if (!site) throw new Error(`Сайт NW недоступен по адресу ${nwUrl} — запустите его и повторите`);
+
+  const server = await startDemoServer({ port, nwUrl, script: resolve(ROOT, 'tz-demo/tools/bot/demo-server.mjs') });
+  const baseUrl = env.TZ_DEMO_BASE_URL ?? server.baseUrl;
+  let bot;
+  let telegram;
+  try {
+    telegram = createTelegram({ token });
+    const demo = createDemo({ baseUrl });
+    bot = createBot({
+      telegram,
+      demo,
+      tree: loadTree({ dataDir, revision }),
+      houses: loadHouses(dataDir),
+      sessions: createSessions({ path: resolve(ROOT, env.TZ_BOT_STATE_PATH ?? '.bot-state.json') }),
+      agentId: env.TZ_DEMO_AGENT_ID ?? (await demo.agentSettings()).agentId,
+      allowedChats: allowed,
+    });
+  } catch (error) {
+    await server.stop();
+    throw error;
+  }
+
+  const stop = () => { void server.stop().then(() => process.exit(0)); };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+
+  let offset = 0;
+  for (;;) {
+    try {
+      const updates = await telegram.getUpdates({ offset, timeout: 25 });
+      for (const update of updates) {
+        offset = update.update_id + 1;
+        await bot.handleUpdate(update);
+      }
+      await bot.jobs();
+    } catch (error) {
+      process.stderr.write(`Бот: ${error instanceof Error ? error.message : String(error)}\n`);
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 2000));
+    }
+  }
+};
