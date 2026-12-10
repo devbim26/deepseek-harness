@@ -48,6 +48,15 @@ test('записи: отмеченная помечена знаком, адре
   assert.equal(callbackOf(buttons[0]), 'm:ТЗ5-0455|0|R3-1|1.3.10');
 });
 
+test('записи: длинная формулировка усекается на кнопке', () => {
+  const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
+    { id: 'ТЗ5-0455', short: 'а'.repeat(100) },
+  ] };
+  const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[0];
+  assert.ok(button.text.length <= 80, String(button.text.length));
+  assert.ok(button.text.endsWith('…'), button.text);
+});
+
 test('адрес кнопки короче 64 байт', () => {
   const section = { key: 'R3-1|1.3.10', title: 'x', records: [{ id: 'ТЗ5-0455', short: 'y' }] };
   for (const button of recordsKeyboard(section, [], 0).inline_keyboard.flat()) {

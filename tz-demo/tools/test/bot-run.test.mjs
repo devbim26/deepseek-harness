@@ -60,16 +60,17 @@ async function startBot(t, { allowedChats = ['42'], demoBaseUrl } = {}) {
     });
   }));
   const telegram = telegramDouble();
+  const sessions = createSessions({ path: join(dir, 'state.json') });
   const bot = createBot({
     telegram,
     demo: createDemo({ baseUrl: demoBaseUrl ?? `http://127.0.0.1:${server.address().port}` }),
     tree: TREE,
     houses: HOUSES,
-    sessions: createSessions({ path: join(dir, 'state.json') }),
+    sessions,
     agentId: AGENT,
     allowedChats,
   });
-  return { bot, telegram, nw };
+  return { bot, telegram, nw, sessions };
 }
 
 const press = (bot, data, chatId = 42) => bot.handleUpdate({
@@ -108,6 +109,22 @@ test('запуск: отмеченная проверка получает от�
   }
   assert.ok(telegram.sent.some((item) => item.kind === 'document'), 'PDF не отправлен');
   assert.ok(telegram.sent.some((item) => item.kind === 'document' && item.caption.includes('ТЗ5-0001')));
+  assert.ok(telegram.sent.some((item) => item.kind === 'document' && item.caption.includes('7.3')), 'в подписи нет дома из задания');
+});
+
+test('запуск: вторая проверка во время работы отклоняется и не сбрасывает первую', async (t) => {
+  const { bot, telegram, nw, sessions } = await startBot(t);
+  nw.state.holdRun = true;
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Проверка запущена: 1 записей.'), 'первый запуск не прошёл');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && /Дождитесь завершения/.test(item.text)), 'нет отказа от второго запуска');
+  assert.equal(telegram.sent.filter((item) => item.kind === 'message' && item.text.startsWith('Проверка запущена')).length, 1, 'второй запуск стартовал проверку');
+  assert.ok(sessions.get(42).marked.includes('ТЗ5-0001'), 'отметка второго запуска потеряна');
+  nw.state.holdRun = false;
 });
 
 test('длинный ответ: сообщение с отчётом не длиннее предела Telegram', async (t) => {

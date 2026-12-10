@@ -144,13 +144,27 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
+    const busy = [...active.values()].filter((tracked) => tracked.chatId === chatId).length;
+    if (busy) {
+      await reply(chatId, `Дождитесь завершения текущей проверки: ${busy} заданий ещё выполняются.`);
+      return;
+    }
     const batch = [...session.marked];
     rows.set(chatId, []);
+    let launched = 0;
     for (const recordId of batch) {
       const record = findRecord(tree, recordId);
       const part = tree.parts.find((item) => item.id === record?.part);
       if (!record || !part) continue;
-      const text = tasks.tasks[recordId]?.text ?? (await demo.typicalTask(recordId)).text;
+      let text = tasks.tasks[recordId]?.text;
+      if (!text) {
+        try {
+          text = (await demo.typicalTask(recordId)).text;
+        } catch (error) {
+          await reply(chatId, `${recordId}: текст задачи не получен — ${error instanceof Error ? error.message : String(error)}`);
+          continue;
+        }
+      }
       const prompt = buildPrompt({ record, part, taskText: text, common: tasks.common, quarter: session.quarter, house });
       if (prompt.length > PROMPT_LIMIT) {
         await reply(chatId, `${recordId}: текст задачи длиннее ${PROMPT_LIMIT} знаков — проверка не запущена.`);
@@ -159,12 +173,18 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       try {
         const created = await demo.createJob({ recordId, agentId, task: prompt, quarter: session.quarter, house: session.house });
         active.set(created.job.id, { chatId, recordId });
+        launched += 1;
       } catch (error) {
         await reply(chatId, `${recordId}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    await reply(chatId, `Проверка запущена: ${batch.length} записей.`);
-    sessions.patch(chatId, { marked: [] });
+    if (launched > 0) {
+      await reply(chatId, `Проверка запущена: ${launched} записей.`);
+      sessions.patch(chatId, { marked: [] });
+    } else {
+      rows.delete(chatId);
+      await reply(chatId, 'Ни одна проверка не запущена — отметки сохранены.');
+    }
   };
 
   const deliver = async (tracked, job) => {
@@ -180,8 +200,8 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     await telegram.sendDocument({
       chatId: tracked.chatId,
       bytes: report.bytes,
-      fileName: report.name,
-      caption: `${record?.id ?? tracked.recordId} · ${session.quarter} · дом ${session.house}`,
+      fileName: job.reportName || report.name,
+      caption: `${record?.id ?? tracked.recordId} · дом ${job.house || session.house} · ${job.quarter || session.quarter}`,
     });
   };
 

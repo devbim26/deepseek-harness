@@ -62,6 +62,12 @@ test('отчёт: усечение внутри тега или сущности
   assert.ok(!tag.includes('<'), tag.slice(-20));
 });
 
+test('отчёт: перекрёстная разметка отправляется экранированным текстом', () => {
+  const html = reportHtml('**a `b** c`');
+  assert.doesNotMatch(html, /<b>|<code>/, html);
+  assertBalanced(html);
+});
+
 test('сводка: строка на запись с вердиктом и признаком отчёта', () => {
   const html = summaryHtml([{ id: 'ТЗ5-0001', verdict: 'соответствует', report: true }, { id: 'ТЗ5-0002', verdict: 'отклонение', report: false }]);
   assert.match(html, /ТЗ5-0001/);

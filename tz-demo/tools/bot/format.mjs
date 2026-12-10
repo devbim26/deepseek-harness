@@ -33,17 +33,33 @@ const closeTags = (html) => {
 };
 
 /**
+ * Проверить вложенность тегов `<b>` и `<code>`: Telegram отвергает сообщение с перекрёстными тегами.
+ * @param {string} html размеченный текст.
+ * @returns {boolean} true — все теги закрыты и правильно вложены.
+ */
+const isBalanced = (html) => {
+  const stack = [];
+  for (const [tag] of html.matchAll(/<b>|<\/b>|<code>|<\/code>/g)) {
+    if (tag === '</b>' || tag === '</code>') {
+      if (stack.pop() !== tag) return false;
+    } else stack.push(tag === '<b>' ? '</b>' : '</code>');
+  }
+  return stack.length === 0;
+};
+
+/**
  * Отчёт агента в HTML Telegram: markdown-жирный и моноширинный переводятся в теги, остальное экранируется.
  * @param {string} answer ответ агента.
  * @returns {string} текст не длиннее `MESSAGE_LIMIT`.
  */
 export const reportHtml = (answer) => {
-  const text = escapeHtml(String(answer ?? '').trim());
-  const marked = text
+  const plain = escapeHtml(String(answer ?? '').trim());
+  const marked = plain
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/`([^`\n]+)`/g, '<code>$1</code>');
-  if (marked.length <= MESSAGE_LIMIT) return marked;
-  const kept = trimBrokenTail(marked.slice(0, MESSAGE_LIMIT - 20)).trimEnd();
+  const text = isBalanced(marked) ? marked : plain;
+  if (text.length <= MESSAGE_LIMIT) return text;
+  const kept = trimBrokenTail(text.slice(0, MESSAGE_LIMIT - 20)).trimEnd();
   return `${closeTags(kept)}…`;
 };
 

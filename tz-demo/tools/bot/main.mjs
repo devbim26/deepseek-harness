@@ -19,10 +19,6 @@ export const main = async ({ env }) => {
   const allowed = (env.TELEGRAM_ALLOWED_CHATS ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   if (!token) throw new Error('Нет TELEGRAM_BOT_TOKEN — бот не запускается');
   if (!allowed.length) throw new Error('Пуст TELEGRAM_ALLOWED_CHATS — бот не запускается: без белого списка он открыт любому');
-  const port = Number(env.TZ_BOT_DEMO_PORT ?? 8767);
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    throw new Error(`TZ_BOT_DEMO_PORT — не номер порта: ${env.TZ_BOT_DEMO_PORT ?? ''}`);
-  }
   const nwUrl = env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
   const dataDir = resolve(ROOT, env.TZ_DEMO_DATA_DIR ?? 'tz-demo/data');
   const revision = Number(env.TZ_DEMO_REVISION ?? currentRevision(dataDir));
@@ -36,8 +32,17 @@ export const main = async ({ env }) => {
   const site = await fetch(agentsUrl).catch(() => null);
   if (!site) throw new Error(`Сайт NW недоступен по адресу ${nwUrl} — запустите его и повторите`);
 
-  const server = await startDemoServer({ port, nwUrl, script: resolve(ROOT, 'tz-demo/tools/bot/demo-server.mjs') });
-  const baseUrl = env.TZ_DEMO_BASE_URL ?? server.baseUrl;
+  let server;
+  if (env.TZ_DEMO_BASE_URL) {
+    server = { baseUrl: env.TZ_DEMO_BASE_URL, stop: async () => {} };
+  } else {
+    const port = Number(env.TZ_BOT_DEMO_PORT ?? 8767);
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+      throw new Error(`TZ_BOT_DEMO_PORT — не номер порта: ${env.TZ_BOT_DEMO_PORT ?? ''}`);
+    }
+    server = await startDemoServer({ port, nwUrl, revision, script: resolve(ROOT, 'tz-demo/tools/bot/demo-server.mjs') });
+  }
+  const baseUrl = server.baseUrl;
   let bot;
   let telegram;
   try {
@@ -64,13 +69,14 @@ export const main = async ({ env }) => {
   let offset = 0;
   for (;;) {
     try {
-      const updates = await telegram.getUpdates({ offset, timeout: 25 });
+      const updates = await telegram.getUpdates({ offset, timeout: 2 });
       for (const update of updates) {
         offset = update.update_id + 1;
         await bot.handleUpdate(update);
       }
       await bot.jobs();
     } catch (error) {
+      if (error?.status === 401 || error?.status === 403) throw error;
       process.stderr.write(`Бот: ${error instanceof Error ? error.message : String(error)}\n`);
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 2000));
     }

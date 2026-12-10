@@ -62,3 +62,4 @@ native/system/test/bin/
 
 # TZ demo: состояние чатов Telegram-бота — вне tz-demo/, которую сервер демо раздаёт по HTTP.
 .bot-state.json
+.bot-state.json.tmp

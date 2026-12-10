@@ -4,8 +4,21 @@
 /** Сколько записей или разделов помещается на страницу. */
 const PAGE_SIZE = 8;
 
+/** Предел формулировки записи на кнопке: длинная подпись не помещается в кнопку Telegram. */
+const SHORT_LIMIT = 60;
+
 /** Кнопка с адресом. */
 const button = (text, data) => ({ text, ...(data ? { callback_data: data } : {}) });
+
+/**
+ * Подпись записи на кнопке: формулировка усекается до предела с многоточием.
+ * @param {string} text формулировка записи.
+ * @returns {string} подпись не длиннее предела.
+ */
+const shortOf = (text) => {
+  const chars = Array.from(String(text ?? ''));
+  return chars.length > SHORT_LIMIT ? `${chars.slice(0, SHORT_LIMIT).join('')}…` : chars.join('');
+};
 
 /**
  * Адрес кнопки — значение `callback_data`.
@@ -75,7 +88,7 @@ export const recordsKeyboard = (section, marked, page) => {
   const pages = pagesOf(section.records);
   const current = Math.min(Math.max(0, page), pages - 1);
   const slice = section.records.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
-  const rows = slice.map((record) => [button(`${marked.includes(record.id) ? '☑' : '☐'} ${record.id} · ${record.short}`, `m:${record.id}|${current}|${partId}|${number}`)]);
+  const rows = slice.map((record) => [button(`${marked.includes(record.id) ? '☑' : '☐'} ${record.id} · ${shortOf(record.short)}`, `m:${record.id}|${current}|${partId}|${number}`)]);
   const actions = [];
   if (current > 0) actions.push(button('◀', `s:${partId}|${number}|${current - 1}`));
   if (current < pages - 1) actions.push(button('▶', `s:${partId}|${number}|${current + 1}`));

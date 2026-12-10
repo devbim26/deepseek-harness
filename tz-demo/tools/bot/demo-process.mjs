@@ -7,12 +7,17 @@ const READY_TIMEOUT_MS = 20000;
 
 /**
  * Поднять сервер демо дочерним процессом и дождаться готовности.
- * @param {{port: number, nwUrl: string, script: string}} options порт, адрес сайта NW и путь к серверу.
+ * @param {{port: number, nwUrl: string, revision: number, script: string}} options порт, адрес сайта NW, ревизия и путь к серверу.
  * @returns {Promise<{baseUrl: string, stop: Function}>} адрес сервера и остановка.
  */
-export const startDemoServer = async ({ port, nwUrl, script }) => {
+export const startDemoServer = async ({ port, nwUrl, revision, script }) => {
   const child = spawn(process.execPath, [script], {
-    env: { ...process.env, PORT: String(port), TZ_DEMO_NW_URL: nwUrl },
+    env: {
+      ...process.env,
+      PORT: String(port),
+      TZ_DEMO_NW_URL: nwUrl,
+      ...(Number.isInteger(revision) ? { TZ_DEMO_REVISION: String(revision) } : {}),
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const baseUrl = `http://127.0.0.1:${port}`;
