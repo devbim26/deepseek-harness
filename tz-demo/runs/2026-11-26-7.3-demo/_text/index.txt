@@ -1,0 +1,903 @@
+### 15 PDF в NW_documents_raw/drawings
+
+--- 05-01-2026-1Пр-КЖ1.pdf — 17 стр., 2.0 МБ
+   p  1 | Tekla structures
+   p  2 | Tekla structures
+   p  3 | План котлована
+   p  4 | Tekla structures
+   p  5 | Tekla structures
+   p  6 | Tekla structures
+   p  7 | Tekla structures
+   p  8 | Tekla structures
+   p  9 | Tekla structures
+   p 10 | Tekla structures
+   p 11 | Tekla structures
+   p 12 | Tekla structures
+   p 13 | Tekla structures
+   p 14 | Tekla structures
+   p 15 | Tekla structures
+   p 16 | Tekla structures
+   p 17 | Tekla structures
+
+--- 05-01-2026-1Пр-КЖ2.pdf — 69 стр., 4.4 МБ
+   p  1 | Tekla structures
+   p  2 | Tekla structures
+   p  3 | Tekla structures
+   p  4 | Tekla structures
+   p  5 | Tekla structures
+   p  6 | Tekla structures
+   p  7 | Tekla structures
+   p  8 | Tekla structures
+   p  9 | Tekla structures
+   p 10 | Tekla structures
+   p 11 | Tekla structures
+   p 12 | Tekla structures
+   p 13 | Tekla structures
+   p 14 | Tekla structures
+   p 15 | Tekla structures
+   p 16 | Tekla structures
+   p 17 | Tekla structures
+   p 18 | Tekla structures
+   p 19 | Tekla structures
+   p 20 | Tekla structures
+   p 21 | Tekla structures
+   p 22 | Tekla structures
+   p 23 | Tekla structures
+   p 24 | Tekla structures
+   p 25 | Tekla structures
+   p 26 | Tekla structures
+   p 27 | Tekla structures
+   p 28 | Tekla structures
+   p 29 | Tekla structures
+   p 30 | Tekla structures
+   p 31 | Tekla structures
+   p 32 | Tekla structures
+   p 33 | Tekla structures
+   p 34 | Tekla structures
+   p 35 | Tekla structures
+   p 36 | Tekla structures
+   p 37 | Tekla structures
+   p 38 | Tekla structures
+   p 39 | Tekla structures
+   p 40 | Tekla structures
+   p 41 | Tekla structures
+   p 42 | Tekla structures
+   p 43 | Tekla structures
+   p 44 | Tekla structures
+   p 45 | Tekla structures
+   p 46 | Tekla structures
+   p 47 | Tekla structures
+   p 48 | Tekla structures
+   p 49 | Tekla structures
+   p 50 | Tekla structures
+   p 51 | Tekla structures
+   p 52 | Tekla structures
+   p 53 | Tekla structures
+   p 54 | Tekla structures
+   p 55 | Tekla structures
+   p 56 | Tekla structures
+   p 57 | Tekla structures
+   p 58 | Tekla structures
+   p 59 | Tekla structures
+   p 60 | Tekla structures
+   p 61 | Tekla structures
+   p 62 | Tekla structures
+   p 63 | Tekla structures
+   p 64 | Tekla structures
+   p 65 | Tekla structures
+   p 66 | Tekla structures
+   p 67 | Tekla structures
+   p 68 | Tekla structures
+   p 69 | Tekla structures
+
+--- 05-01-2026-1Пр-КЖ3.pdf — 210 стр., 9.1 МБ
+   p  1 | Tekla structures
+   p  2 | Tekla structures
+   p  3 | Tekla structures
+   p  4 | Tekla structures
+   p  5 | Tekla structures
+   p  6 | Tekla structures
+   p  7 | Tekla structures
+   p  8 | Tekla structures
+   p  9 | Tekla structures
+   p 10 | Tekla structures
+   p 11 | Tekla structures
+   p 12 | Tekla structures
+   p 13 | Tekla structures
+   p 14 | Tekla structures
+   p 15 | Tekla structures
+   p 16 | Tekla structures
+   p 17 | Tekla structures
+   p 18 | Tekla structures
+   p 19 | Tekla structures
+   p 20 | Tekla structures
+   p 21 | Tekla structures
+   p 22 | Tekla structures
+   p 23 | Tekla structures
+   p 24 | Tekla structures
+   p 25 | Tekla structures
+   p 26 | Tekla structures
+   p 27 | Tekla structures
+   p 28 | Tekla structures
+   p 29 | Tekla structures
+   p 30 | Tekla structures
+   p 31 | Tekla structures
+   p 32 | Tekla structures
+   p 33 | Tekla structures
+   p 34 | Tekla structures
+   p 35 | Tekla structures
+   p 36 | Tekla structures
+   p 37 | Tekla structures
+   p 38 | Tekla structures
+   p 39 | Tekla structures
+   p 40 | Tekla structures
+   p 41 | Tekla structures
+   p 42 | Tekla structures
+   p 43 | Tekla structures
+   p 44 | Tekla structures
+   p 45 | Tekla structures
+   p 46 | Tekla structures
+   p 47 | Tekla structures
+   p 48 | Tekla structures
+   p 49 | Tekla structures
+   p 50 | Tekla structures
+   p 51 | Tekla structures
+   p 52 | Tekla structures
+   p 53 | Tekla structures
+   p 54 | Tekla structures
+   p 55 | Tekla structures
+   p 56 | Tekla structures
+   p 57 | Tekla structures
+   p 58 | Tekla structures
+   p 59 | Tekla structures
+   p 60 | Tekla structures
+   p 61 | Tekla structures
+   p 62 | Tekla structures
+   p 63 | Tekla structures
+   p 64 | Tekla structures
+   p 65 | Tekla structures
+   p 66 | Tekla structures
+   p 67 | Tekla structures
+   p 68 | Tekla structures
+   p 69 | Tekla structures
+   p 70 | Tekla structures
+   p 71 | Tekla structures
+   p 72 | Tekla structures
+   p 73 | Tekla structures
+   p 74 | Tekla structures
+   p 75 | Tekla structures
+   p 76 | Tekla structures
+   p 77 | Tekla structures
+   p 78 | Tekla structures
+   p 79 | Tekla structures
+   p 80 | Tekla structures
+   p 81 | Tekla structures
+   p 82 | Tekla structures
+   p 83 | Tekla structures
+   p 84 | Tekla structures
+   p 85 | Tekla structures
+   p 86 | Tekla structures
+   p 87 | Tekla structures
+   p 88 | Tekla structures
+   p 89 | Tekla structures
+   p 90 | Tekla structures
+   p 91 | Tekla structures
+   p 92 | Tekla structures
+   p 93 | Tekla structures
+   p 94 | Tekla structures
+   p 95 | Tekla structures
+   p 96 | Tekla structures
+   p 97 | Tekla structures
+   p 98 | Tekla structures
+   p 99 | Tekla structures
+   p100 | Tekla structures
+   p101 | Tekla structures
+   p102 | Tekla structures
+   p103 | Tekla structures
+   p104 | Tekla structures
+   p105 | Tekla structures
+   p106 | Tekla structures
+   p107 | Tekla structures
+   p108 | Tekla structures
+   p109 | Tekla structures
+   p110 | Tekla structures
+   p111 | Tekla structures
+   p112 | Tekla structures
+   p113 | Tekla structures
+   p114 | Tekla structures
+   p115 | Tekla structures
+   p116 | Tekla structures
+   p117 | Tekla structures
+   p118 | Tekla structures
+   p119 | Tekla structures
+   p120 | Tekla structures
+   p121 | Tekla structures
+   p122 | Tekla structures
+   p123 | Tekla structures
+   p124 | Tekla structures
+   p125 | Tekla structures
+   p126 | Tekla structures
+   p127 | Tekla structures
+   p128 | Tekla structures
+   p129 | Tekla structures
+   p130 | Tekla structures
+   p131 | Tekla structures
+   p132 | Tekla structures
+   p133 | Tekla structures
+   p134 | Tekla structures
+   p135 | Tekla structures
+   p136 | Tekla structures
+   p137 | Tekla structures
+   p138 | Tekla structures
+   p139 | Tekla structures
+   p140 | Tekla structures
+   p141 | Tekla structures
+   p142 | Tekla structures
+   p143 | Tekla structures
+   p144 | Tekla structures
+   p145 | Tekla structures
+   p146 | Tekla structures
+   p147 | Tekla structures
+   p148 | Tekla structures
+   p149 | Tekla structures
+   p150 | Tekla structures
+   p151 | Tekla structures
+   p152 | Tekla structures
+   p153 | Tekla structures
+   p154 | Tekla structures
+   p155 | Tekla structures
+   p156 | Tekla structures
+   p157 | Tekla structures
+   p158 | Tekla structures
+   p159 | Tekla structures
+   p160 | Tekla structures
+   p161 | Tekla structures
+   p162 | Tekla structures
+   p163 | Tekla structures
+   p164 | Tekla structures
+   p165 | Tekla structures
+   p166 | Tekla structures
+   p167 | Tekla structures
+   p168 | Tekla structures
+   p169 | Tekla structures
+   p170 | Tekla structures
+   p171 | Tekla structures
+   p172 | Tekla structures
+   p173 | Tekla structures
+   p174 | Tekla structures
+   p175 | Tekla structures
+   p176 | Tekla structures
+   p177 | Tekla structures
+   p178 | Tekla structures
+   p179 | Tekla structures
+   p180 | Tekla structures
+   p181 | Tekla structures
+   p182 | Tekla structures
+   p183 | Tekla structures
+   p184 | Tekla structures
+   p185 | Tekla structures
+   p186 | Tekla structures
+   p187 | Tekla structures
+   p188 | Tekla structures
+   p189 | Tekla structures
+   p190 | Tekla structures
+   p191 | Tekla structures
+   p192 | Tekla structures
+   p193 | Tekla structures
+   p194 | Tekla structures
+   p195 | Tekla structures
+   p196 | Tekla structures
+   p197 | Tekla structures
+   p198 | Tekla structures
+   p199 | Tekla structures
+   p200 | Tekla structures
+   p201 | Tekla structures
+   p202 | Tekla structures
+   p203 | Tekla structures
+   p204 | Tekla structures
+   p205 | Tekla structures
+   p206 | Tekla structures
+   p207 | Tekla structures
+   p208 | Tekla structures
+   p209 | Tekla structures
+   p210 | Tekla structures
+
+--- 05-01-2026-1Пр-КЖ4.pdf — 41 стр., 2.9 МБ
+   p  1 | Tekla structures
+   p  2 | Tekla structures
+   p  3 | Tekla structures
+   p  4 | Tekla structures
+   p  5 | Tekla structures
+   p  6 | Tekla structures
+   p  7 | Tekla structures
+   p  8 | Tekla structures
+   p  9 | Tekla structures
+   p 10 | Tekla structures
+   p 11 | Tekla structures
+   p 12 | Tekla structures
+   p 13 | Tekla structures
+   p 14 | Tekla structures
+   p 15 | Tekla structures
+   p 16 | Tekla structures
+   p 17 | Tekla structures
+   p 18 | Tekla structures
+   p 19 | Tekla structures
+   p 20 | Tekla structures
+   p 21 | Tekla structures
+   p 22 | Tekla structures
+   p 23 | Tekla structures
+   p 24 | Tekla structures
+   p 25 | Tekla structures
+   p 26 | Tekla structures
+   p 27 | Tekla structures
+   p 28 | Tekla structures
+   p 29 | Tekla structures
+   p 30 | Tekla structures
+   p 31 | Tekla structures
+   p 32 | Tekla structures
+   p 33 | Tekla structures
+   p 34 | Tekla structures
+   p 35 | Tekla structures
+   p 36 | Tekla structures
+   p 37 | Tekla structures
+   p 38 | Tekla structures
+   p 39 | Tekla structures
+   p 40 | Tekla structures
+   p 41 | Tekla structures
+
+--- 05.05_2026-7.3-АИ изм.1.pdf — 135 стр., 48.8 МБ
+   p  1 | Лист
+   p  2 | Лист
+   p  3 | Лист
+   p  4 | м6.1
+   p  5 | Шкаф управления
+   p  6 | Лист
+   p  7 | Лист
+   p  8 | Мебельная
+   p  9 | Вид сверху
+   p 10 | h=300 мм
+   p 11 | h=1500 мм
+   p 12 | Лист
+   p 13 | - точка начала раскладки плитки
+   p 14 | - точка начала раскладки плитки
+   p 15 | - точка начала раскладки плитки
+   p 16 | Лист
+   p 17 | LED лента теплого
+   p 18 | Пт-1
+   p 19 | Пт-1
+   p 20 | Лист
+   p 21 | Тип 1
+   p 22 | Зашивка прибора отопления №1
+   p 23 | Тип 2
+   p 24 | Осв-3
+   p 25 | Подвесной
+   p 26 | Подвесной
+   p 27 | Тип 4
+   p 28 | Лист
+   p 29 | Навигация поз. 6
+   p 30 | Навигация поз. 5
+   p 31 | м6.2
+   p 32 | Шкаф управления
+   p 33 | Лист
+   p 34 | Лист
+   p 35 | Мебельная
+   p 36 | Вид сверху
+   p 37 | h=2550 мм
+   p 38 | h=900 мм
+   p 39 | Лист
+   p 40 | Тк-1
+   p 41 | Тк-1
+   p 42 | Ст-2
+   p 43 | Лист
+   p 44 | Пт-1
+   p 45 | Пт-1
+   p 46 | Пт-1
+   p 47 | Лист
+   p 48 | Подвесной
+   p 49 | Подвесной
+   p 50 | Окрашенный
+   p 51 | Окрашенный
+   p 52 | Подвесной
+   p 53 | Окрашенный
+   p 54 | Осв-3
+   p 55 | Лист
+   p 56 | Навигация поз. 6
+   p 57 | Навигация поз. 5
+   p 58 | Радиатор отопления
+   p 59 | Шкаф управления
+   p 60 | Лист
+   p 61 | Лист
+   p 62 | Мебельная
+   p 63 | Вид сверху
+   p 64 | h=500 мм
+   p 65 | h=2500 мм
+   p 66 | Лист
+   p 67 | - точка начала раскладки плитки
+   p 68 | Тк-1
+   p 69 | Ст-2
+   p 70 | Лист
+   p 71 | Пт-1
+   p 72 | Осв-3
+   p 73 | Осв-1
+   p 74 | Лист
+   p 75 | Тип 1
+   p 76 | Тип 3.1 Тип 3
+   p 77 | Подвесной
+   p 78 | Окрашенный
+   p 79 | Подвесной
+   p 80 | Окрашенный
+   p 81 | Окрашенный
+   p 82 | Лист
+   p 83 | Навигация поз. 6
+   p 84 | Навигация поз. 5
+   p 85 | лк-2
+   p 86 | Шкаф управления
+   p 87 | Лист
+   p 88 | Лист
+   p 89 | Мебельная
+   p 90 | Вид сверху М 1:20
+   p 91 | h=1200 мм
+   p 92 | h=1500 мм
+   p 93 | Лист
+   p 94 | Тк-1
+   p 95 | Дс-1
+   p 96 | Ст-2
+   p 97 | Лист
+   p 98 | Пт-1
+   p 99 | Пт-1
+   p100 | Осв-3
+   p101 | Лист
+   p102 | Тип 1
+   p103 | Тип 1
+   p104 | Тип 2
+   p105 | Подвесной
+   p106 | Закарнизная
+   p107 | Окрашенный
+   p108 | Окрашенный
+   p109 | Лист
+   p110 | Навигация поз. 6
+   p111 | Навигация поз. 5
+   p112 | Лист
+   p113 | 1-42⭢
+   p114 | Навигация поз. 11.1
+   p115 | Навигация поз. 11
+   p116 | лифт
+   p117 | h=900 мм
+   p118 | Тк-1
+   p119 | Пт-4
+   p120 | Тип 5
+   p121 | h=900 мм
+   p122 | Ст-2
+   p123 | Пт-4
+   p124 | Н-11
+   p125 | h=900 мм
+   p126 | Тк-1
+   p127 | Пт-4
+   p128 | Н-22
+   p129 | h=900 мм
+   p130 | Ст-3
+   p131 | Пт-4
+   p132 | Подвесной
+   p133 | Лист
+   p134 | Лист
+   p135 | Лист
+
+--- 05_01_2026-1Пр-7.3-КЖ5.pdf — 27 стр., 7.1 МБ
+   p  1 | Tekla structures
+   p  2 | Tekla structures
+   p  3 | Tekla structures
+   p  4 | Tekla structures
+   p  5 | Tekla structures
+   p  6 | Tekla structures
+   p  7 | Tekla structures
+   p  8 | Tekla structures
+   p  9 | Tekla structures
+   p 10 | Tekla structures
+   p 11 | Tekla structures
+   p 12 | Tekla structures
+   p 13 | Tekla structures
+   p 14 | Tekla structures
+   p 15 | Tekla structures
+   p 16 | Tekla structures
+   p 17 | Tekla structures
+   p 18 | Tekla structures
+   p 19 | Tekla structures
+   p 20 | Tekla structures
+   p 21 | Tekla structures
+   p 22 | Tekla structures
+   p 23 | Tekla structures
+   p 24 | Tekla structures
+   p 25 | Tekla structures
+   p 26 | Tekla structures
+   p 27 | Tekla structures
+
+--- 21.08-2025-7.3-ОВ.pdf — 74 стр., 10.9 МБ
+   p  1 | Частное предприятие
+   p  2 | Раздел ''Отопление и вентиляция" строительного проекта выполнен на
+   p  3 | Лист
+   p  4 | PROFIL-22V-50 0,600 м
+   p  5 | PROFIL-22V-50 0,500 м
+   p  6 | PROFIL-22V-50 0,500 м
+   p  7 | PROFIL-22V-50 0,500 м
+   p  8 | PROFIL-22V-50 0,500 м
+   p  9 | PROFIL-22V-50 0,500 м
+   p 10 | PROFIL-22V-50 0,600 м
+   p 11 | PROFIL-22V-50 0,600 м
+   p 12 | PROFIL-22V-50 0,600 м
+   p 13 | Лист
+   p 14 | Уборная с поддоном и местом
+   p 15 | АМН 200х200
+   p 16 | АМН 200х200
+   p 17 | АМН 200х200
+   p 18 | АМН 200х200
+   p 19 | АМН 200х200
+   p 20 | АМН 200х200
+   p 21 | АМН 200х150
+   p 22 | Sileо 125
+   p 23 | ∅100
+   p 24 | Частное предприятие
+   p 25 | Частное предприятие
+   p 26 | Частное предприятие
+   p 27 | Частное предприятие
+   p 28 | Частное предприятие
+   p 29 | Частное предприятие
+   p 30 | Частное предприятие
+   p 31 | Частное предприятие
+   p 32 | Частное предприятие
+   p 33 | Частное предприятие
+   p 34 | НТ-Н-14/14 1,200 м
+   p 35 | Кровля
+   p 36 | 400х300
+   p 37 | Взам. инв. №
+   p 38 | Взам. инв. №
+   p 39 | Взам. инв. N
+   p 40 | Взам. инв. N
+   p 41 | Взам. инв. N
+   p 42 | Взам. инв. N
+   p 43 | Взам. инв. N
+   p 44 | Взам. инв. N
+   p 45 | Наименование и техническая
+   p 46 | Лист
+   p 47 | Указанные в спецификации фирмы-поставщики оборудования,
+   p 48 | Изм. Кол.уч. Лист N.док.
+   p 49 | характеристика
+   p 50 | Клапан противопожарный универсальный, нормально
+   p 51 | характеристика
+   p 52 | Лючок для замера параметров воздуха
+   p 53 | характеристика
+   p 54 | Формат А3
+   p 55 | Кожух гофрированный ПНД (синий/красный)  ∅25(∅16x2.2)
+   p 56 | характеристика
+   p 57 | Тройник равнопроходной      ∅16х2,2/∅16х2,2/∅16х2,2
+   p 58 | Распределитель трубный с шагом 100мм 40 (5 подключений)
+   p 59 | характеристика
+   p 60 | Кран шаровой муфтовый спускной со штуцером
+   p 61 | характеристика
+   p 62 | характеристика
+   p 63 | с покрытием из фольги
+   p 64 | Трубопровод из стальных водогазопроводных труб
+   p 65 | Наименование и техническая
+   p 66 | Крепление трубопроводов:
+   p 67 | характеристика
+   p 68 | характеристика
+   p 69 | Тройник переходной            ∅20х2,8/∅16х2,2/∅20х2,8
+   p 70 | характеристика
+   p 71 | с покрытием из фольги
+   p 72 | Окраска трубопроводов краской БТ-177
+   p 73 | Изолируемые оборудование, трубопроводы
+   p 74 | Изолируемые оборудование, трубопроводы
+
+--- 21.08_2025-7.3-АР изм.1.pdf — 56 стр., 19.0 МБ
+   p  1 | Секция 1
+   p  2 | Лист
+   p  3 | Вш-1
+   p  4 | Лифтовая
+   p  5 | Лифтовая
+   p  6 | 2BR-S
+   p  7 | 2BR-S
+   p  8 | 2BR-S
+   p  9 | 2BR-S
+   p 10 | 2BR-S
+   p 11 | 2BR-S
+   p 12 | 2BR-М
+   p 13 | 2BR-М
+   p 14 | Бетонный приямок
+   p 15 | ОВ(от)
+   p 16 | ОВ(от)
+   p 17 | ОВ(от)
+   p 18 | ОВ(от)
+   p 19 | ОВ(от)
+   p 20 | ОВ(от)
+   p 21 | ОВ(от)
+   p 22 | ОВ(от)
+   p 23 | ОВ(от)
+   p 24 | Лист
+   p 25 | ОВ(от)
+   p 26 | ОВ(от)
+   p 27 | ОВ(от)
+   p 28 | ОВ(от)
+   p 29 | ОВ(от)
+   p 30 | ОВ(от)
+   p 31 | ОВ(от)
+   p 32 | ОВ(от)
+   p 33 | ОВ(от)
+   p 34 | Стояк ВК
+   p 35 | Тип кровли 2
+   p 36 | Ограждения лестниц
+   p 37 | Лист
+   p 38 | Экспликация полов помещений мест общего пользования секций
+   p 39 | Тип пола К.1
+   p 40 | ОК-1
+   p 41 | Стойка витраж
+   p 42 | ОКВ-1
+   p 43 | Стойка витраж
+   p 44 | проем
+   p 45 | Л2.3
+   p 46 | Л3.2
+   p 47 | поз.1
+   p 48 | i=1,5%
+   p 49 | ур. ч.п.
+   p 50 | ВШ16
+   p 51 | поз.1
+   p 52 | Лист
+   p 53 | Подвесной потолок из ГСП тип DFH3IR с последующей окраской, объемы и цвет см. комплект А
+   p 54 | Подвесной потолок из ГСП тип DFH3IR с последующей окраской, объемы и цвет см. комплект А
+   p 55 | Подвесной потолок из ГСП тип DFH3IR с последующей окраской, объемы и цвет см. комплект А
+   p 56 | # 1500
+
+--- 21.08_2025-7.3-АР изм.2.pdf — 31 стр., 9.8 МБ
+   p  1 | Секция 1
+   p  2 | Изм.внес
+   p  3 | Лист
+   p  4 | Вш-1
+   p  5 | Лифтовая
+   p  6 | 2BR-S
+   p  7 | 2BR-S
+   p  8 | 2BR-S
+   p  9 | 2BR-S
+   p 10 | 2BR-S
+   p 11 | 2BR-S
+   p 12 | Бетонный приямок
+   p 13 | ОВ(от)
+   p 14 | ОВ(от)
+   p 15 | ОВ(от)
+   p 16 | ОВ(от)
+   p 17 | ОВ(от)
+   p 18 | ОВ(от)
+   p 19 | ОВ(от)
+   p 20 | ОВ(от)
+   p 21 | Тип кровли 2
+   p 22 | ДН-1
+   p 23 | ДН-1
+   p 24 | ДВВ-1
+   p 25 | Верх парапета
+   p 26 | S=11,18 м²
+   p 27 | по2.1.1
+   p 28 | Поз.
+   p 29 | ВШ10
+   p 30 | ВШ16
+   p 31 | # 1500
+
+--- 21.08_2025-7.3-АР изм.3.pdf — 6 стр., 1.4 МБ
+   p  1 | Секция 1
+   p  2 | Лифтовая
+   p  3 | Бетонный приямок
+   p  4 | Тип пола К.1
+   p  5 | Л2.3
+   p  6 | R=515 мм
+
+--- 21.08_2025-7.3-АР изм.4.pdf — 2 стр., 1.2 МБ
+   p  1 | Секция 1
+   p  2 | Тип кровли 2
+
+--- 21.08_2025-7.3-АР изм.5.pdf — 3 стр., 0.7 МБ
+   p  1 | Секция 1
+   p  2 | Лист
+   p  3 | Бетонный приямок
+
+--- 21.08_2025-7.3-АР.pdf — 100 стр., 31.8 МБ
+   p  1 | Секция 1
+   p  2 | Лист
+   p  3 | Лист
+   p  4 | Лист
+   p  5 | Вш-1.1
+   p  6 | Лифтовая
+   p  7 | Лифтовая
+   p  8 | 2BR-S
+   p  9 | 2BR-S
+   p 10 | 2BR-S
+   p 11 | 2BR-S
+   p 12 | 2BR-S
+   p 13 | 2BR-S
+   p 14 | 2BR-М
+   p 15 | 2BR-М
+   p 16 | Бетонный приямок
+   p 17 | ОВ(от)
+   p 18 | ОВ(от)
+   p 19 | ОВ(от)
+   p 20 | ОВ(от)
+   p 21 | ОВ(от)
+   p 22 | ОВ(от)
+   p 23 | ОВ(от)
+   p 24 | ОВ(от)
+   p 25 | ОВ(от)
+   p 26 | Лист
+   p 27 | ОВ(от)
+   p 28 | ОВ(от)
+   p 29 | ОВ(от)
+   p 30 | ОВ(от)
+   p 31 | ОВ(от)
+   p 32 | ОВ(от)
+   p 33 | ОВ(от)
+   p 34 | ОВ(от)
+   p 35 | ОВ(от)
+   p 36 | Стояк ВК
+   p 37 | Тип кровли 2
+   p 38 | Ограждение балконов
+   p 39 | Ограждения лестниц
+   p 40 | Противопожарная
+   p 41 | ур.з.
+   p 42 | Линейные светодиодные
+   p 43 | ДШ_Ф5 (85)_
+   p 44 | 1 (44)_
+   p 45 | Секция 3
+   p 46 | Лист
+   p 47 | Лист
+   p 48 | С23 (52)_
+   p 49 | С14 (52)_
+   p 50 | С20 (52)_
+   p 51 | Декоративный элемент
+   p 52 | Плита минераловатная
+   p 53 | пв-1
+   p 54 | ДЭ-1
+   p 55 | УтС-1
+   p 56 | Экспликация полов помещений мест общего пользования секций
+   p 57 | Тип пола К.1
+   p 58 | ОК-1
+   p 59 | Стойка витраж
+   p 60 | - стеклопакет со светопрозрачным стеклом
+   p 61 | Лист
+   p 62 | проем
+   p 63 | ОГв-1
+   p 64 | Л2.3(64)
+   p 65 | Л3.2(65)
+   p 66 | Л4.1(66)
+   p 67 | R=700 мм
+   p 68 | min 100
+   p 69 | R=515 мм
+   p 70 | поз.1
+   p 71 | Верх парапета
+   p 72 | Схема плана декоративного кашпо
+   p 73 | i=1,5%
+   p 74 | S=11,18 м²
+   p 75 | по2.1.1
+   p 76 | по проекту
+   p 77 | ур. ч.п.
+   p 78 | Поз.
+   p 79 | ВШ10
+   p 80 | ВШ16
+   p 81 | Уклон
+   p 82 | Тип кровли 1
+   p 83 | Уклон
+   p 84 | д.ш.
+   p 85 | Узел деформационного шва на фасаде (L = 2,8 м.п.)
+   p 86 | ур.ч.п.
+   p 87 | Душевой трап линейный
+   p 88 | ВВЕРХ
+   p 89 | ВВЕРХ
+   p 90 | Облицовка портала
+   p 91 | поз.1
+   p 92 | Лист
+   p 93 | Лист
+   p 94 | Подвесной потолок из ГСП с последующей окраской, объемы и цвет см. комплект АИ
+   p 95 | Подвесной потолок из ГСП с последующей окраской, объемы и цвет см. комплект АИ
+   p 96 | Подвесной потолок из ГСП с последующей окраской, объемы и цвет см. комплект АИ
+   p 97 | Подвесной потолок из ГСП с последующей окраской, объемы и цвет см. комплект АИ
+   p 98 |  1500
+   p 99 | # 1500
+   p100 | Тактильная напольная полоса в соответствии с требованиями СН 3.02.12-2020 см.л. 93 ТТп.3
+
+--- 21.08_2025-7.3-ВК.pdf — 73 стр., 29.8 МБ
+   p  1 | Т3 — система горячего водоснабжения жилого дома
+   p  2 | Лист
+   p  3 | Кладовая
+   p  4 | Кладовая
+   p  5 | Кладовая
+   p  6 | Терраса
+   p  7 | Санузел
+   p  8 | Ст Т4-10
+   p  9 | Ст Т4-10
+   p 10 | Ст Т3-11*
+   p 11 | Ст Т3-11*
+   p 12 | Ст К1-13
+   p 13 | Ст Т4-10
+   p 14 | В1-⌀25
+   p 15 | Т3-⌀32
+   p 16 | Ст В1-34
+   p 17 | Ст К1-3
+   p 18 | ⌀110
+   p 19 | К2-⌀110
+   p 20 | 1-2С_Подвал -3,300
+   p 21 | Лист
+   p 22 | Лист
+   p 23 | Лист
+   p 24 | Лист
+   p 25 | в)Уплотнение трубопроводов  из пластмассовых канализационных
+   p 26 | 1.Возможно применение оборудования с аналогичными техническими характеристиками.
+   p 27 | Взам.инв. N
+   p 28 | Взам.инв. N
+   p 29 | Инв.N.подл.
+   p 30 | ВОДОМЕРНЫЕ УЗЛЫ КВАРТИР
+   p 31 | Инв.N.подл.
+   p 32 | КРЕПЛЕНИЕ ТРУБОПРОВОДОВ
+   p 33 | Гильза стальная с заделкой негорючими материалами:
+   p 34 | Инв.N.подл.
+   p 35 | Инв.N.подл.
+   p 36 | ТРУБЫ И ФАСОННЫЕ ЧАСТИ
+   p 37 | Фитинг пп с переходом на внутреннюю резьбу, сталь:
+   p 38 | Инв.N.подл.
+   p 39 | Инв.N.подл.
+   p 40 | КРЕПЛЕНИЕ ТРУБОПРОВОДОВ
+   p 41 | Инв.N.подл.
+   p 42 | Инв.N.подл.
+   p 43 | Инв.N.подл.
+   p 44 | Инв.N.подл.
+   p 45 | - кран шаровой муфтовый ∅15
+   p 46 | 2S Хомут  оцинкованный с epdm  М8 25-30мм
+   p 47 | 2S Хомут  оцинкованный с epdm  М8 38-46мм
+   p 48 | Инв.N.подл.
+   p 49 | Инв.N.подл.
+   p 50 | КРЕПЛЕНИЕ ТРУБОПРОВОДОВ
+   p 51 | Трубы полипропиленовые для систем холодного водоснабжения
+   p 52 | Инв.N.подл.
+   p 53 | Инв.N.подл.
+   p 54 | КРЕПЛЕНИЕ ТРУБОПРОВОДОВ
+   p 55 | ТЕПЛОВАЯ ИЗОЛЯЦИЯ
+   p 56 | КАНАЛИЗАЦИЯ ХОЗЯЙСТВЕННО-БЫТОВАЯ
+   p 57 | с.Б5.000-2.1
+   p 58 | Инв.N.подл.
+   p 59 | Инв.N.подл.
+   p 60 | Инв.N.подл.
+   p 61 | Инв.N.подл.
+   p 62 | КАНАЛИЗАЦИЯ ХОЗЯЙСТВЕННО-БЫТОВАЯ ДЛЯ ВСТРОЕННЫХ
+   p 63 | с.Б5.000-2.1
+   p 64 | Инв.N.подл.
+   p 65 | КАНАЛИЗАЦИЯ ПРОИЗВОДСТВЕННАЯ ДЛЯ ВСТРОЕННЫХ
+   p 66 | с.Б5.000-2.1
+   p 67 | Инв.N.подл.
+   p 68 | Инв.N.подл.
+   p 69 | Взам.инв. N
+   p 70 | Взам.инв. N
+   p 71 | КРЕПЛЕНИЕ ТРУБОПРОВОДОВ
+   p 72 | Инв.N.подл.
+   p 73 | Инв.N.подл.
+
+--- 21.08_2025-7.3-КЖ6.pdf — 28 стр., 4.9 МБ
+   p  1 | 1. Комплект чертежей проектной документации разработан на основании:
+   p  2 | Поз.
+   p  3 | Схема расположения перемычек, крепление перегородок и
+   p  4 | ПР...
+   p  5 | Схема расположения перемычек, крепление перегородок и
+   p  6 | Схема расположения перемычек, крепление перегородок и
+   p  7 | Hэт =2880 мм, 2800мм
+   p  8 | Линия
+   p  9 | Схема расположения вентиляционных блоков 2-го этажа
+   p 10 | Схема расположения вентиляционных блоков 3, 4, 5, 6-го этажей
+   p 11 | Схема расположения вентиляционных блоков 7-го этажа
+   p 12 | ВБ1-30Л
+   p 13 | Схема расположения вентиляционных шахт
+   p 14 | Конструкция Кв-1
+   p 15 | Плита Пвш-1
+   p 16 | Петля П1
+   p 17 | Поз.
+   p 18 | Плита Пвш-8
+   p 19 | Плита Пвш-11
+   p 20 | Плита Пвш-14
+   p 21 | Поз.
+   p 22 | Поз.
+   p 23 | Поз.
+   p 24 | Конструкция Кв-3
+   p 25 | Конструкция Кв-5
+   p 26 | Прэ-1 в осях 12-15/ВВ-ЖЖ
+   p 27 | Поз.
+   p 28 | Щит Щ2
