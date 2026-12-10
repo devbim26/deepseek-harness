@@ -13,6 +13,24 @@ const fail = (message) => {
   throw new Error(`Структурированное ТЗ: ${message}`);
 };
 
+function calendarDate(value) {
+  const match = typeof value === 'string' ? /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value) : null;
+  if (!match) return false;
+  const [, day, month, year] = match.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function lastChecksOf(options) {
+  const value = options?.lastChecks ?? {};
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) fail('lastChecks должен быть объектом «id → дата»');
+  for (const [id, date] of Object.entries(value)) {
+    if (!id) fail('lastChecks содержит пустой id');
+    if (!calendarDate(date)) fail(`lastChecks[${id}] имеет некорректную дату`);
+  }
+  return value;
+}
+
 function demoOf(record, label) {
   const { demo } = record;
   if (demo === undefined) return undefined;
@@ -30,11 +48,13 @@ function demoOf(record, label) {
  * @param {string} template HTML с маркером STRUCTURED_MARKER.
  * @param {object} revision Текущая ревизия, подготовленная buildRevision.
  * @param {object} manifest Элемент манифеста той же ревизии.
+ * @param {{lastChecks?: Record<string, string>}} [options] Даты последнего прогона по идентификаторам записей.
  * @returns {string} Автономный HTML с объявлением DATA.
  */
-export function structuredHtml(template, revision, manifest) {
+export function structuredHtml(template, revision, manifest, options = {}) {
   const label = `ревизия ${manifest?.n ?? revision?.n ?? '?'}`;
   if (!template.includes(STRUCTURED_MARKER)) fail(`${label}: в шаблоне нет маркера ${STRUCTURED_MARKER}`);
+  const lastChecks = lastChecksOf(options);
   const part = revision.parts?.find((item) => item.id === STRUCTURED_PART);
   if (!part) fail(`${label}: нет части ${STRUCTURED_PART}`);
   const outline = revision.outline?.find((node) => node.key === STRUCTURED_PART);
@@ -53,7 +73,12 @@ export function structuredHtml(template, revision, manifest) {
     if (!SEVERITIES.has(record.severity)) fail(`${label}: запись ${record.id} имеет неизвестную severity ${record.severity}`);
     const projected = Object.fromEntries(FIELDS.map((field) => [field, record[field]]));
     const demo = demoOf(record, label);
-    return demo ? { ...projected, demo } : projected;
+    const lastCheck = Object.hasOwn(lastChecks, record.id) ? lastChecks[record.id] : undefined;
+    return {
+      ...projected,
+      ...(demo ? { demo } : {}),
+      ...(lastCheck ? { lastCheck } : {}),
+    };
   });
 
   const payload = {

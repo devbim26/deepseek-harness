@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
+import { lastCheckDates, REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
 
 const TEMPLATE = '<script>\n/*__REPORTS_DATA__*/\n</script>';
 const STATUSES = ['соответствует', 'не соответствует', 'частично', 'не проверено'];
@@ -33,13 +33,13 @@ function payloadOf(html) {
   return JSON.parse(match[1]);
 }
 
-test('проецируются прогон, два документа, статусы и ничего из содержимого проверок', () => {
+test('проецируются прогон, два документа, статусы и проверки без служебных полей', () => {
   const input = makeInput();
   const before = structuredClone(input);
   const data = payloadOf(reportsHtml(TEMPLATE, [input]));
   assert.equal(data.runs.length, 1);
   const run = data.runs[0];
-  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'documents']);
+  assert.deepEqual(Object.keys(run), ['id', 'date', 'rev', 'object', 'complex', 'tz', 'checks', 'hasRemarks', 'statusCounts', 'checkItems', 'sections', 'passRate', 'coverage', 'byDomain', 'byClass', 'problems', 'documents']);
   assert.equal(run.checks, 4);
   assert.equal(run.hasRemarks, true);
   assert.deepEqual(run.statusCounts, [
@@ -81,17 +81,122 @@ test('отсутствующий PDF остаётся в проекции без
 
 test('все проверки «соответствует» дают прогон без замечаний', () => {
   const input = makeInput();
-  input.data.checks = [{ status: 'соответствует' }, { status: 'соответствует' }];
+  input.data.checks = [{ id: 'П-1', status: 'соответствует' }, { id: 'П-2', status: 'соответствует' }];
   assert.equal(payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].hasRemarks, false);
 });
 
 test('статус из run.statuses без заранее заданного тона получает нейтральный тон', () => {
   const input = makeInput();
   input.data.run.statuses = ['соответствует', 'ожидает'];
-  input.data.checks = [{ status: 'ожидает' }];
+  input.data.checks = [{ id: 'П-1', status: 'ожидает' }];
   const run = payloadOf(reportsHtml(TEMPLATE, [input])).runs[0];
   assert.deepEqual(run.statusCounts[1], { label: 'ожидает', count: 1, tone: 'nd' });
   assert.equal(run.hasRemarks, true);
+});
+
+test('итоги проверки проецируются с разделом, статусом, фактами и цитатами', () => {
+  const input = makeInput();
+  input.data.checks = [{
+    id: 'П-01', status: 'частично', title: 'Дефлекторы', domain: 'ОВ', section: '3.6',
+    requirement: 'Дефлекторы — оцинкованная сталь', found: 'Оцинкованная сталь подтверждена',
+    conclusion: 'Окраска не подтверждена', sheets: '2, 35',
+    registry: [{ id: 'ТЗ5-0807', quote: 'Дефлекторы на кровле' }],
+    facts: [{ sheet: '7.3-ОВ.2', text: 'Общие данные' }],
+    remarks: ['Окраска не указана'], request: ['Уточнение проектировщика'],
+    comparison: { header: ['Требование ТЗ', 'Проект', 'Итог'], rows: [['Оцинкованная сталь', 'Подтверждено', 'Соответствует']] },
+  }];
+  const item = payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].checkItems[0];
+  assert.deepEqual(item, {
+    id: 'П-01', status: 'частично', tone: 'warn', title: 'Дефлекторы', domain: 'ОВ', section: '3.6',
+    requirement: 'Дефлекторы — оцинкованная сталь', found: 'Оцинкованная сталь подтверждена',
+    conclusion: 'Окраска не подтверждена', sheets: '2, 35',
+    facts: [{ sheet: '7.3-ОВ.2', text: 'Общие данные', crops: [] }],
+    comparison: { header: ['Требование ТЗ', 'Проект', 'Итог'], rows: [['Оцинкованная сталь', 'Подтверждено', 'Соответствует']] },
+    remarks: ['Окраска не указана'], request: ['Уточнение проектировщика'],
+    registry: [{ id: 'ТЗ5-0807', quote: 'Дефлекторы на кровле' }],
+    targets: [],
+  });
+});
+
+test('ссылки на страницы документа проецируются по каждой записи реестра', () => {
+  const input = makeInput();
+  input.data.checks = [{
+    id: 'П-05', status: 'соответствует', conclusion: 'Требование выполнено',
+    registry: [{ id: 'ТЗ5-0748' }, { id: 'ТЗ5-0750' }, { id: 'ТЗ5-0748' }, { id: 'ТЗ5-0698' }],
+  }];
+  const registry = [
+    { id: 'ТЗ5-0748', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0750', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0698', page: 36, domain: 'ОВ', section: '3.2.2', part: 'R3-3', topic: 'Инженерные системы' },
+  ];
+  const run = payloadOf(reportsHtml(TEMPLATE, [input], { registry })).runs[0];
+  assert.deepEqual(run.checkItems[0].targets, [
+    { id: 'ТЗ5-0748', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0750', page: 38, domain: 'ВК', section: '3.3.3', part: 'R3-3', topic: 'Инженерные системы' },
+    { id: 'ТЗ5-0698', page: 36, domain: 'ОВ', section: '3.2.2', part: 'R3-3', topic: 'Инженерные системы' },
+  ]);
+  assert.deepEqual(run.sections, [{ key: 'R3-3', label: 'Инженерные системы', count: 1 }]);
+});
+
+test('вкладки по разделам собираются в порядке частей документа, проверки без записей идут в «Без раздела»', () => {
+  const input = makeInput();
+  input.data.checks = [
+    { id: 'П-01', status: 'соответствует', registry: [{ id: 'ТЗ5-0161' }] },
+    { id: 'П-02', status: 'соответствует', registry: [{ id: 'ТЗ5-0352' }] },
+    { id: 'П-03', status: 'соответствует', registry: [{ id: 'ТЗ5-0698' }] },
+    { id: 'П-04', status: 'соответствует' },
+  ];
+  const registry = [
+    { id: 'ТЗ5-0161', page: 14, domain: 'АР', section: '1.3.1', part: 'R3-1', topic: 'Архитектурные решения' },
+    { id: 'ТЗ5-0352', page: 22, domain: 'АР', section: '1.4', part: 'R3-1', topic: 'Архитектурные решения' },
+    { id: 'ТЗ5-0698', page: 36, domain: 'ОВ', section: '3.2.2', part: 'R3-3', topic: 'Инженерные системы' },
+  ];
+  const run = payloadOf(reportsHtml(TEMPLATE, [input], { registry })).runs[0];
+  assert.deepEqual(run.sections, [
+    { key: 'R3-1', label: 'Архитектурные решения', count: 2 },
+    { key: 'R3-3', label: 'Инженерные системы', count: 1 },
+    { key: 'none', label: 'Без раздела', count: 1 },
+  ]);
+});
+
+test('вырезки проецируются со ссылками на PNG прогона', () => {
+  const input = makeInput();
+  input.crops = { 'C-01': { size: 1200, signature: 'PNG' } };
+  input.data.checks = [{
+    id: 'П-01', status: 'соответствует', domain: 'ОВ', section: '3.2.2',
+    facts: [{
+      sheet: '7.3-ОВ.СО 9', text: 'Спецификация оборудования',
+      crops: [{ id: 'C-01', caption: 'наименование радиатора' }, { id: 'C-02', caption: 'правая часть' }],
+    }],
+  }];
+  const fact = payloadOf(reportsHtml(TEMPLATE, [input])).runs[0].checkItems[0].facts[0];
+  const base = `runs/${encodeURIComponent(input.directory)}/crops`;
+  assert.deepEqual(fact.crops, [
+    { id: 'C-01', caption: 'наименование радиатора', href: `${base}/C-01.png`, ready: true },
+    { id: 'C-02', caption: 'правая часть', href: `${base}/C-02.png`, ready: false },
+  ]);
+});
+
+test('необязательные итоги проверки проецируются пустыми', () => {
+  const item = payloadOf(reportsHtml(TEMPLATE, [makeInput()])).runs[0].checkItems[0];
+  assert.deepEqual(item, {
+    id: 'П-соответствует', status: 'соответствует', tone: 'pass', title: '', domain: '', section: '',
+    requirement: '', found: '', conclusion: '', sheets: '', facts: [], comparison: null, remarks: [], request: [], registry: [], targets: [],
+  });
+});
+
+test('дата последней проверки берётся из самого нового прогона', () => {
+  const old = makeInput();
+  old.data.checks = [{ id: 'П-1', status: 'соответствует', registry: [{ id: 'ТЗ5-0116' }] }];
+  const newer = makeInput();
+  newer.directory = '2026-12-01-other';
+  newer.data.run.id = newer.directory;
+  newer.data.run.date = '01.12.2026';
+  newer.data.checks = [{ id: 'П-1', status: 'соответствует', registry: [{ id: 'ТЗ5-0116' }, { id: 'ТЗ5-0117' }] }];
+  const dates = lastCheckDates([old, newer]);
+  assert.equal(dates.get('ТЗ5-0116'), '01.12.2026');
+  assert.equal(dates.get('ТЗ5-0117'), '01.12.2026');
+  assert.equal(dates.size, 2);
 });
 
 test('символ < экранируется во встроенном JSON', () => {
@@ -128,9 +233,16 @@ const invalidCases = [
   ['неправильная календарная дата', (input) => { input.data.run.date = '31.02.2026'; }, TEMPLATE, /date/],
   ['неправильный формат даты', (input) => { input.data.run.date = '1.01.2026'; }, TEMPLATE, /date/],
   ['нет statuses', (input) => { input.data.run.statuses = []; }, TEMPLATE, /statuses/],
-  ['дубликат statuses', (input) => { input.data.run.statuses = ['соответствует', 'соответствует']; input.data.checks = [{ status: 'соответствует' }]; }, TEMPLATE, /statuses/],
+  ['дубликат statuses', (input) => { input.data.run.statuses = ['соответствует', 'соответствует']; input.data.checks = [{ id: 'П-1', status: 'соответствует' }]; }, TEMPLATE, /statuses/],
   ['нет checks', (input) => { input.data.checks = []; }, TEMPLATE, /checks/],
   ['статус вне statuses', (input) => { input.data.checks[0].status = 'другой'; }, TEMPLATE, /status/],
+  ['пустой id проверки', (input) => { input.data.checks[0].id = ' '; }, TEMPLATE, /id/],
+  ['дубликат id проверки', (input) => { input.data.checks[1].id = input.data.checks[0].id; }, TEMPLATE, /повторяется/],
+  ['некорректный facts', (input) => { input.data.checks[0].facts = 'нет'; }, TEMPLATE, /facts/],
+  ['небезопасный идентификатор вырезки', (input) => { input.data.checks[0].facts = [{ sheet: '', text: '', crops: [{ id: '../C-01' }] }]; }, TEMPLATE, /вырезки/],
+  ['файл вырезки не PNG', (input) => { input.crops = { 'C-01': { size: 10, signature: 'HTML' } }; input.data.checks[0].facts = [{ sheet: '', text: '', crops: [{ id: 'C-01' }] }]; }, TEMPLATE, /PNG/],
+  ['сверка без шапки', (input) => { input.data.checks[0].comparison = { rows: [] }; }, TEMPLATE, /сверк/],
+  ['строка сверки другой длины', (input) => { input.data.checks[0].comparison = { header: ['a', 'b'], rows: [['x']] }; }, TEMPLATE, /сверк/],
   ['путь в protocol', (input) => { input.data.run.outputs.protocol = '../secret.md'; }, TEMPLATE, /protocol/],
   ['путь в appendix', (input) => { input.data.run.outputs.appendix = 'folder/report.md'; }, TEMPLATE, /appendix/],
   ['не md', (input) => { input.data.run.outputs.protocol = 'report.pdf'; }, TEMPLATE, /protocol/],
@@ -148,4 +260,37 @@ for (const [name, mutate, template, expected] of invalidCases) {
 
 test('константа маркера не меняется', () => {
   assert.equal(REPORTS_MARKER, '/*__REPORTS_DATA__*/');
+});
+
+test('итоги: KPI, покрытие, домены, классы и проблемные проверки', () => {
+  const input = makeInput();
+  input.data.checks = [
+    { id: 'П-1', status: 'соответствует', domain: 'АР', section: '1.1', registry: [{ id: 'ТЗ5-0116' }] },
+    { id: 'П-2', status: 'не соответствует', domain: 'ОВ', section: '2.1', registry: [{ id: 'ТЗ5-0117' }] },
+  ];
+  const registry = [
+    { id: 'ТЗ5-0116', cls: 'D', severity: 'approval', domain: 'АР', section: '1.1' },
+    { id: 'ТЗ5-0117', cls: 'A', severity: 'blocking', domain: 'АР', section: '1.1' },
+  ];
+  const run = payloadOf(reportsHtml(TEMPLATE, [input], { registry, configuredIds: ['ТЗ5-0116'] })).runs[0];
+  assert.equal(run.passRate, 50);
+  assert.deepEqual(run.coverage, { checked: 2, registry: 2, blocking: 1, blockingChecked: 1, blockingCoverage: 100, configured: 1 });
+  assert.deepEqual(run.byDomain, [
+    { domain: 'АР', total: 1, pass: 1, fail: 0, partial: 0, unchecked: 0 },
+    { domain: 'ОВ', total: 1, pass: 0, fail: 1, partial: 0, unchecked: 0 },
+  ]);
+  assert.deepEqual(run.byClass, [
+    { cls: 'A', total: 1, pass: 0, fail: 1, partial: 0, unchecked: 0 },
+    { cls: 'D', total: 1, pass: 1, fail: 0, partial: 0, unchecked: 0 },
+  ]);
+  assert.deepEqual(run.problems.map((problem) => [problem.id, problem.tone, problem.recordId]), [['П-2', 'fail', 'ТЗ5-0117']]);
+});
+
+test('итоги: ссылка на запись вне реестра останавливает сборку', () => {
+  const input = makeInput();
+  input.data.checks = [{ id: 'П-1', status: 'соответствует', domain: 'АР', section: '1.1', registry: [{ id: 'нет-такой' }] }];
+  assert.throws(
+    () => reportsHtml(TEMPLATE, [input], { registry: [{ id: 'ТЗ5-0116', cls: 'D', severity: 'approval', domain: 'АР', section: '1.1' }], configuredIds: [] }),
+    /которой нет в реестре/,
+  );
 });

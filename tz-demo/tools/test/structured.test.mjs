@@ -68,6 +68,29 @@ test('запись без demo остаётся допустимой', () => {
   assert.equal('demo' in data.records[0], false);
 });
 
+test('дата последней проверки присоединяется к записи по id', () => {
+  const record = makeRecord({ demo: { ...DEMO } });
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision([record]), MANIFEST, { lastChecks: { [record.id]: '26.11.2026' } }));
+  assert.equal(data.records[0].lastCheck, '26.11.2026');
+  assert.deepEqual(Object.keys(data.records[0]), [...FIELDS, 'demo', 'lastCheck']);
+});
+
+test('запись без прогона не получает дату последней проверки', () => {
+  const record = makeRecord();
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision([record]), MANIFEST, { lastChecks: { 'ТЗ5-9999': '26.11.2026' } }));
+  assert.equal('lastCheck' in data.records[0], false);
+});
+
+for (const [name, lastChecks, expected] of [
+  ['lastChecks массив', [], /lastChecks/],
+  ['некалендарная дата lastChecks', { 'ТЗ5-0116': '31.02.2026' }, /lastChecks/],
+  ['пустой id lastChecks', { '': '26.11.2026' }, /lastChecks/],
+]) {
+  test(`сборка отклоняется: ${name}`, () => {
+    assert.throws(() => structuredHtml(TEMPLATE, makeRevision(), MANIFEST, { lastChecks }), expected);
+  });
+}
+
 test('символ < не попадает во встроенный JSON без экранирования', () => {
   const record = makeRecord({ short: 'Порог < 2 </script>', demo: { ...DEMO, evidence: 'лист < 5 </script>' } });
   const html = structuredHtml(TEMPLATE, makeRevision([record]), MANIFEST);
