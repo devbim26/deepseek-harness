@@ -1778,10 +1778,11 @@ export const startDemoServer = async ({ port, nwUrl, script }) => {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const baseUrl = `http://127.0.0.1:${port}`;
+  const exited = new Promise((resolvePromise) => child.once('exit', (code) => resolvePromise(code)));
   const stop = async () => {
     if (child.exitCode !== null) return;
     child.kill();
-    await new Promise((resolvePromise) => child.once('exit', resolvePromise));
+    await exited;
   };
   let diagnostics = '';
   child.stderr.setEncoding('utf8');
