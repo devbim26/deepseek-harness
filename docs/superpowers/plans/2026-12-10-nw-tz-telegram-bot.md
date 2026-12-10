@@ -32,6 +32,7 @@
 - Наличие сайта NW проверяется по `/plugins/checks/api/agents` — этот маршрут уже используют демо и подделка NW; любой ответ сайта означает, что он жив.
 - Сбой доставки результата (отказ Telegram, недоступный файл отчёта) снимает задание и попадает в сводку строкой «результат не доставлен»: иначе задание остаётся активным, бот повторяет доставку при каждом опросе и блокирует остальные чаты.
 - Сводка длиннее одного сообщения разбивается по строкам на части не длиннее 4000 знаков.
+- Недоступный сервер демо отклоняет запуск сообщением в чат, а не молчанием.
 
 ## Адреса кнопок
 
@@ -1218,6 +1219,7 @@ git commit -m "feat(tz-bot): клиент сервера демо"
 
 **Notes:**
 - Сбой доставки снимает задание и попадает в сводку строкой «результат не доставлен»; сводка длиннее 4000 знаков уходит несколькими сообщениями по границам строк.
+- Недоступный сервер демо отклоняет запуск сообщением в чат, а не молчанием: пользователь должен узнать, почему проверка не началась.
 
 - [ ] **Step 1: Написать падающий тест**
 
@@ -1228,6 +1230,7 @@ git commit -m "feat(tz-bot): клиент сервера демо"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
@@ -1259,7 +1262,16 @@ const telegramDouble = () => {
   };
 };
 
-async function startBot(t, { allowedChats = ['42'] } = {}) {
+// Свободный порт: сервер слушает и сразу закрывается — адрес заведомо недоступен.
+const closedPort = async () => {
+  const probe = createServer();
+  await new Promise((resolvePromise) => probe.listen(0, '127.0.0.1', resolvePromise));
+  const { port } = probe.address();
+  await new Promise((resolvePromise) => probe.close(resolvePromise));
+  return port;
+};
+
+async function startBot(t, { allowedChats = ['42'], demoBaseUrl } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-bot-run-'));
   const nw = await startFakeNw(t);
   const server = createDemoServer({
@@ -1275,7 +1287,7 @@ async function startBot(t, { allowedChats = ['42'] } = {}) {
   const telegram = telegramDouble();
   const bot = createBot({
     telegram,
-    demo: createDemo({ baseUrl: `http://127.0.0.1:${server.address().port}` }),
+    demo: createDemo({ baseUrl: demoBaseUrl ?? `http://127.0.0.1:${server.address().port}` }),
     tree: TREE,
     houses: HOUSES,
     sessions: createSessions({ path: join(dir, 'state.json') }),
@@ -1337,6 +1349,15 @@ test('сбой доставки: задание снимается, сводка
   }
   assert.ok(summary(), 'сводка не пришла');
   assert.match(summary().text, /результат не доставлен/);
+});
+
+test('демо недоступен: запуск отвечает отказом в чат', async (t) => {
+  const port = await closedPort();
+  const { bot, telegram } = await startBot(t, { demoBaseUrl: `http://127.0.0.1:${port}` });
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && /недоступен/.test(item.text)), 'нет отказа');
 });
 ```
 
@@ -1474,7 +1495,13 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       await reply(chatId, 'Сначала выберите дом.');
       return;
     }
-    const tasks = await demo.agentTasks();
+    let tasks;
+    try {
+      tasks = await demo.agentTasks();
+    } catch (error) {
+      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
     const batch = [...session.marked];
     rows.set(chatId, []);
     for (const recordId of batch) {
@@ -1595,7 +1622,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
 - [ ] **Step 4: Запустить тест и убедиться, что он проходит**
 
 Run: `node --test "tz-demo/tools/test/bot-run.test.mjs"`
-Expected: PASS — 5 тестов.
+Expected: PASS — 6 тестов.
 
 - [ ] **Step 5: Закоммитить**
 
