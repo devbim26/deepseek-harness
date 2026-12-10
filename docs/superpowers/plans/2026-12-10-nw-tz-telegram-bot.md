@@ -23,6 +23,14 @@
 - Бот не меняет пакеты `packages/`, профили `dsh` и файлы сайта NW.
 - Состояние чатов лежит в `.bot-state.json` в корне репозитория — вне `tz-demo/`, которую сервер демо раздаёт по HTTP.
 
+## Правки при исполнении
+
+Три уточнения внесены после сверки плана с `tz-demo/tools/serve.mjs` и `tz-demo/tools/test/fake-nw.mjs`:
+
+- Отчёт и сводка отправляются с `parse_mode: 'HTML'`, иначе Telegram показывает теги текстом; вердикт сводки экранируется.
+- Готовность собственного сервера демо определяется по строке `Демо бота:` из stdout дочернего процесса, а не опросом HTTP: на занятом порту HTTP отвечает уже запущенный сервер, и второй запуск прошёл бы молча.
+- Наличие сайта NW проверяется по `/plugins/checks/api/agents` — этот маршрут уже используют демо и подделка NW; любой ответ сайта означает, что он жив.
+
 ## Адреса кнопок
 
 Адрес кнопки (`callback_data`) — строка с командой и аргументами через `|`:
@@ -568,7 +576,7 @@ git commit -m "feat(tz-bot): состояние чатов с сохранени
   - `MESSAGE_LIMIT: number` — предел текста сообщения (4096).
   - `createTelegram({ token: string, baseUrl?: string }): { getUpdates, sendMessage, sendDocument, answerCallbackQuery }`
   - `getUpdates({ offset?: number, timeout?: number }): Promise<Array<object>>`
-  - `sendMessage({ chatId: string | number, text: string, replyMarkup?: object }): Promise<object>`
+  - `sendMessage({ chatId: string | number, text: string, replyMarkup?: object, parseMode?: string }): Promise<object>`
   - `sendDocument({ chatId: string | number, bytes: Uint8Array, fileName: string, caption?: string }): Promise<object>`
   - `answerCallbackQuery({ id: string, text?: string }): Promise<object>`
 
@@ -620,6 +628,16 @@ test('сообщение: текст и разметка уходят в JSON', 
   assert.equal(payload.chat_id, 42);
   assert.equal(payload.text, 'Привет');
   assert.deepEqual(payload.reply_markup, { inline_keyboard: [] });
+});
+
+test('сообщение: HTML-разметка передаётся в parse_mode', async (t) => {
+  const { calls, baseUrl } = await server(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, result: { message_id: 3 } }));
+  });
+  const telegram = createTelegram({ token: 'TOKEN', baseUrl });
+  await telegram.sendMessage({ chatId: 42, text: '<b>Ответ</b>', parseMode: 'HTML' });
+  assert.equal(JSON.parse(calls[0].body).parse_mode, 'HTML');
 });
 
 test('документ: файл уходит multipart с подписью', async (t) => {
@@ -705,8 +723,13 @@ export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) 
       if (!response.ok || payload?.ok !== true) throw failure(payload, response.status);
       return Array.isArray(payload.result) ? payload.result : [];
     },
-    async sendMessage({ chatId, text, replyMarkup }) {
-      return post('sendMessage', { chat_id: chatId, text, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
+    async sendMessage({ chatId, text, replyMarkup, parseMode }) {
+      return post('sendMessage', {
+        chat_id: chatId,
+        text,
+        ...(parseMode ? { parse_mode: parseMode } : {}),
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      });
     },
     async sendDocument({ chatId, bytes, fileName, caption }) {
       const form = new FormData();
@@ -728,7 +751,7 @@ export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) 
 - [ ] **Step 4: Запустить тест и убедиться, что он проходит**
 
 Run: `node --test "tz-demo/tools/test/bot-telegram.test.mjs"`
-Expected: PASS — 5 тестов.
+Expected: PASS — 6 тестов.
 
 - [ ] **Step 5: Закоммитить**
 
@@ -861,6 +884,11 @@ test('сводка: строка на запись с вердиктом и пр
   assert.match(html, /ТЗ5-0001/);
   assert.match(html, /соответствует/);
   assert.match(html, /отклонение/);
+});
+
+test('сводка: символы HTML в вердикте экранируются', () => {
+  const html = summaryHtml([{ id: 'ТЗ5-0001', verdict: '<b>похоже</b>', report: false }]);
+  assert.match(html, /&lt;b&gt;похоже&lt;\/b&gt;/);
 });
 ```
 
@@ -1001,14 +1029,14 @@ export const reportHtml = (answer) => {
  * @returns {string} текст сводки.
  */
 export const summaryHtml = (rows) => rows
-  .map((row) => `${row.id} — ${row.verdict}${row.report ? ' · PDF' : ' · без отчёта'}`)
+  .map((row) => `${escapeHtml(row.id)} — ${escapeHtml(row.verdict)}${row.report ? ' · PDF' : ' · без отчёта'}`)
   .join('\n');
 ```
 
 - [ ] **Step 5: Запустить тесты и убедиться, что они проходят**
 
 Run: `node --test "tz-demo/tools/test/bot-keyboard.test.mjs" "tz-demo/tools/test/bot-format.test.mjs"`
-Expected: PASS — 11 тестов.
+Expected: PASS — 12 тестов.
 
 - [ ] **Step 6: Закоммитить**
 
@@ -1348,8 +1376,13 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   };
   const houseOf = (name) => houses.flatMap((quarter) => quarter.houses).find((item) => item.name === name);
 
-  const reply = async (chatId, text, replyMarkup) => {
-    await telegram.sendMessage({ chatId, text, ...(replyMarkup ? { replyMarkup } : {}) });
+  const reply = async (chatId, text, replyMarkup, parseMode) => {
+    await telegram.sendMessage({
+      chatId,
+      text,
+      ...(replyMarkup ? { replyMarkup } : {}),
+      ...(parseMode ? { parseMode } : {}),
+    });
   };
 
   const showHome = async (chatId) => {
@@ -1424,7 +1457,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   const deliver = async (tracked, job) => {
     const record = findRecord(tree, tracked.recordId);
     const session = sessions.get(tracked.chatId);
-    await reply(tracked.chatId, `${escapeHtml(record?.id ?? tracked.recordId)}\n${reportHtml(job.answer)}`);
+    await reply(tracked.chatId, `${escapeHtml(record?.id ?? tracked.recordId)}\n${reportHtml(job.answer)}`, undefined, 'HTML');
     if (!job.reportPath) {
       await reply(tracked.chatId, 'Отчёт не опубликован');
       return;
@@ -1457,7 +1490,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     const busy = new Set([...active.values()].map((tracked) => tracked.chatId));
     for (const [chatId, list2] of rows) {
       if (busy.has(chatId) || !list2.length) continue;
-      await reply(chatId, `Сводка по проверкам\n${summaryHtml(list2)}`);
+      await reply(chatId, `Сводка по проверкам\n${summaryHtml(list2)}`, undefined, 'HTML');
       rows.delete(chatId);
     }
   };
@@ -1598,14 +1631,11 @@ server.listen(port, '127.0.0.1', () => console.log(`Демо бота: http://12
 Создать `tz-demo/tools/bot/demo-process.mjs`:
 
 ```js
-// Собственный сервер демо бота: дочерний процесс, ожидание готовности, остановка при выходе.
+// Собственный сервер демо бота: дочерний процесс, ожидание строки готовности, остановка при выходе.
 // Сервер нужен отдельный, чтобы состояние заданий не делилось с интерактивным демо.
 import { spawn } from 'node:child_process';
 
-/** Пауза между попытками опроса готовности. */
-const POLL_MS = 250;
-
-/** Предел ожидания готовности сервера. */
+/** Предел ожидания строки готовности сервера. */
 const READY_TIMEOUT_MS = 20000;
 
 /**
@@ -1616,7 +1646,7 @@ const READY_TIMEOUT_MS = 20000;
 export const startDemoServer = async ({ port, nwUrl, script }) => {
   const child = spawn(process.execPath, [script], {
     env: { ...process.env, PORT: String(port), TZ_DEMO_NW_URL: nwUrl },
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const baseUrl = `http://127.0.0.1:${port}`;
   const stop = async () => {
@@ -1624,19 +1654,28 @@ export const startDemoServer = async ({ port, nwUrl, script }) => {
     child.kill();
     await new Promise((resolvePromise) => child.once('exit', resolvePromise));
   };
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`Сервер демо на порту ${port} завершился с кодом ${child.exitCode}`);
-    try {
-      const response = await fetch(new URL('/api/agent-settings', baseUrl));
-      if (response.ok) return { baseUrl, stop };
-    } catch {
-      // сервер ещё не слушает — следующая попытка
-    }
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, POLL_MS));
+  let diagnostics = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => { diagnostics += chunk; });
+  const ready = await new Promise((resolvePromise) => {
+    const timer = setTimeout(() => resolvePromise(`Сервер демо не поднялся на порту ${port} за ${READY_TIMEOUT_MS / 1000} с`), READY_TIMEOUT_MS);
+    const settle = (failure) => { clearTimeout(timer); resolvePromise(failure); };
+    let stdout = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      if (stdout.includes(`Демо бота: ${baseUrl}/`)) settle(undefined);
+    });
+    child.once('exit', (code) => {
+      const details = diagnostics.trim();
+      settle(`Сервер демо на порту ${port} завершился с кодом ${code}${details ? `: ${details}` : ''}`);
+    });
+  });
+  if (ready !== undefined) {
+    await stop();
+    throw new Error(ready);
   }
-  await stop();
-  throw new Error(`Сервер демо не поднялся на порту ${port} за ${READY_TIMEOUT_MS / 1000} с`);
+  return { baseUrl, stop };
 };
 ```
 
@@ -1671,8 +1710,8 @@ export const main = async ({ env }) => {
   const dataDir = resolve(ROOT, env.TZ_DEMO_DATA_DIR ?? 'tz-demo/data');
   const revision = Number(env.TZ_DEMO_REVISION ?? currentRevision(dataDir));
 
-  const nw = await fetch(new URL('/plugins/checks/api/config', nwUrl)).catch(() => null);
-  if (!nw || !nw.ok) throw new Error(`Сайт NW недоступен по адресу ${nwUrl} — запустите его и повторите`);
+  const site = await fetch(new URL('/plugins/checks/api/agents', nwUrl)).catch(() => null);
+  if (!site) throw new Error(`Сайт NW недоступен по адресу ${nwUrl} — запустите его и повторите`);
 
   const server = await startDemoServer({ port, nwUrl, script: resolve(ROOT, 'tz-demo/tools/bot/demo-server.mjs') });
   const baseUrl = env.TZ_DEMO_BASE_URL ?? server.baseUrl;
