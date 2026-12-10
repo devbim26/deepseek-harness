@@ -1692,6 +1692,9 @@ git commit -m "feat(tz-bot): навигация, запуск проверок �
 
 **Notes:**
 - Сервер демо бота запускается не файлом `serve.mjs` как программой, а отдельным входом `demo-server.mjs`: при запуске как программой `serve.mjs` снимает файл `tz-demo/data/restart.flag`, которым интерактивное демо помечает перезапуск, — этого вмешательства бот не делает.
+- Маршрут `POST /api/restart` на сервере бота пишет собственный временный файл и не завершает процесс: иначе кнопка перезапуска на странице бота трогала бы флаг интерактивного демо и убивала сервер бота без надзорника.
+- Если после старта сервера сборка бота падает (нет файлов дерева, демо не ответил), сервер останавливается до выхода: иначе дочерний процесс держит порт 8767 и следующий запуск упирается в занятый порт.
+- `TZ_BOT_DEMO_PORT` и `PORT` проверяются как номер порта; пустое или нечисловое значение — отказ, а не случайный порт.
 
 - [ ] **Step 1: Написать падающий тест**
 
@@ -1744,11 +1747,23 @@ Expected: FAIL — `Cannot find module '.../tz-demo/tools/bot/demo-process.mjs'`
 ```js
 // Сервер демо бота: копия сервера предпросмотра в отдельном процессе.
 // Отдельный процесс нужен, чтобы состояние заданий не делилось с интерактивным демо;
-// файл перезапуска интерактивного демо этот сервер не трогает.
+// файл перезапуска интерактивного демо этот сервер не трогает: у бота свой файл и без выхода процесса.
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
 
 const port = Number(process.env.PORT ?? 8767);
-const server = createDemoServer();
+if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+  console.error(`PORT — не номер порта: ${process.env.PORT ?? ''}`);
+  process.exit(1);
+}
+// Перезапуск страницы на сервере бота не завершает процесс: надзорника здесь нет,
+// а флаг интерактивного демо трогать нельзя.
+const keepRunning = () => {};
+const server = createDemoServer({
+  restartPath: join(tmpdir(), 'dsh-tz-bot-restart.flag'),
+  onRestart: keepRunning,
+});
 server.on('error', (error) => {
   if (error.code !== 'EADDRINUSE') throw error;
   console.error(`Порт ${port} занят — задайте другой порт в TZ_BOT_DEMO_PORT.`);
@@ -1836,26 +1851,42 @@ export const main = async ({ env }) => {
   if (!token) throw new Error('Нет TELEGRAM_BOT_TOKEN — бот не запускается');
   if (!allowed.length) throw new Error('Пуст TELEGRAM_ALLOWED_CHATS — бот не запускается: без белого списка он открыт любому');
   const port = Number(env.TZ_BOT_DEMO_PORT ?? 8767);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error(`TZ_BOT_DEMO_PORT — не номер порта: ${env.TZ_BOT_DEMO_PORT ?? ''}`);
+  }
   const nwUrl = env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
   const dataDir = resolve(ROOT, env.TZ_DEMO_DATA_DIR ?? 'tz-demo/data');
   const revision = Number(env.TZ_DEMO_REVISION ?? currentRevision(dataDir));
 
-  const site = await fetch(new URL('/plugins/checks/api/agents', nwUrl)).catch(() => null);
+  let agentsUrl;
+  try {
+    agentsUrl = new URL('/plugins/checks/api/agents', nwUrl);
+  } catch (error) {
+    throw new Error(`TZ_DEMO_NW_URL — не адрес сайта: ${nwUrl} (${error instanceof Error ? error.message : String(error)})`);
+  }
+  const site = await fetch(agentsUrl).catch(() => null);
   if (!site) throw new Error(`Сайт NW недоступен по адресу ${nwUrl} — запустите его и повторите`);
 
   const server = await startDemoServer({ port, nwUrl, script: resolve(ROOT, 'tz-demo/tools/bot/demo-server.mjs') });
   const baseUrl = env.TZ_DEMO_BASE_URL ?? server.baseUrl;
-  const telegram = createTelegram({ token });
-  const demo = createDemo({ baseUrl });
-  const bot = createBot({
-    telegram,
-    demo,
-    tree: loadTree({ dataDir, revision }),
-    houses: loadHouses(dataDir),
-    sessions: createSessions({ path: resolve(ROOT, env.TZ_BOT_STATE_PATH ?? '.bot-state.json') }),
-    agentId: env.TZ_DEMO_AGENT_ID ?? (await demo.agentSettings()).agentId,
-    allowedChats: allowed,
-  });
+  let telegram;
+  let bot;
+  try {
+    telegram = createTelegram({ token });
+    const demo = createDemo({ baseUrl });
+    bot = createBot({
+      telegram,
+      demo,
+      tree: loadTree({ dataDir, revision }),
+      houses: loadHouses(dataDir),
+      sessions: createSessions({ path: resolve(ROOT, env.TZ_BOT_STATE_PATH ?? '.bot-state.json') }),
+      agentId: env.TZ_DEMO_AGENT_ID ?? (await demo.agentSettings()).agentId,
+      allowedChats: allowed,
+    });
+  } catch (error) {
+    await server.stop();
+    throw error;
+  }
 
   const stop = () => { void server.stop().then(() => process.exit(0)); };
   process.on('SIGINT', stop);
