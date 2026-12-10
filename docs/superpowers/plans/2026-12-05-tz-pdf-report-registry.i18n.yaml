@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for 2026-12-05-tz-pdf-report-registry.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/superpowers/plans/2026-12-05-tz-pdf-report-registry.md
+/pdf-implementation-plan:
+  en: 45b07cb4f5c590a8
+  zh: 173a92ee14a8910c
+/pdf-implementation-plan/global-constraints:
+  en: 158818b25e1b0f9f
+  zh: 37488e286d47f95e
+/pdf-implementation-plan/global-constraints/task-1:
+  en: a390429ac5fada90
+  zh: 72ed47eda6a74238
+/pdf-implementation-plan/global-constraints/task-2-pdf:
+  en: 38897493e6cfde79
+  zh: 4accaf4278eab83a
+/pdf-implementation-plan/global-constraints/task-3:
+  en: dcda7e72458a6e96
+  zh: 231d928d65daf289
+/pdf-implementation-plan/global-constraints/task-4-fixture:
+  en: 217c47559c29f31a
+  zh: a26579909ab7f4a2

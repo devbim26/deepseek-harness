@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for 2026-12-05-tz-pdf-report-registry-design.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/superpowers/specs/2026-12-05-tz-pdf-report-registry-design.md
+/pdf:
+  en: ec43db91fe5415cb
+  zh: a8437779b94206c5
+/pdf/section:
+  en: 8ace43112af9492f
+  zh: ac494c0b0911843e
+/pdf/section~2:
+  en: 8fd3241b3f374ec0
+  zh: 218ffe8bfe27262f
+/pdf/section~3:
+  en: 91729f7eafbb3e14
+  zh: 4f3e1cb3a60f7701
+/pdf/section~4:
+  en: 456e2fc6154ba0bd
+  zh: e884e1f9c2d6f679
+/pdf/section~5:
+  en: 434d4682bc043e00
+  zh: 6bb29fd223d74bd3
+/pdf/section~6:
+  en: 927c9ca3e023098b
+  zh: 3cda8d38359a159b
+/pdf/section~7:
+  en: 0bf13d7a688e7a8e
+  zh: 738c267a66259150
+/pdf/section~8:
+  en: 941a0b33f657a68a
+  zh: ca270b17d0279022
