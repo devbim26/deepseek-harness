@@ -1,0 +1,262 @@
+// Telegram-бот «Проверки NW»: меню, дерево требований ТЗ с отметками, запуск проверок и доставка результатов.
+// Модуль связывает клиентов Telegram и демо; расчёт проверки лежит в tree.mjs, prompt.mjs и demo.mjs.
+import { findRecord } from './tree.mjs';
+import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
+import {
+  homeKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard,
+} from './keyboard.mjs';
+import { reportHtml, summaryHtml } from './format.mjs';
+
+/**
+ * Разбор адреса кнопки: команда до «:», аргументы через «|».
+ * @param {string} data значение `callback_data`.
+ * @returns {{command: string, args: string[]}} команда и аргументы.
+ */
+export const parseCallback = (data) => {
+  const text = String(data ?? '');
+  const separator = text.indexOf(':');
+  const command = separator === -1 ? text : text.slice(0, separator);
+  const tail = separator === -1 ? '' : text.slice(separator + 1);
+  return { command, args: tail ? tail.split('|') : [] };
+};
+
+/** Предел вердикта в сводке: длинная первая строка ответа усекается. */
+const VERDICT_LIMIT = 300;
+
+/**
+ * Вердикт из ответа агента: первая строка, усечённая до предела вердикта.
+ * @param {string} answer ответ агента.
+ * @returns {string} вердикт или «не проверено».
+ */
+const verdictOf = (answer) => {
+  const first = String(answer ?? '').trim().split('\n')[0] ?? '';
+  if (!first) return 'не проверено';
+  const chars = Array.from(first);
+  return chars.length > VERDICT_LIMIT ? `${chars.slice(0, VERDICT_LIMIT - 1).join('')}…` : first;
+};
+
+/** Предел текста одного сообщения при разбиении сводки. */
+const CHUNK_LIMIT = 4000;
+
+/**
+ * Разбить текст на части не длиннее предела по границам строк.
+ * @param {string} text исходный текст.
+ * @returns {string[]} части сообщения.
+ */
+const chunksOf = (text) => {
+  const chunks = [];
+  let current = '';
+  const flush = () => {
+    if (!current) return;
+    chunks.push(current);
+    current = '';
+  };
+  for (const line of String(text).split('\n')) {
+    let rest = line;
+    while (rest.length > CHUNK_LIMIT) {
+      flush();
+      chunks.push(rest.slice(0, CHUNK_LIMIT));
+      rest = rest.slice(CHUNK_LIMIT);
+    }
+    if (current && current.length + 1 + rest.length > CHUNK_LIMIT) flush();
+    current = current ? `${current}\n${rest}` : rest;
+  }
+  flush();
+  return chunks;
+};
+
+/**
+ * Бот: состояние чатов, навигация по дереву, запуск проверок и доставка результатов.
+ * @param {object} options клиенты, дерево, дома, состояние, агент и белый список чатов.
+ * @returns {object} обработчики апдейтов и опрос заданий.
+ */
+export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats }) => {
+  const active = new Map();
+  const rows = new Map();
+  const allowed = new Set(allowedChats.map(String));
+
+  const chatOf = (update) => update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
+  const sectionOf = (key) => {
+    const [partId] = String(key).split('|');
+    const part = tree.parts.find((item) => item.id === partId);
+    return part?.sections.find((item) => item.key === key);
+  };
+  const houseOf = (name) => houses.flatMap((quarter) => quarter.houses).find((item) => item.name === name);
+
+  const reply = async (chatId, text, replyMarkup, parseMode) => {
+    await telegram.sendMessage({
+      chatId,
+      text,
+      ...(replyMarkup ? { replyMarkup } : {}),
+      ...(parseMode ? { parseMode } : {}),
+    });
+  };
+
+  const showHome = async (chatId) => {
+    await reply(chatId, '🏠 Дом\n📋 Проверки', homeKeyboard());
+  };
+
+  const showHouses = async (chatId) => {
+    await reply(chatId, 'Выберите дом', housesKeyboard(houses));
+  };
+
+  const showParts = async (chatId) => {
+    await reply(chatId, 'Выберите раздел ТЗ', partsKeyboard(tree.parts));
+  };
+
+  const showSections = async (chatId, partId, page) => {
+    const part = tree.parts.find((item) => item.id === partId);
+    if (!part) return;
+    await reply(chatId, `${part.short} · ${part.name}`, sectionsKeyboard(part, Number(page ?? 0)));
+  };
+
+  const showRecords = async (chatId, key, page) => {
+    const section = sectionOf(key);
+    if (!section) return;
+    const session = sessions.get(chatId);
+    await reply(chatId, `${section.title} · ${section.records.length} проверок`, recordsKeyboard(section, session.marked, Number(page ?? 0)));
+  };
+
+  const toggle = async (chatId, recordId, page, key) => {
+    const session = sessions.get(chatId);
+    const marked = session.marked.includes(recordId)
+      ? session.marked.filter((item) => item !== recordId)
+      : [...session.marked, recordId];
+    sessions.patch(chatId, { marked });
+    await showRecords(chatId, key, page);
+  };
+
+  const start = async (chatId) => {
+    const session = sessions.get(chatId);
+    if (!session.marked.length) {
+      await reply(chatId, 'Отметьте хотя бы одну проверку.');
+      return;
+    }
+    const house = houseOf(session.house);
+    if (!house) {
+      await reply(chatId, 'Сначала выберите дом.');
+      return;
+    }
+    let tasks;
+    try {
+      tasks = await demo.agentTasks();
+    } catch (error) {
+      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    const batch = [...session.marked];
+    rows.set(chatId, []);
+    for (const recordId of batch) {
+      const record = findRecord(tree, recordId);
+      const part = tree.parts.find((item) => item.id === record?.part);
+      if (!record || !part) continue;
+      const text = tasks.tasks[recordId]?.text ?? (await demo.typicalTask(recordId)).text;
+      const prompt = buildPrompt({ record, part, taskText: text, common: tasks.common, quarter: session.quarter, house });
+      if (prompt.length > PROMPT_LIMIT) {
+        await reply(chatId, `${recordId}: текст задачи длиннее ${PROMPT_LIMIT} знаков — проверка не запущена.`);
+        continue;
+      }
+      try {
+        const created = await demo.createJob({ recordId, agentId, task: prompt, quarter: session.quarter, house: session.house });
+        active.set(created.job.id, { chatId, recordId });
+      } catch (error) {
+        await reply(chatId, `${recordId}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    await reply(chatId, `Проверка запущена: ${batch.length} записей.`);
+    sessions.patch(chatId, { marked: [] });
+  };
+
+  const deliver = async (tracked, job) => {
+    const record = findRecord(tree, tracked.recordId);
+    const session = sessions.get(tracked.chatId);
+    // Заголовок входит в предел сообщения: reportHtml экранирует и усекает его вместе с ответом.
+    await reply(tracked.chatId, reportHtml(`${record?.id ?? tracked.recordId}\n${job.answer}`), undefined, 'HTML');
+    if (!job.reportPath) {
+      await reply(tracked.chatId, 'Отчёт не опубликован');
+      return;
+    }
+    const report = await demo.report(job.reportPath);
+    await telegram.sendDocument({
+      chatId: tracked.chatId,
+      bytes: report.bytes,
+      fileName: report.name,
+      caption: `${record?.id ?? tracked.recordId} · ${session.quarter} · дом ${session.house}`,
+    });
+  };
+
+  const notify = async (chatId, text, parseMode) => {
+    try {
+      await reply(chatId, text, undefined, parseMode);
+    } catch (error) {
+      process.stderr.write(`Бот: сообщение в ${chatId} не отправлено: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  };
+
+  const jobs = async () => {
+    if (!active.size) return;
+    const list = await demo.jobs();
+    for (const job of list) {
+      const tracked = active.get(job.id);
+      if (!tracked) continue;
+      if (job.phase === 'done') {
+        try {
+          await deliver(tracked, job);
+          rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
+        } catch (error) {
+          await notify(tracked.chatId, `${tracked.recordId}: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`);
+          rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'результат не доставлен', report: false });
+        }
+        active.delete(job.id);
+      } else if (job.phase === 'failed') {
+        await notify(tracked.chatId, `${tracked.recordId}: ${job.error}`);
+        active.delete(job.id);
+        rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'ошибка', report: false });
+      }
+    }
+    const busy = new Set([...active.values()].map((tracked) => tracked.chatId));
+    for (const [chatId, list2] of rows) {
+      if (busy.has(chatId) || !list2.length) continue;
+      for (const chunk of chunksOf(`Сводка по проверкам\n${summaryHtml(list2)}`)) {
+        await notify(chatId, chunk, 'HTML');
+      }
+      rows.delete(chatId);
+    }
+  };
+
+  const handleUpdate = async (update) => {
+    const chatId = chatOf(update);
+    if (chatId === undefined) return;
+    if (!allowed.has(String(chatId))) {
+      await reply(chatId, `Этот чат не в списке доступа. Ваш идентификатор: ${chatId}. Добавьте его в TELEGRAM_ALLOWED_CHATS.`);
+      return;
+    }
+    if (update.message) {
+      const text = String(update.message.text ?? '').trim();
+      if (text === '/start' || text === '/menu') await showHome(chatId);
+      else if (text === '/house') await showHouses(chatId);
+      else if (text === '/checks') await showParts(chatId);
+      else await reply(chatId, 'Не понимаю команду. Выберите пункт меню.');
+      return;
+    }
+    if (update.callback_query) {
+      await telegram.answerCallbackQuery({ id: update.callback_query.id });
+      const { command, args } = parseCallback(update.callback_query.data);
+      if (command === 'house') await showHouses(chatId);
+      else if (command === 'checks') await showParts(chatId);
+      else if (command === 'h') {
+        sessions.patch(chatId, { quarter: args[0] ?? '', house: args[1] ?? '' });
+        await showHome(chatId);
+      } else if (command === 'l') await showSections(chatId, args[0], Number(args[1] ?? 0));
+      else if (command === 's') await showRecords(chatId, `${args[0]}|${args[1]}`, Number(args[2] ?? 0));
+      else if (command === 'm') await toggle(chatId, args[0], Number(args[1] ?? 0), `${args[2]}|${args[3]}`);
+      else if (command === 'run') await start(chatId);
+      else if (command === 'clear') {
+        sessions.patch(chatId, { marked: [] });
+        await showParts(chatId);
+      } else if (command === 'menu') await showHome(chatId);
+    }
+  };
+
+  return { handleUpdate, jobs };
+};
