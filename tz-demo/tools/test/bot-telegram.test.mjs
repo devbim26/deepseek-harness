@@ -65,6 +65,31 @@ test('документ: файл уходит multipart с подписью', as
   assert.match(calls[0].body, /name="caption"/);
 });
 
+test('фотография: файл уходит multipart с подписью', async (t) => {
+  const { calls, baseUrl } = await server(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, result: { message_id: 5 } }));
+  });
+  const telegram = createTelegram({ token: 'TOKEN', baseUrl });
+  await telegram.sendPhoto({ chatId: 42, bytes: new Uint8Array([1, 2, 3]), fileName: 'image.png', caption: 'схема' });
+  assert.match(calls[0].url, /\/botTOKEN\/sendPhoto$/);
+  assert.match(calls[0].body, /name="photo"/);
+  assert.match(calls[0].body, /filename="image\.png"/);
+  assert.match(calls[0].body, /name="caption"/);
+});
+
+test('документ: вид содержимого передаётся в multipart', async (t) => {
+  const { calls, baseUrl } = await server(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, result: { message_id: 6 } }));
+  });
+  const telegram = createTelegram({ token: 'TOKEN', baseUrl });
+  await telegram.sendDocument({ chatId: 42, bytes: new Uint8Array([1, 2, 3]), fileName: 'image.png', contentType: 'image/png' });
+  assert.match(calls[0].body, /name="document"/);
+  assert.match(calls[0].body, /filename="image\.png"/);
+  assert.match(calls[0].body, /content-type: image\/png/i);
+});
+
 test('ответ на нажатие: идентификатор уходит в JSON', async (t) => {
   const { calls, baseUrl } = await server(t, (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });

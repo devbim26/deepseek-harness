@@ -1,7 +1,7 @@
-// Клиент сервера демо: задачи, настройка агента, задание проверки, список заданий и файл отчёта.
+// Клиент сервера демо: задачи, настройка агента, задание проверки, список заданий, файл отчёта и вложение.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
@@ -61,4 +61,27 @@ test('отчёт: файл приходит байтами', async (t) => {
   const report = await demo.report(REPORT_PATH);
   assert.ok(report.bytes.length > 0);
   assert.match(report.name, /\.pdf$/);
+});
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02, 0x03]);
+
+test('вложение: файл приходит байтами с видом содержимого', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tz-bot-demo-att-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'attachments', 'v1', 'objects', 'ab'), { recursive: true });
+  const file = join(dir, 'attachments', 'v1', 'objects', 'ab', 'cd');
+  writeFileSync(file, PNG);
+  const demo = await startDemo(t);
+  const got = await demo.attachment(file);
+  assert.deepEqual(Buffer.from(got.bytes), PNG);
+  assert.equal(got.contentType, 'image/png');
+  assert.equal(got.name, 'cd');
+});
+
+test('вложение: отсутствующий файл — ошибка со статусом демо', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tz-bot-demo-att-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'attachments', 'v1', 'objects', 'ab', 'нет');
+  const demo = await startDemo(t);
+  await assert.rejects(() => demo.attachment(file), /HTTP 404/);
 });

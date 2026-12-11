@@ -1,4 +1,4 @@
-// Клиент сервера демо: задачи агента, настройка агента, задания проверки и файл отчёта.
+// Клиент сервера демо: задачи агента, настройка агента, задания проверки, файл отчёта и вложения.
 // Модуль обращается к HTTP-контракту демо; Telegram здесь не знают.
 export const createDemo = ({ baseUrl }) => {
   const json = async (path, init) => {
@@ -37,6 +37,15 @@ export const createDemo = ({ baseUrl }) => {
       const response = await fetch(new URL(`/api/nw/report?path=${encodeURIComponent(path)}&download=1`, baseUrl));
       if (!response.ok) throw new Error(`демо не отдал отчёт ${path}: HTTP ${response.status}`);
       return { bytes: new Uint8Array(await response.arrayBuffer()), name: path.split('/').at(-1) ?? 'отчёт.pdf' };
+    },
+    async attachment(path) {
+      const response = await fetch(new URL(`/api/nw/attachment?path=${encodeURIComponent(path)}`, baseUrl));
+      if (!response.ok) throw new Error(`демо не отдало вложение ${path}: HTTP ${response.status}`);
+      return {
+        bytes: new Uint8Array(await response.arrayBuffer()),
+        contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+        name: path.replace(/\\/g, '/').split('/').at(-1) ?? 'attachment',
+      };
     },
   };
 };

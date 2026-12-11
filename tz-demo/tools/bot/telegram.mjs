@@ -1,4 +1,4 @@
-// Клиент Telegram Bot API: опрос апдейтов, сообщения, документы, ответы на нажатия.
+// Клиент Telegram Bot API: опрос апдейтов, сообщения, фотографии, документы, ответы на нажатия.
 // Модуль знает только Bot API; сервера демо и сайта NW он не касается.
 
 /** Предел длины текста сообщения в знаках. */
@@ -47,11 +47,21 @@ export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) 
         ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       });
     },
-    async sendDocument({ chatId, bytes, fileName, caption }) {
+    async sendPhoto({ chatId, bytes, fileName, caption, contentType = 'image/png' }) {
       const form = new FormData();
       form.set('chat_id', String(chatId));
       if (caption) form.set('caption', caption);
-      form.set('document', new Blob([bytes], { type: 'application/pdf' }), fileName);
+      form.set('photo', new Blob([bytes], { type: contentType }), fileName);
+      const response = await fetch(`${baseUrl}/bot${token}/sendPhoto`, { method: 'POST', body: form });
+      const payload = await response.json().catch(() => undefined);
+      if (!response.ok || payload?.ok !== true) throw failure(payload, response.status);
+      return payload.result;
+    },
+    async sendDocument({ chatId, bytes, fileName, caption, contentType = 'application/pdf' }) {
+      const form = new FormData();
+      form.set('chat_id', String(chatId));
+      if (caption) form.set('caption', caption);
+      form.set('document', new Blob([bytes], { type: contentType }), fileName);
       const response = await fetch(`${baseUrl}/bot${token}/sendDocument`, { method: 'POST', body: form });
       const payload = await response.json().catch(() => undefined);
       if (!response.ok || payload?.ok !== true) throw failure(payload, response.status);
