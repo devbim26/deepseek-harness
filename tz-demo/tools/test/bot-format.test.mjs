@@ -1,7 +1,7 @@
-// Разметка отчёта и сводки для Telegram: экранирование, markdown, усечение, вердикты.
+// Разметка отчёта и сводки для Telegram: экранирование, markdown, усечение, вердикты, вложения.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { escapeHtml, reportHtml, summaryHtml } from '../bot/format.mjs';
+import { escapeHtml, renderReport, reportHtml, summaryHtml } from '../bot/format.mjs';
 
 test('экранирование: спецсимволы HTML становятся текстом', () => {
   assert.equal(escapeHtml('a < b & c > d'), 'a &lt; b &amp; c &gt; d');
@@ -28,12 +28,13 @@ test('отчёт: длинный ответ усекается с пометко
   assert.match(html, /…$/);
 });
 
-/** Проверить, что теги `<b>` и `<code>` закрыты и правильно вложены. */
+/** Проверить, что все теги Telegram в отчёте закрыты и правильно вложены. */
 const assertBalanced = (html) => {
   const stack = [];
-  for (const [tag] of html.matchAll(/<b>|<\/b>|<code>|<\/code>/g)) {
-    if (tag.startsWith('</')) assert.equal(stack.pop(), tag, html.slice(-40));
-    else stack.push(tag === '<b>' ? '</b>' : '</code>');
+  for (const [tag] of html.matchAll(/<a\b[^>]*>|<\/a>|<\/?(?:b|i|s|code|pre|blockquote)>/g)) {
+    const name = /^<\/?([a-z]+)/.exec(tag)[1];
+    if (tag.startsWith('</')) assert.equal(stack.pop(), name, html.slice(-40));
+    else stack.push(name);
   }
   assert.deepEqual(stack, [], html.slice(-40));
 };
@@ -62,10 +63,17 @@ test('отчёт: усечение внутри тега или сущности
   assert.ok(!tag.includes('<'), tag.slice(-20));
 });
 
-test('отчёт: перекрёстная разметка отправляется экранированным текстом', () => {
+test('отчёт: непарный жирный остаётся текстом, код размечается', () => {
   const html = reportHtml('**a `b** c`');
-  assert.match(html, /\*\*a/);
-  assert.doesNotMatch(html, /<b>|<code>/, html);
+  assert.match(html, /\*\*a /);
+  assert.match(html, /<code>b\*\* c<\/code>/);
+  assertBalanced(html);
+});
+
+test('отчёт: перекрёстная разметка отправляется экранированным текстом', () => {
+  const html = reportHtml('~~a *b~~ c*');
+  assert.match(html, /~~a \*b~~ c\*/);
+  assert.doesNotMatch(html, /<s>|<i>/, html);
   assertBalanced(html);
 });
 
@@ -79,4 +87,68 @@ test('сводка: строка на запись с вердиктом и пр
 test('сводка: символы HTML в вердикте экранируются', () => {
   const html = summaryHtml([{ id: 'ТЗ5-0001', verdict: '<b>похоже</b>', report: false }]);
   assert.match(html, /&lt;b&gt;похоже&lt;\/b&gt;/);
+});
+
+test('отчёт renderReport: заголовок становится жирной строкой', () => {
+  assert.equal(renderReport('## Итог\n\nтекст').html, '<b>Итог</b>\nтекст');
+  assert.equal(renderReport('# Верхний').html, '<b>Верхний</b>');
+  assert.equal(renderReport('###### Нижний').html, '<b>Нижний</b>');
+});
+
+test('отчёт renderReport: маркированный и нумерованный списки', () => {
+  assert.equal(renderReport('- один\n- два').html, '• один\n• два');
+  assert.equal(renderReport('- один\n  - два').html, '• один\n  • два');
+  assert.equal(renderReport('1. один\n2. два').html, '1. один\n2. два');
+});
+
+test('отчёт renderReport: цитата и разделитель', () => {
+  assert.equal(renderReport('> важно\n> очень').html, '<blockquote>важно\nочень</blockquote>');
+  assert.equal(renderReport('---').html, '———');
+});
+
+test('отчёт renderReport: таблица становится строками, заголовок жирным', () => {
+  const { html } = renderReport('| A | B |\n|---|---|\n| 1 | 2 |');
+  assert.equal(html, '• <b>A · B</b>\n• 1 · 2');
+});
+
+test('отчёт renderReport: ссылки, курсив, зачёркивание и блок кода', () => {
+  assert.equal(renderReport('[сайт](https://example.com)').html, '<a href="https://example.com">сайт</a>');
+  assert.equal(renderReport('*мягко* _тоже_ ~~чёрт~~').html, '<i>мягко</i> <i>тоже</i> <s>чёрт</s>');
+  assert.equal(renderReport('```\na < b\n```').html, '<pre>a &lt; b</pre>');
+});
+
+test('отчёт renderReport: не-http ссылка остаётся текстом', () => {
+  assert.equal(renderReport('[файл](ftp://example.com/x)').html, 'файл');
+});
+
+test('отчёт renderReport: HTML агента экранируется', () => {
+  assert.equal(renderReport('<script>x</script>').html, '&lt;script&gt;x&lt;/script&gt;');
+});
+
+test('отчёт renderReport: картинка вложения уходит из текста в media', () => {
+  const { html, media } = renderReport('Итог\n\n![схема](D:\\store\\attachments\\v1\\objects\\ab\\cd)');
+  assert.equal(html, 'Итог');
+  assert.deepEqual(media, [{ path: 'D:/store/attachments/v1/objects/ab/cd', alt: 'схема', kind: 'image' }]);
+});
+
+test('отчёт renderReport: ссылка на файл вложения уходит в media как документ', () => {
+  const { html, media } = renderReport('[ведомость](D:/store/attachments/v1/objects/ab/ef)');
+  assert.equal(html, '');
+  assert.deepEqual(media, [{ path: 'D:/store/attachments/v1/objects/ab/ef', alt: 'ведомость', kind: 'file' }]);
+});
+
+test('отчёт renderReport: внешняя картинка остаётся ссылкой и не скачивается', () => {
+  const { html, media } = renderReport('![график](https://example.com/x.png)');
+  assert.equal(html, '<a href="https://example.com/x.png">график</a>');
+  assert.deepEqual(media, []);
+});
+
+test('отчёт renderReport: усечение сохраняет баланс всех тегов и пометку', () => {
+  const answer = `## Итог\n\n> ${'цитата '.repeat(800)}\n\n${'**жирно** и `код` — '.repeat(300)}`;
+  const { html } = renderReport(answer);
+  assert.ok(html.length <= 4096, String(html.length));
+  assert.match(html, /…$/);
+  assert.doesNotMatch(html, /<[^>]*…$/);
+  assert.doesNotMatch(html, /&[^;]*…$/);
+  assertBalanced(html);
 });

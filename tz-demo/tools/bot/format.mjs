@@ -1,4 +1,6 @@
-// Разметка отчёта агента и сводки для Telegram: экранирование, markdown → HTML, усечение.
+// Разметка отчёта агента и сводки для Telegram: экранирование, markdown → HTML, усечение, вложения.
+// Ответ агента недоверенный: текст сперва экранируется целиком, теги ставит только этот модуль;
+// ссылки допускаются http(s), файлы вложений уходят из текста в media и скачиваются через демо.
 import { MESSAGE_LIMIT } from './telegram.mjs';
 
 /**
@@ -11,6 +13,9 @@ export const escapeHtml = (text) => String(text)
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;');
 
+// Адрес ссылки стоит внутри атрибута href — кавычки экранируются дополнительно.
+const escapeHref = (text) => escapeHtml(text).replace(/"/g, '&quot;');
+
 /** Снять оборванный хвост: незакрытый тег, незавершённую сущность и одинокий старший суррогат. */
 const trimBrokenTail = (html) => {
   let kept = html;
@@ -22,46 +27,263 @@ const trimBrokenTail = (html) => {
   return last >= 0xd800 && last <= 0xdbff ? kept.slice(0, -1) : kept;
 };
 
-/** Дописать закрывающие теги для `<b>` и `<code>`, оставшихся открытыми в усечённом префиксе. */
+// Теги, которые модуль ставит в отчёт: Telegram понимает только их.
+const TAG_PATTERN = /<a\b[^>]*>|<\/a>|<\/?(?:b|i|s|code|pre|blockquote)>/g;
+
+/** Имя тега из его текстовой формы. */
+const tagName = (tag) => /^<\/?([a-z]+)/.exec(tag)[1];
+
+/** Дописать закрывающие теги для тегов, оставшихся открытыми в усечённом префиксе. */
 const closeTags = (html) => {
   const stack = [];
-  for (const [tag] of html.matchAll(/<b>|<\/b>|<code>|<\/code>/g)) {
-    if (tag === '</b>' || tag === '</code>') stack.pop();
-    else stack.push(tag === '<b>' ? '</b>' : '</code>');
+  for (const [tag] of html.matchAll(TAG_PATTERN)) {
+    if (tag.startsWith('</')) stack.pop();
+    else stack.push(`</${tagName(tag)}>`);
   }
   return `${html}${stack.reverse().join('')}`;
 };
 
 /**
- * Проверить вложенность тегов `<b>` и `<code>`: Telegram отвергает сообщение с перекрёстными тегами.
+ * Проверить вложенность тегов: Telegram отвергает сообщение с перекрёстными тегами.
  * @param {string} html размеченный текст.
  * @returns {boolean} true — все теги закрыты и правильно вложены.
  */
 const isBalanced = (html) => {
   const stack = [];
-  for (const [tag] of html.matchAll(/<b>|<\/b>|<code>|<\/code>/g)) {
-    if (tag === '</b>' || tag === '</code>') {
-      if (stack.pop() !== tag) return false;
-    } else stack.push(tag === '<b>' ? '</b>' : '</code>');
+  for (const [tag] of html.matchAll(TAG_PATTERN)) {
+    if (tag.startsWith('</')) {
+      if (stack.pop() !== tagName(tag)) return false;
+    } else stack.push(tagName(tag));
   }
   return stack.length === 0;
 };
 
+/** Усечь размеченный текст до предела сообщения, не разрывая теги и сущности. */
+const truncate = (html) => {
+  if (html.length <= MESSAGE_LIMIT) return html;
+  const kept = trimBrokenTail(html.slice(0, MESSAGE_LIMIT - 20)).trimEnd();
+  return `${closeTags(kept)}…`;
+};
+
+const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const MD_QUOTE = /^>\s?(.*)$/;
+const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+
+// Файл вложения на диске сайта NW: путь вида <корень>/attachments/v1/objects/<папка>/<файл>.
+// Обратные слэши приводятся к прямым — дедупликация идёт по нормализованному пути.
+const attachmentSource = (value) => {
+  const text = String(value ?? '').trim().replace(/\\/g, '/');
+  const at = text.lastIndexOf('/attachments/v1/objects/');
+  if (at < 0) return '';
+  const rest = text.slice(at + '/attachments/v1/objects/'.length);
+  return /^[^/]+\/[^/]+$/.test(rest) ? text : '';
+};
+
+// Адрес в ссылке: в угловых скобках — с пробелами, без них — до пробела или закрывающей скобки.
+const mdTarget = (raw) => {
+  const text = String(raw ?? '').trim();
+  const angled = /^<([^<>]*)>$/.exec(text);
+  return (angled ? angled[1] : text).trim();
+};
+
+// Жирный, курсив и зачёркивание в уже экранированном тексте.
+const mdEmphasis = (text) => text
+  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
+  .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<i>$2</i>')
+  .replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
+
+// Картинка: файл вложения уходит из текста в media, http(s) остаётся ссылкой, иной адрес — текстом.
+const mdImage = ({ alt, target }, media) => {
+  const address = mdTarget(target);
+  const file = attachmentSource(address);
+  if (file) {
+    media.push({ path: file, alt: String(alt).trim(), kind: 'image' });
+    return '';
+  }
+  if (/^https?:\/\//i.test(address)) {
+    return `<a href="${escapeHref(address)}">${mdEmphasis(escapeHtml(String(alt).trim() || address))}</a>`;
+  }
+  return mdEmphasis(escapeHtml(alt));
+};
+
+// Ссылка: http(s) — тегом, файл вложения уходит из текста в media, иной адрес остаётся текстом.
+const mdLink = ({ label, target }, media) => {
+  const text = mdEmphasis(escapeHtml(label));
+  const address = mdTarget(target);
+  if (/^https?:\/\//i.test(address)) return `<a href="${escapeHref(address)}">${text}</a>`;
+  const file = attachmentSource(address);
+  if (file) {
+    media.push({ path: file, alt: String(label).trim(), kind: 'file' });
+    return '';
+  }
+  return text;
+};
+
+// Плейсхолдер элемента строки: NUL, номер, вид (c — код, i — картинка, l — ссылка), NUL.
+const NUL = String.fromCharCode(0);
+const PLACEHOLDER = new RegExp(`${NUL}(\\d+)([cil])${NUL}`, 'g');
+
+// Разбор строки: код, картинки и ссылки выносятся в плейсхолдеры до экранирования,
+// поэтому разметка внутри них никогда не сталкивается с разметкой текста снаружи.
+const mdInline = (text, media) => {
+  const codes = [];
+  const images = [];
+  const links = [];
+  let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+    codes.push(code);
+    return `${NUL}${codes.length - 1}c${NUL}`;
+  });
+  out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+    images.push({ alt, target });
+    return `${NUL}${images.length - 1}i${NUL}`;
+  });
+  out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+    links.push({ label, target });
+    return `${NUL}${links.length - 1}l${NUL}`;
+  });
+  out = mdEmphasis(escapeHtml(out));
+  const restored = out.replace(PLACEHOLDER, (_, index, kind) => {
+    const at = Number(index);
+    if (kind === 'c') return `<code>${escapeHtml(codes[at])}</code>`;
+    if (kind === 'i') return mdImage(images[at], media);
+    return mdLink(links[at], media);
+  });
+  // Плейсхолдер, попавший внутрь подписи картинки или ссылки, восстанавливается текстом — без тегов.
+  return restored.replace(PLACEHOLDER, (_, index, kind) => {
+    const at = Number(index);
+    if (kind === 'c') return escapeHtml(codes[at]);
+    if (kind === 'i') return escapeHtml(images[at].alt);
+    return escapeHtml(links[at].label);
+  });
+};
+
+// Ячейки строки таблицы: крайние вертикальные черты не входят в ячейки.
+const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+
+// Ответ агента блоками: код, заголовок, разделитель, цитата, таблица, список, абзац — в теги Telegram.
+// Каждый блок — одна или несколько строк итогового текста; пустые после разбора блоки пропускаются.
+const renderBlocks = (text, media) => {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) {
+      index += 1;
+      continue;
+    }
+    if (/^```/.test(line.trim())) {
+      const code = [];
+      index += 1;
+      while (index < lines.length && !/^```/.test(lines[index].trim())) {
+        code.push(lines[index]);
+        index += 1;
+      }
+      index += 1;
+      out.push(`<pre>${escapeHtml(code.join('\n'))}</pre>`);
+      continue;
+    }
+    const heading = MD_HEADING.exec(line);
+    if (heading) {
+      const inner = mdInline(heading[2], media);
+      if (inner.trim()) out.push(`<b>${inner}</b>`);
+      index += 1;
+      continue;
+    }
+    if (MD_RULE.test(line)) {
+      out.push('———');
+      index += 1;
+      continue;
+    }
+    if (MD_QUOTE.test(line)) {
+      const quote = [];
+      while (index < lines.length && MD_QUOTE.test(lines[index])) {
+        quote.push(MD_QUOTE.exec(lines[index])[1]);
+        index += 1;
+      }
+      out.push(`<blockquote>${quote.map((row) => mdInline(row, media)).join('\n')}</blockquote>`);
+      continue;
+    }
+    if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+      const head = mdCells(line);
+      index += 2;
+      const rows = [];
+      while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+        rows.push(mdCells(lines[index]));
+        index += 1;
+      }
+      out.push(`• <b>${head.map((cell) => mdInline(cell, media)).join(' · ')}</b>`);
+      for (const row of rows) out.push(`• ${row.map((cell) => mdInline(cell, media)).join(' · ')}`);
+      continue;
+    }
+    if (MD_ITEM.test(line)) {
+      const rows = [];
+      while (index < lines.length) {
+        const item = MD_ITEM.exec(lines[index]);
+        if (item) {
+          rows.push({ indent: item[1].length, marker: item[2], text: item[3] });
+          index += 1;
+          continue;
+        }
+        if (!lines[index].trim()) break;
+        if (rows.length && /^\s+/.test(lines[index])) {
+          rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+          index += 1;
+          continue;
+        }
+        break;
+      }
+      // Уровень пункта — положение его отступа среди всех отступов списка: два пробела на уровень.
+      const indents = [...new Set(rows.map((row) => row.indent))].sort((a, b) => a - b);
+      for (const row of rows) {
+        const marker = /\d/.test(row.marker) ? row.marker : '•';
+        out.push(`${'  '.repeat(indents.indexOf(row.indent))}${marker} ${mdInline(row.text, media)}`);
+      }
+      continue;
+    }
+    const paragraph = [];
+    while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+      && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+      && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+      paragraph.push(lines[index].trim());
+      index += 1;
+    }
+    const rendered = paragraph.map((row) => mdInline(row, media)).filter((row) => row.trim()).join('\n');
+    if (rendered) out.push(rendered);
+    else if (!paragraph.length) index += 1;
+  }
+  return out.filter((block) => block.trim()).join('\n');
+};
+
+// Откат при перекрёстной разметке: весь ответ экранированным текстом, вложения при этом сохраняются —
+// из текста убирается только их markdown-форма, подписи остаются.
+const plainFallback = (text) => escapeHtml(String(text)
+  .replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt) => alt)
+  .replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => (attachmentSource(mdTarget(target)) ? label : `[${label}](${target})`)));
+
 /**
- * Отчёт агента в HTML Telegram: markdown-жирный и моноширинный переводятся в теги, остальное экранируется.
+ * Отчёт агента в HTML Telegram с выносом вложений.
+ * @param {string} answer ответ агента в markdown.
+ * @returns {{html: string, media: Array<{path: string, alt: string, kind: 'image' | 'file'}>}}
+ *   html не длиннее `MESSAGE_LIMIT` и с валидной вложенностью тегов; media — файлы вложений в порядке ответа.
+ */
+export const renderReport = (answer) => {
+  const text = String(answer ?? '').trim();
+  const media = [];
+  const rendered = renderBlocks(text, media);
+  const html = isBalanced(rendered) ? rendered : plainFallback(text);
+  return { html: truncate(html), media };
+};
+
+/**
+ * Отчёт агента в HTML Telegram: обёртка над `renderReport` для вызовов без вложений.
  * @param {string} answer ответ агента.
  * @returns {string} текст не длиннее `MESSAGE_LIMIT`.
  */
-export const reportHtml = (answer) => {
-  const plain = escapeHtml(String(answer ?? '').trim());
-  const marked = plain
-    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-    .replace(/`([^`\n]+)`/g, '<code>$1</code>');
-  const text = isBalanced(marked) ? marked : plain;
-  if (text.length <= MESSAGE_LIMIT) return text;
-  const kept = trimBrokenTail(text.slice(0, MESSAGE_LIMIT - 20)).trimEnd();
-  return `${closeTags(kept)}…`;
-};
+export const reportHtml = (answer) => renderReport(answer).html;
 
 /**
  * Сводка по набору проверок.
