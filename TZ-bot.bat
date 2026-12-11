@@ -23,6 +23,10 @@ if not defined BOT_DIR (
   exit /b 1
 )
 
+rem Настройка агента — пользовательский файл в данных основного checkout (не в git):
+rem рабочей копии передаём его явно, иначе демо бота вернёт пустой agentId.
+if not defined TZ_DEMO_SETTINGS_PATH if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0tz-demo\data\agent-settings.json" set "TZ_DEMO_SETTINGS_PATH=%~dp0tz-demo\data\agent-settings.json"
+
 rem Данные ТЗ NW_documents_raw не в git: рабочей копии подключаем каталог основного checkout.
 if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0NW_documents_raw\TZ\tz_full_text.txt" (
   echo Подключаю данные ТЗ основного checkout в рабочую копию...

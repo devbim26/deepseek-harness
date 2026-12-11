@@ -35,8 +35,11 @@ if (revisionEnv !== '') {
 // Перезапуск страницы на сервере бота не завершает процесс: надзорника здесь нет,
 // а флаг интерактивного демо трогать нельзя.
 const keepRunning = () => {};
+// Настройка агента вне git (выбор пользователя): путь задаётся явно, иначе берётся рядом с tz-demo.
+const settingsPath = process.env.TZ_DEMO_SETTINGS_PATH ?? '';
 const server = createDemoServer({
   records,
+  ...(settingsPath ? { settingsPath } : {}),
   restartPath: join(tmpdir(), 'dsh-tz-bot-restart.flag'),
   onRestart: keepRunning,
 });
