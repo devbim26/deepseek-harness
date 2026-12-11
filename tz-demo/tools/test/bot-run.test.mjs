@@ -1,7 +1,7 @@
-// Бот: меню, отметка проверок, запуск и доставка отчёта с PDF; чат вне белого списка получает отказ.
+// Бот: меню, отметка проверок, запуск и доставка отчёта с вложениями и PDF; чат вне белого списка получает отказ.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +32,8 @@ const telegramDouble = () => {
     sent,
     getUpdates: async () => [],
     sendMessage: async ({ chatId, text }) => { sent.push({ kind: 'message', chatId, text }); return {}; },
-    sendDocument: async ({ chatId, bytes, fileName, caption }) => { sent.push({ kind: 'document', chatId, fileName, caption, size: bytes.length }); return {}; },
+    sendPhoto: async ({ chatId, bytes, fileName, caption }) => { sent.push({ kind: 'photo', chatId, fileName, caption, bytes: [...bytes] }); return {}; },
+    sendDocument: async ({ chatId, bytes, fileName, caption }) => { sent.push({ kind: 'document', chatId, fileName, caption, size: bytes.length, bytes: [...bytes] }); return {}; },
     answerCallbackQuery: async () => ({}),
   };
 };
@@ -154,6 +155,85 @@ test('длинный ответ: сообщение с отчётом не дл�
   const summaryIndex = telegram.sent.findIndex((item) => item.kind === 'message' && item.text.startsWith('Сводка'));
   const summaryChunks = telegram.sent.slice(summaryIndex).filter((item) => item.kind === 'message');
   assert.ok(summaryChunks.every((item) => item.text.length <= 4000), 'часть сводки длиннее 4000 знаков');
+});
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02, 0x03]);
+
+// Временное хранилище вложений сайта NW: путь файла отдаётся ответу агента как есть.
+const makeAttachmentStore = (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tz-bot-media-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'attachments', 'v1', 'objects', 'ab'), { recursive: true });
+  return (name, bytes) => {
+    const file = join(dir, 'attachments', 'v1', 'objects', 'ab', name);
+    writeFileSync(file, bytes);
+    return file;
+  };
+};
+
+// Запуск проверки с ответом агента из runResult; опросы идут, пока условие не выполнится.
+const runUntil = async (t, { answer, sent }, condition) => {
+  const { bot, telegram, nw } = await startBot(t);
+  nw.state.runResult = { answer };
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 'run');
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline && !condition(telegram.sent)) {
+    await bot.jobs();
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  }
+  return { bot, telegram, nw };
+};
+
+test('вложение-картинка: форматированный отчёт, фотография и PDF', async (t) => {
+  const store = makeAttachmentStore(t);
+  const file = store('cd', PNG);
+  const answer = `## Итог\n\n**Соответствует**\n\n![схема](${file})`;
+  const { telegram } = await runUntil(t, { answer }, (sent) => sent.some((item) => item.kind === 'document'));
+  const report = telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('ТЗ5-0001'));
+  assert.ok(report, 'сообщение с отчётом не пришло');
+  assert.ok(report.text.includes('<b>Итог</b>'), 'заголовок не размечен');
+  assert.ok(report.text.includes('<b>Соответствует</b>'), 'жирный не размечен');
+  assert.ok(!/схема|attachments/.test(report.text), 'markdown картинки остался в тексте');
+  const photo = telegram.sent.find((item) => item.kind === 'photo');
+  assert.ok(photo, 'фотография не отправлена');
+  assert.deepEqual(Buffer.from(photo.bytes), PNG);
+  assert.equal(photo.caption, 'схема');
+  assert.equal(photo.fileName, 'image.png');
+  const document = telegram.sent.find((item) => item.kind === 'document');
+  assert.ok(document, 'PDF не отправлен');
+  const at = (item) => telegram.sent.indexOf(item);
+  assert.ok(at(report) < at(photo) && at(photo) < at(document), 'порядок не «текст → фото → PDF»');
+});
+
+test('битое вложение: текст и PDF доставлены, в чате пометка без адреса', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tz-bot-media-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const missing = join(dir, 'attachments', 'v1', 'objects', 'ab', 'cd');
+  const answer = `Итог\n\n![схема](${missing})`;
+  const { telegram } = await runUntil(t, { answer }, (sent) => sent.some((item) => item.kind === 'message' && item.text.startsWith('Сводка')));
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text.startsWith('ТЗ5-0001')), 'текст отчёта не пришёл');
+  assert.ok(telegram.sent.some((item) => item.kind === 'document'), 'PDF не отправлен');
+  assert.ok(!telegram.sent.some((item) => item.kind === 'photo'), 'фотография без файла ушла');
+  const note = telegram.sent.find((item) => item.kind === 'message' && /вложение недоступно/.test(item.text));
+  assert.ok(note, 'нет пометки о недоступном вложении');
+  assert.match(note.text, /схема/);
+  assert.ok(!/127\.0\.0\.1|http/.test(note.text), 'в пометке есть адрес');
+  const summary = telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('Сводка'));
+  assert.doesNotMatch(summary.text, /результат не доставлен/);
+});
+
+test('вложение-файл: уходит документом с байтами до PDF', async (t) => {
+  const store = makeAttachmentStore(t);
+  const file = store('ef', Buffer.from('данные ведомости'));
+  const answer = `Итог\n\n[ведомость](${file})`;
+  const { telegram } = await runUntil(t, { answer }, (sent) => sent.filter((item) => item.kind === 'document').length >= 2);
+  const attachment = telegram.sent.find((item) => item.kind === 'document' && item.fileName === 'ef');
+  assert.ok(attachment, 'вложение не ушло документом');
+  assert.deepEqual(Buffer.from(attachment.bytes), Buffer.from('данные ведомости'));
+  assert.equal(attachment.caption, 'ведомость');
+  assert.ok(telegram.sent.some((item) => item.kind === 'document' && item.fileName === 'отчёт.pdf'), 'PDF не отправлен');
 });
 
 test('потерянное задание: после третьего опроса снимается и попадает в сводку', async (t) => {

@@ -5,7 +5,7 @@ import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
 import {
   homeKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard,
 } from './keyboard.mjs';
-import { reportHtml, summaryHtml } from './format.mjs';
+import { renderReport, summaryHtml } from './format.mjs';
 
 /**
  * Разбор адреса кнопки: команда до «:», аргументы через «|».
@@ -40,6 +40,39 @@ const CHUNK_LIMIT = 4000;
 
 /** Сколько опросов подряд задание может отсутствовать в списке демо, прежде чем считаться потерянным. */
 const LOST_AFTER_POLLS = 3;
+
+/** Предел подписи к фотографии или документу в Telegram. */
+const CAPTION_LIMIT = 1024;
+
+/** Предел числа вложений одного отчёта: лишние пропускаются с пометкой в stderr. */
+const MEDIA_LIMIT = 10;
+
+/** Предельный размер фотографии: больше — вложение уходит документом. */
+const PHOTO_BYTES_LIMIT = 10 * 1024 * 1024;
+
+/** Расширение имени фотографии по виду содержимого: в хранилище вложений файлы лежат без расширения. */
+const IMAGE_EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+
+/**
+ * Подпись вложения: alt из ответа агента, усечённый до предела подписи Telegram.
+ * @param {string} alt подпись из markdown картинки или ссылки.
+ * @returns {string} подпись не длиннее `CAPTION_LIMIT`.
+ */
+const captionOf = (alt) => {
+  const chars = Array.from(String(alt ?? '').trim());
+  return chars.length > CAPTION_LIMIT ? `${chars.slice(0, CAPTION_LIMIT - 1).join('')}…` : chars.join('');
+};
+
+/**
+ * Имя файла вложения: для картинки — по виду содержимого, для документа — последний сегмент пути.
+ * @param {{path: string, kind: 'image' | 'file'}} item вложение из отчёта.
+ * @param {string} contentType вид содержимого, который определило демо.
+ * @returns {string} имя файла для Telegram.
+ */
+const mediaName = (item, contentType) => {
+  if (item.kind === 'image') return `image.${IMAGE_EXTENSIONS[contentType] ?? 'png'}`;
+  return item.path.split('/').at(-1) || 'attachment.bin';
+};
 
 /**
  * Разбить текст на части не длиннее предела по границам строк.
@@ -194,8 +227,10 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   const deliver = async (tracked, job) => {
     const record = findRecord(tree, tracked.recordId);
     const session = sessions.get(tracked.chatId);
-    // Заголовок входит в предел сообщения: reportHtml экранирует и усекает его вместе с ответом.
-    await reply(tracked.chatId, reportHtml(`${record?.id ?? tracked.recordId}\n${job.answer}`), undefined, 'HTML');
+    // Заголовок входит в предел сообщения: renderReport экранирует и усекает его вместе с ответом.
+    const rendered = renderReport(`${record?.id ?? tracked.recordId}\n${job.answer}`);
+    await reply(tracked.chatId, rendered.html, undefined, 'HTML');
+    await deliverMedia(tracked, rendered.media);
     if (!job.reportPath) {
       await reply(tracked.chatId, 'Отчёт не опубликован');
       return;
@@ -214,6 +249,42 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       await reply(chatId, text, undefined, parseMode);
     } catch (error) {
       process.stderr.write(`Бот: сообщение в ${chatId} не отправлено: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  };
+
+  // Одно вложение: скачивается через демо и уходит фотографией; крупная или отвергнутая Telegram
+  // картинка и любой файл — документом. Чтение файла с диска и обращения к чужим адресам исключены.
+  const deliverMediaItem = async (tracked, item) => {
+    const file = await demo.attachment(item.path);
+    const caption = captionOf(item.alt);
+    const fileName = mediaName(item, file.contentType);
+    if (item.kind === 'image' && file.bytes.length <= PHOTO_BYTES_LIMIT) {
+      try {
+        await telegram.sendPhoto({ chatId: tracked.chatId, bytes: file.bytes, fileName, caption, contentType: file.contentType });
+        return;
+      } catch (error) {
+        process.stderr.write(`Бот: фотография «${item.alt}» отвергнута, уходит документом: ${error instanceof Error ? error.message : String(error)}\n`);
+      }
+    }
+    await telegram.sendDocument({ chatId: tracked.chatId, bytes: file.bytes, fileName, caption, contentType: file.contentType });
+  };
+
+  // Вложения отчёта: дедупликация по пути, не больше MEDIA_LIMIT на отчёт. Сбой одного вложения
+  // логируется и не отменяет остальные: текст и PDF обязательны, доставка из-за картинки не проваливается;
+  // в чат уходит пометка без адреса — ссылка на петлевой демо с телефона бесполезна.
+  const deliverMedia = async (tracked, media) => {
+    const seen = new Set();
+    const items = media.filter((item) => !seen.has(item.path) && seen.add(item.path));
+    if (items.length > MEDIA_LIMIT) {
+      process.stderr.write(`Бот: пропущено вложений сверх предела ${MEDIA_LIMIT}: ${items.length - MEDIA_LIMIT}\n`);
+    }
+    for (const item of items.slice(0, MEDIA_LIMIT)) {
+      try {
+        await deliverMediaItem(tracked, item);
+      } catch (error) {
+        process.stderr.write(`Бот: вложение «${item.alt}» не доставлено: ${error instanceof Error ? error.message : String(error)}\n`);
+        await notify(tracked.chatId, `вложение недоступно: ${item.alt || 'без названия'}`);
+      }
     }
   };
 
