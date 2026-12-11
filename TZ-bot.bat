@@ -59,7 +59,7 @@ if not defined TELEGRAM_ALLOWED_CHATS (
 rem Прошлый экземпляр бота: окно, закрытое без Ctrl+C, оставляет процессы живыми, и старый сервер
 rem демо держит порт — новый запуск падает. Останавливаем только процессы бота по узкой подстроке
 rem пути: чужие node-процессы, интерактивные демо на 8765/8766 и сайт NW не затрагиваются.
-powershell -NoProfile -Command "$stale = Get-CimInstance Win32_Process -Filter 'Name=''node.exe''' | Where-Object { $_.CommandLine -like '*tz-demo\tools\bot\*.mjs*' -or $_.CommandLine -like '*tz-demo/tools/bot/*.mjs*' }; $stale | ForEach-Object { Write-Host ('  остановлен прошлый экземпляр бота, PID ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; if ($stale) { Start-Sleep -Milliseconds 800 }"
+powershell -NoProfile -Command "$stale = Get-CimInstance Win32_Process -Filter 'Name=''node.exe''' | Where-Object { $_.CommandLine -like '*tz-demo\tools\bot\*.mjs*' -or $_.CommandLine -like '*tz-demo/tools/bot/*.mjs*' }; $stale | ForEach-Object { Write-Host ('  остановлен прошлый экземпляр бота, PID ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; if ($stale) { $deadline = (Get-Date).AddSeconds(10); while ((Get-NetTCPConnection -LocalPort %TZ_BOT_DEMO_PORT% -State Listen -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Milliseconds 200 } }"
 
 rem Состояние чатов — у основного checkout, код и данные — из папки бота.
 set "TZ_BOT_STATE_PATH=%~dp0.bot-state.json"
