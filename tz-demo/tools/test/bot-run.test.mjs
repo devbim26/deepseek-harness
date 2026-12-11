@@ -31,7 +31,7 @@ const telegramDouble = () => {
   return {
     sent,
     getUpdates: async () => [],
-    sendMessage: async ({ chatId, text }) => { sent.push({ kind: 'message', chatId, text }); return {}; },
+    sendMessage: async ({ chatId, text, replyMarkup }) => { sent.push({ kind: 'message', chatId, text, replyMarkup }); return {}; },
     sendPhoto: async ({ chatId, bytes, fileName, caption }) => { sent.push({ kind: 'photo', chatId, fileName, caption, bytes: [...bytes] }); return {}; },
     sendDocument: async ({ chatId, bytes, fileName, caption }) => { sent.push({ kind: 'document', chatId, fileName, caption, size: bytes.length, bytes: [...bytes] }); return {}; },
     answerCallbackQuery: async () => ({}),
@@ -79,10 +79,40 @@ const press = (bot, data, chatId = 42) => bot.handleUpdate({
   callback_query: { id: 'cb', data, message: { chat: { id: chatId } } },
 });
 
-test('меню: /start присылает кнопки дома и проверок', async (t) => {
+test('меню: /start присылает постоянную клавиатуру', async (t) => {
   const { bot, telegram } = await startBot(t);
   await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, text: '/start' } });
-  assert.deepEqual(telegram.sent.map((item) => item.text), ['🏠 Дом\n📋 Проверки']);
+  assert.equal(telegram.sent[0].text, 'Проверки NW');
+  const keyboard = telegram.sent[0].replyMarkup;
+  assert.deepEqual(keyboard.keyboard.map((row) => row.map((item) => item.text)), [['🏠 Дом', '📋 Проверки'], ['▶️ Старт']]);
+  assert.equal(keyboard.resize_keyboard, true);
+  assert.equal(keyboard.is_persistent, true);
+});
+
+test('кнопка Дом: текст с нижней клавиатуры открывает список домов', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 42 }, text: '🏠 Дом' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Выберите дом'));
+});
+
+test('кнопка Проверки: текст с нижней клавиатуры открывает части дерева', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: '📋 Проверки' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Выберите раздел ТЗ'));
+});
+
+test('кнопка Старт: без отметок — отказ', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 4, message: { chat: { id: 42 }, text: '▶️ Старт' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Отметьте хотя бы одну проверку.'));
+});
+
+test('кнопка Старт: с отметкой запускает проверку', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
+  await bot.handleUpdate({ update_id: 5, message: { chat: { id: 42 }, text: '▶️ Старт' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Проверка запущена: 1 записей.'));
 });
 
 test('чат вне белого списка: отказ с идентификатором чата', async (t) => {

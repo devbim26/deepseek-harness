@@ -1,16 +1,17 @@
-// Клавиатуры бота: меню, дома, части, разделы и записи с чекбоксами; адрес кнопки и его длина.
+// Клавиатуры бота: постоянная клавиатура, дома, части, разделы и записи с чекбоксами; адрес кнопки и его длина.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callbackOf, homeKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard } from '../bot/keyboard.mjs';
+import { callbackOf, housesKeyboard, mainKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard } from '../bot/keyboard.mjs';
 
 const PART = { id: 'R3-1', name: 'Глава 1. Архитектурные решения', short: 'Глава 1', sections: [
   { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] },
 ] };
 
-test('меню: кнопки дома и проверок', () => {
-  const keyboard = homeKeyboard();
-  assert.deepEqual(keyboard.inline_keyboard.flat().map((button) => button.text), ['🏠 Дом', '📋 Проверки']);
-  assert.deepEqual(keyboard.inline_keyboard.flat().map((button) => callbackOf(button)), ['house', 'checks']);
+test('меню: постоянная клавиатура с домом, проверками и стартом', () => {
+  const keyboard = mainKeyboard();
+  assert.deepEqual(keyboard.keyboard.map((row) => row.map((button) => button.text)), [['🏠 Дом', '📋 Проверки'], ['▶️ Старт']]);
+  assert.equal(keyboard.resize_keyboard, true);
+  assert.equal(keyboard.is_persistent, true);
 });
 
 test('дома: кнопка на каждый дом', () => {

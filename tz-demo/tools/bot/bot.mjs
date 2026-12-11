@@ -3,7 +3,7 @@
 import { findRecord } from './tree.mjs';
 import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
 import {
-  homeKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard,
+  mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard,
 } from './keyboard.mjs';
 import { renderReport, summaryHtml } from './format.mjs';
 
@@ -129,8 +129,9 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     });
   };
 
-  const showHome = async (chatId) => {
-    await reply(chatId, '🏠 Дом\n📋 Проверки', homeKeyboard());
+  // Меню внизу чата: постоянная клавиатура с домом, проверками и запуском отмеченных.
+  const showMenu = async (chatId) => {
+    await reply(chatId, 'Проверки NW', mainKeyboard());
   };
 
   const showHouses = async (chatId) => {
@@ -344,9 +345,11 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     }
     if (update.message) {
       const text = String(update.message.text ?? '').trim();
-      if (text === '/start' || text === '/menu') await showHome(chatId);
-      else if (text === '/house') await showHouses(chatId);
-      else if (text === '/checks') await showParts(chatId);
+      // Подписи кнопок нижней клавиатуры приходят текстом и ведут в те же обработчики, что команды.
+      if (text === '/start' || text === '/menu') await showMenu(chatId);
+      else if (text === '🏠 Дом' || text === '/house') await showHouses(chatId);
+      else if (text === '📋 Проверки' || text === '/checks') await showParts(chatId);
+      else if (text === '▶️ Старт' || text === '/run') await start(chatId);
       else await reply(chatId, 'Не понимаю команду. Выберите пункт меню.');
       return;
     }
@@ -357,7 +360,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       else if (command === 'checks') await showParts(chatId);
       else if (command === 'h') {
         sessions.patch(chatId, { quarter: args[0] ?? '', house: args[1] ?? '' });
-        await showHome(chatId);
+        await showMenu(chatId);
       } else if (command === 'l') await showSections(chatId, args[0], Number(args[1] ?? 0));
       else if (command === 's') await showRecords(chatId, `${args[0]}|${args[1]}`, Number(args[2] ?? 0));
       else if (command === 'm') await toggle(chatId, args[0], Number(args[1] ?? 0), `${args[2]}|${args[3]}`);
@@ -365,7 +368,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       else if (command === 'clear') {
         sessions.patch(chatId, { marked: [] });
         await showParts(chatId);
-      } else if (command === 'menu') await showHome(chatId);
+      } else if (command === 'menu') await showMenu(chatId);
     }
   };
 

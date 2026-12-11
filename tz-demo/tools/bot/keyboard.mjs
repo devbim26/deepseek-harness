@@ -31,10 +31,15 @@ export const callbackOf = (item) => item.callback_data ?? '';
 const pagesOf = (items) => Math.max(1, Math.ceil(items.length / PAGE_SIZE));
 
 /**
- * Меню бота.
+ * Постоянная клавиатура внизу чата: меню и запуск отмеченных проверок.
+ * Нажатия приходят текстом, поэтому подписи кнопок совпадают с командами бота.
  * @returns {object} клавиатура.
  */
-export const homeKeyboard = () => ({ inline_keyboard: [[button('🏠 Дом', 'house')], [button('📋 Проверки', 'checks')]] });
+export const mainKeyboard = () => ({
+  keyboard: [[{ text: '🏠 Дом' }, { text: '📋 Проверки' }], [{ text: '▶️ Старт' }]],
+  resize_keyboard: true,
+  is_persistent: true,
+});
 
 /**
  * Клавиатура домов.
