@@ -3,12 +3,37 @@ setlocal
 chcp 65001 >nul
 title Проверки NW (окно не закрывать)
 rem Telegram-бот «Проверки NW»: поднимает собственный сервер демо на порту 8767 и опрашивает Telegram.
-rem Токен бота и белый список чатов читаются из .env.north-waterfront рядом с батником.
+rem Код бота берётся из текущего checkout, а если он на другой ветке — из рабочей копии
+rem .worktrees\tz-bot-live, поэтому кнопка запуска живёт в корне любой ветки.
+rem Токен и белый список чатов читаются из .env.north-waterfront рядом с батником.
 rem Остановка — закрыть это окно или Ctrl+C. Сайт NW на 3081 и демо на 8765/8766 не трогаются.
 cd /d "%~dp0"
 if not defined TZ_BOT_DEMO_PORT set "TZ_BOT_DEMO_PORT=8767"
 if not defined TZ_DEMO_NW_URL set "TZ_DEMO_NW_URL=http://127.0.0.1:3081"
-if not defined TZ_DEMO_DATA_DIR set "TZ_DEMO_DATA_DIR=%~dp0tz-demo\data"
+
+rem Код бота: текущий checkout с tz-demo, иначе рабочая копия ветки TZ_control.
+set "BOT_DIR="
+if exist "%~dp0tz-demo\tools\bot\run.mjs" set "BOT_DIR=%~dp0"
+if not defined BOT_DIR if exist "%~dp0.worktrees\tz-bot-live\tz-demo\tools\bot\run.mjs" set "BOT_DIR=%~dp0.worktrees\tz-bot-live\"
+if not defined BOT_DIR (
+  echo Код бота не найден: в этом checkout нет tz-demo\tools\bot.
+  echo Переключитесь на ветку TZ_control или создайте рабочую копию:
+  echo   git worktree add .worktrees\tz-bot-live TZ_control
+  pause
+  exit /b 1
+)
+
+rem Данные ТЗ NW_documents_raw не в git: рабочей копии подключаем каталог основного checkout.
+if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0NW_documents_raw\TZ\tz_full_text.txt" (
+  echo Подключаю данные ТЗ основного checkout в рабочую копию...
+  powershell -NoProfile -Command "New-Item -ItemType Junction -Path '%BOT_DIR%NW_documents_raw' -Target '%~dp0NW_documents_raw' | Out-Null"
+)
+if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" (
+  echo Не найден текст ТЗ: NW_documents_raw\TZ\tz_full_text.txt рядом с кодом бота или в корне checkout.
+  pause
+  exit /b 1
+)
+
 rem Токен и белый список берём из файла окружения рядом с батником.
 if not defined TELEGRAM_BOT_TOKEN if exist "%~dp0.env.north-waterfront" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_BOT_TOKEN=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_BOT_TOKEN=%%B"
@@ -26,12 +51,19 @@ if not defined TELEGRAM_ALLOWED_CHATS (
   pause
   exit /b 1
 )
+
 rem Прошлый экземпляр бота: окно, закрытое без Ctrl+C, оставляет процессы живыми, и старый сервер
 rem демо держит порт — новый запуск падает. Останавливаем только процессы бота по узкой подстроке
 rem пути: чужие node-процессы, интерактивные демо на 8765/8766 и сайт NW не затрагиваются.
 powershell -NoProfile -Command "$stale = Get-CimInstance Win32_Process -Filter 'Name=''node.exe''' | Where-Object { $_.CommandLine -like '*tz-demo\tools\bot\*.mjs*' -or $_.CommandLine -like '*tz-demo/tools/bot/*.mjs*' }; $stale | ForEach-Object { Write-Host ('  остановлен прошлый экземпляр бота, PID ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; if ($stale) { Start-Sleep -Milliseconds 800 }"
-node tz-demo\tools\bot\run.mjs
-if errorlevel 1 (
+
+rem Состояние чатов — у основного checkout, код и данные — из папки бота.
+set "TZ_BOT_STATE_PATH=%~dp0.bot-state.json"
+pushd "%BOT_DIR%"
+node "tz-demo\tools\bot\run.mjs"
+set "CODE=%errorlevel%"
+popd
+if not "%CODE%"=="0" (
   echo Бот остановлен.
   pause
 )
