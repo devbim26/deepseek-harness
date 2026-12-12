@@ -1942,7 +1942,8 @@ test('запуск агента: read-only профиль, оверлей и з�
   const { runs, run } = runnerDouble(finalEvent(CONTRACT));
   await createAgent({ harnessDir, patchPath, run }).ask('вопрос');
   const { command, args } = runs[0];
-  assert.equal(command, 'node');
+  // Агент запускается тем же Node, что и бот: harness требует Node 24.9 или новее, а node из PATH может быть старее.
+  assert.equal(command, process.execPath);
   assert.deepEqual(args, [
     '--import', 'tsx/esm', 'apps/cli/src/bin.ts',
     '--profile', 'headless',
@@ -2405,7 +2406,8 @@ export const createAgent = ({ harnessDir, patchPath, serverUrl = 'http://127.0.0
     if (!existsSync(patchPath)) throw new Error(`не настроен: оверлей агента не найден: ${patchPath}`);
     let result;
     try {
-      result = await run('node', [
+      // Тем же Node, что и бот: harness требует Node 24.9 или новее, а node из PATH может быть старее.
+      result = await run(process.execPath, [
         '--import', 'tsx/esm', 'apps/cli/src/bin.ts',
         '--profile', 'headless',
         '--patch', resolve(patchPath),
@@ -2993,7 +2995,7 @@ git commit -m "feat: маршрутизация вопросов между бы
 
 **Интерфейсы:**
 - Потребляет: `createAgent`, `AGENT_MODEL`, `AGENT_TIMEOUT_MS` (задача 9).
-- Производит: переменные окружения `SMETA_HARNESS_DIR`, `SMETA_AGENT_MODEL`, `SMETA_AGENT_TIMEOUT_MS`, `APIFY_TOKEN`; `node tools/smoke.mjs --агент` — один настоящий вопрос агенту.
+- Производит: переменные окружения `SMETA_HARNESS_DIR`, `SMETA_AGENT_MODEL`, `SMETA_AGENT_TIMEOUT_MS`, `APIFY_TOKEN`, `SMETA_NODE`; `node tools/smoke.mjs --агент` — один настоящий вопрос агенту.
 
 - [x] **Шаг 1: Подключить агента в `bot/main.mjs`**
 
@@ -3031,6 +3033,10 @@ import { AGENT_MODEL, AGENT_TIMEOUT_MS, createAgent } from './agent.mjs';
 Добавить перед блоком vision:
 
 ```
+# Node для бота и агента: harness агента требует Node 24.9 или новее.
+# Без значения берётся node из PATH; если он старее, канал агента не работает.
+SMETA_NODE=C:\Users\Lenovo\AppData\Local\Programs\nodejs-v24\node.exe
+
 # Агентный канал поиска: harness-агент с моделью OpenRouter и веб-поиском Apify.
 # Каталог репозитория Harness; по умолчанию — на два уровня выше SMETA_KIT_DIR.
 SMETA_HARNESS_DIR=C:\Users\Lenovo\Desktop\проект SOFT_2\Models FIN\Harness
@@ -3051,6 +3057,8 @@ for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "SMETA_AGENT_MODEL=" "
 for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "SMETA_AGENT_TIMEOUT_MS=" "%~dp0.env"`) do set "SMETA_AGENT_TIMEOUT_MS=%%B"
 rem Токен Apify агенту поиска: пустое значение в .env не перекрывает переменную окружения пользователя.
 for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "APIFY_TOKEN=" "%~dp0.env"`) do if not "%%B"=="" set "APIFY_TOKEN=%%B"
+rem Node для бота и агента: harness агента требует Node 24.9 или новее. Без значения берётся node из PATH.
+for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "SMETA_NODE=" "%~dp0.env"`) do set "SMETA_NODE=%%B"
 ```
 
 Файл хранится с концами строк CRLF — после правки сохранить CRLF.
@@ -3058,7 +3066,7 @@ for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "APIFY_TOKEN=" "%~dp0.
 После выполнения найдено при перезапуске бота лаунчером (12.12.2026), исправлено отдельными коммитами вне шагов плана:
 
 - Лаунчер не находил прошлый экземпляр: фильтр искал подстроку `Smeta_bot\bot\run.mjs`, а экземпляр запускается относительным путём `node bot\run.mjs`; второй экземпляр получал от Telegram 409. Коммит `7cb0f55`: экземпляр ищется и по относительной форме, сначала останавливается окно лаунчера, которое его запустило. Проверено тенью батника: находятся экземпляр бота и его окно, бот проверок ТЗ не затрагивается.
-- Под двойным щелчком `node` на PATH — v22.17.1 (`C:\Program Files\nodejs`); Node 24 в PATH Windows нет, он есть только в оболочке сессий ZCode. На Node старее 24.9 harness выходит с кодом 0 и пустым выводом — агентный канал не работает. Коммит `a94cb2b`: чат получает причину («harness не запустился — нужен Node 24.9 или новее») вместо «пустой ответ». Какой Node даёт лаунчер боту и агенту, не решено — ждёт решения владельца; проверки плана (`--dump-config`, живой прогон, `tools/smoke.mjs`) шли на v24.22.3.
+- Под двойным щелчком `node` на PATH — v22.17.1 (`C:\Program Files\nodejs`); Node 24 в PATH Windows нет, он есть только в оболочке сессий ZCode. На Node старее 24.9 harness выходит с кодом 0 и пустым выводом — агентный канал не работает. Коммит `a94cb2b`: чат получает причину («harness не запустился — нужен Node 24.9 или новее») вместо «пустой ответ». Проверки плана (`--dump-config`, живой прогон, `tools/smoke.mjs`) шли на v24.22.3. Решение владельца (12.12.2026): Node задаётся в `.env` ключом `SMETA_NODE`, лаунчер запускает бота им, агент идёт на том же Node. Коммит `21ae7f7`: агент стартует исполняемым файлом самого бота (`process.execPath`). Коммит `6e45101`: лаунчер читает `SMETA_NODE` из `.env`, проверяет путь до остановки прошлого экземпляра (при неверном пути выходит с кодом 1, не трогая работающий бот) и запускает бота командой `"%NODE%" bot\run.mjs`; блок выбора Node стоит перед строками остановки прошлого экземпляра. Проверено: тень лаунчера в четырёх случаях (Node задан — v24.22.3; не задан или пуст — `node` из PATH; неверный путь — код 1); в окружении двойного щелчка harness на Node бота стартует и выгружает 491 строку профиля, на `node` из PATH — пустой вывод.
 
 - [x] **Шаг 4: Добавить проверку агента в `tools/smoke.mjs`**
 
