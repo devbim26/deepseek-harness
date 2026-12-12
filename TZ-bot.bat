@@ -27,6 +27,9 @@ rem Настройка агента — пользовательский фай�
 rem рабочей копии передаём его явно, иначе демо бота вернёт пустой agentId.
 if not defined TZ_DEMO_SETTINGS_PATH if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0tz-demo\data\agent-settings.json" set "TZ_DEMO_SETTINGS_PATH=%~dp0tz-demo\data\agent-settings.json"
 
+rem История проверок берётся из того же набора прогонов, что страница 8766/TZ-reports.html.
+if not defined TZ_DEMO_RUNS_DIR if exist "%~dp0.worktrees\tz-structured-document\tz-demo\runs" set "TZ_DEMO_RUNS_DIR=%~dp0.worktrees\tz-structured-document\tz-demo\runs"
+
 rem Данные ТЗ NW_documents_raw не в git: рабочей копии подключаем каталог основного checkout.
 if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0NW_documents_raw\TZ\tz_full_text.txt" (
   echo Подключаю данные ТЗ основного checkout в рабочую копию...
