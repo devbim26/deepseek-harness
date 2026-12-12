@@ -21,6 +21,7 @@ export const main = async ({ env }) => {
   if (!allowed.length) throw new Error('Пуст TELEGRAM_ALLOWED_CHATS — бот не запускается: без белого списка он открыт любому');
   const nwUrl = env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
   const dataDir = resolve(ROOT, env.TZ_DEMO_DATA_DIR ?? 'tz-demo/data');
+  const runsDir = resolve(ROOT, env.TZ_DEMO_RUNS_DIR ?? 'tz-demo/runs');
   const revision = Number(env.TZ_DEMO_REVISION ?? currentRevision(dataDir));
 
   let agentsUrl;
@@ -56,6 +57,7 @@ export const main = async ({ env }) => {
       sessions: createSessions({ path: resolve(ROOT, env.TZ_BOT_STATE_PATH ?? '.bot-state.json') }),
       agentId: env.TZ_DEMO_AGENT_ID ?? (await demo.agentSettings()).agentId,
       allowedChats: allowed,
+      runsDir,
     });
   } catch (error) {
     await server.stop();

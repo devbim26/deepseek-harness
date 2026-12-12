@@ -82,18 +82,27 @@ export const sectionsKeyboard = (part, page) => {
 };
 
 /**
- * Клавиатура записей раздела: чекбокс у каждой, запуск, очистка отметок и возврат к разделу.
+ * Клавиатура записей раздела: чекбокс отмечает запись, название открывает её карточку.
+ * Наличие отчёта видно в названии значком 📄 и датой последнего прогона.
  * @param {object} section раздел ревизии с ключом `<часть>|<раздел>`.
  * @param {string[]} marked отмеченные идентификаторы записей.
  * @param {number} page номер страницы с нуля.
+ * @param {Map<string, object>} reports последняя проверка по записи из истории прогонов.
  * @returns {object} клавиатура.
  */
-export const recordsKeyboard = (section, marked, page) => {
+export const recordsKeyboard = (section, marked, page, reports = new Map()) => {
   const [partId, number] = section.key.split('|');
   const pages = pagesOf(section.records);
   const current = Math.min(Math.max(0, page), pages - 1);
   const slice = section.records.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
-  const rows = slice.map((record) => [button(`${marked.includes(record.id) ? '☑' : '☐'} ${record.id} · ${shortOf(record.short)}`, `m:${record.id}|${current}|${partId}|${number}`)]);
+  const rows = slice.map((record) => {
+    const entry = reports.get(record.id);
+    const name = `${record.id} · ${shortOf(record.short)}${entry ? ` 📄 ${entry.run.date}` : ''}`;
+    return [
+      button(marked.includes(record.id) ? '☑' : '☐', `m:${record.id}|${current}|${partId}|${number}`),
+      button(name, `r:${record.id}|${current}|${partId}|${number}`),
+    ];
+  });
   const actions = [];
   if (current > 0) actions.push(button('◀', `s:${partId}|${number}|${current - 1}`));
   if (current < pages - 1) actions.push(button('▶', `s:${partId}|${number}|${current + 1}`));
@@ -101,5 +110,26 @@ export const recordsKeyboard = (section, marked, page) => {
   actions.push(button('🗑 Очистить', 'clear'));
   actions.push(button('◀ Назад', `l:${partId}|0`));
   rows.push(actions);
+  return { inline_keyboard: rows };
+};
+
+/**
+ * Карточка записи: PDF последнего прогона, запуск этой записи, отметка и возврат к списку.
+ * @param {{recordId: string, entry: object | null, partId: string, number: string, page: number, marked: boolean}} options
+ *   запись, последняя проверка (или null) и контекст списка для кнопки «Назад».
+ * @returns {object} клавиатура.
+ */
+export const reportCardKeyboard = ({ recordId, entry, partId, number, page, marked }) => {
+  const context = `${page}|${partId}|${number}`;
+  const rows = [];
+  if (entry) {
+    const docs = [];
+    if (entry.files.protocol) docs.push(button('📄 Протокол', `d:${recordId}|${context}|protocol`));
+    if (entry.files.appendix) docs.push(button('📄 Приложение', `d:${recordId}|${context}|appendix`));
+    if (docs.length) rows.push(docs);
+  }
+  rows.push([button('▶️ Запустить', `q:${recordId}`)]);
+  rows.push([button(marked ? '☑ Снять отметку' : '☐ Отметить', `t:${recordId}|${context}`)]);
+  rows.push([button('◀ Назад', `s:${partId}|${number}|${page}`)]);
   return { inline_keyboard: rows };
 };

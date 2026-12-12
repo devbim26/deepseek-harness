@@ -316,3 +316,29 @@ export const reportHtml = (answer) => renderReport(answer).html;
 export const summaryHtml = (rows) => rows
   .map((row) => `${escapeHtml(row.id)} — ${escapeHtml(row.verdict)}${row.report ? ' · PDF' : ' · без отчёта'}`)
   .join('\n');
+
+/** Поле карточки: длинный текст усекается, чтобы карточка помещалась в сообщение. */
+const cardField = (text) => {
+  const chars = Array.from(String(text ?? '').trim());
+  return chars.length > 400 ? `${chars.slice(0, 399).join('')}…` : chars.join('');
+};
+
+/**
+ * Карточка записи с отчётом последнего прогона; без прогона — предложение запустить проверку.
+ * @param {{id: string, short: string}} record запись реестра.
+ * @param {{run: object, check: object} | null} entry последняя проверка из истории прогонов или null.
+ * @returns {string} текст карточки в HTML Telegram.
+ */
+export const reportCard = (record, entry) => {
+  const title = `${escapeHtml(record.id)} · ${escapeHtml(record.short)}`;
+  if (!entry) return `${title}\nОтчёта нет — запустите проверку.`;
+  const lines = [
+    title,
+    `Прогон ${escapeHtml(entry.run.date)} · ${escapeHtml(entry.check.id)} · ${escapeHtml(entry.check.status)}`,
+  ];
+  for (const [label, field] of [['Требование', 'requirement'], ['Найдено', 'found'], ['Вывод', 'conclusion']]) {
+    const value = cardField(entry.check[field]);
+    if (value) lines.push(`${label}: ${escapeHtml(value)}`);
+  }
+  return lines.join('\n');
+};

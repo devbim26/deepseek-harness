@@ -1,11 +1,14 @@
 // Telegram-бот «Проверки NW»: меню, дерево требований ТЗ с отметками, запуск проверок и доставка результатов.
 // Модуль связывает клиентов Telegram и демо; расчёт проверки лежит в tree.mjs, prompt.mjs и demo.mjs.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { findRecord } from './tree.mjs';
 import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
 import {
-  mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard,
+  mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard,
 } from './keyboard.mjs';
-import { renderReport, summaryHtml } from './format.mjs';
+import { renderReport, reportCard, summaryHtml } from './format.mjs';
+import { indexRuns, readRuns } from './runs.mjs';
 
 /**
  * Разбор адреса кнопки: команда до «:», аргументы через «|».
@@ -106,11 +109,14 @@ const chunksOf = (text) => {
  * @param {object} options клиенты, дерево, дома, состояние, агент и белый список чатов.
  * @returns {object} обработчики апдейтов и опрос заданий.
  */
-export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats }) => {
+export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats, runsDir }) => {
   const active = new Map();
   const missing = new Map();
   const rows = new Map();
   const allowed = new Set(allowedChats.map(String));
+
+  // История проверок читается из прогонов заново при каждом показе: новые прогоны видны без перезапуска.
+  const reportsOf = () => (runsDir ? indexRuns(readRuns(runsDir)) : new Map());
 
   const chatOf = (update) => update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
   const sectionOf = (key) => {
@@ -152,21 +158,63 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     const section = sectionOf(key);
     if (!section) return;
     const session = sessions.get(chatId);
-    await reply(chatId, `${section.title} · ${section.records.length} проверок`, recordsKeyboard(section, session.marked, Number(page ?? 0)));
+    await reply(chatId, `${section.title} · ${section.records.length} проверок`, recordsKeyboard(section, session.marked, Number(page ?? 0), reportsOf()));
   };
 
-  const toggle = async (chatId, recordId, page, key) => {
+  // Карточка записи: последняя проверка из истории прогонов, PDF, запуск и отметка.
+  const showReport = async (chatId, recordId, page, partId, number) => {
+    const record = findRecord(tree, recordId);
+    if (!record) return;
+    const entry = reportsOf().get(recordId) ?? null;
+    await reply(
+      chatId,
+      reportCard(record, entry),
+      reportCardKeyboard({ recordId, entry, partId, number, page, marked: sessions.get(chatId).marked.includes(recordId) }),
+      'HTML',
+    );
+  };
+
+  const DOC_LABELS = { protocol: 'Протокол', appendix: 'Приложение' };
+
+  // PDF прогона отдаётся из каталога runs: файл проверки, а не отчёт агента из демо.
+  const sendRunDocument = async (chatId, recordId, kind) => {
+    const entry = reportsOf().get(recordId);
+    const name = entry?.documents?.[kind];
+    if (!entry || !name || !entry.files[kind]) {
+      await notify(chatId, `${recordId}: PDF не найден`);
+      return;
+    }
+    const bytes = readFileSync(join(runsDir, entry.directory, name));
+    await telegram.sendDocument({
+      chatId,
+      bytes,
+      fileName: name,
+      caption: `${recordId} · ${DOC_LABELS[kind] ?? kind} · ${entry.run.date}`,
+      contentType: 'application/pdf',
+    });
+  };
+
+  const flipMark = (chatId, recordId) => {
     const session = sessions.get(chatId);
     const marked = session.marked.includes(recordId)
       ? session.marked.filter((item) => item !== recordId)
       : [...session.marked, recordId];
     sessions.patch(chatId, { marked });
+  };
+
+  const toggle = async (chatId, recordId, page, key) => {
+    flipMark(chatId, recordId);
     await showRecords(chatId, key, page);
   };
 
-  const start = async (chatId) => {
+  const toggleAndReport = async (chatId, recordId, page, partId, number) => {
+    flipMark(chatId, recordId);
+    await showReport(chatId, recordId, page, partId, number);
+  };
+
+  const start = async (chatId, only = null) => {
     const session = sessions.get(chatId);
-    if (!session.marked.length) {
+    if (!only && !session.marked.length) {
       await reply(chatId, 'Отметьте хотя бы одну проверку.');
       return;
     }
@@ -187,7 +235,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       await reply(chatId, `Дождитесь завершения текущей проверки: ${busy} заданий ещё выполняются.`);
       return;
     }
-    const batch = [...session.marked];
+    const batch = only ? [only] : [...session.marked];
     rows.set(chatId, []);
     let launched = 0;
     for (const recordId of batch) {
@@ -218,7 +266,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     }
     if (launched > 0) {
       await reply(chatId, `Проверка запущена: ${launched} записей.`);
-      sessions.patch(chatId, { marked: [] });
+      if (!only) sessions.patch(chatId, { marked: [] });
     } else {
       rows.delete(chatId);
       await reply(chatId, 'Ни одна проверка не запущена — отметки сохранены.');
@@ -365,6 +413,10 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       else if (command === 's') await showRecords(chatId, `${args[0]}|${args[1]}`, Number(args[2] ?? 0));
       else if (command === 'm') await toggle(chatId, args[0], Number(args[1] ?? 0), `${args[2]}|${args[3]}`);
       else if (command === 'run') await start(chatId);
+      else if (command === 'r') await showReport(chatId, args[0], Number(args[1] ?? 0), args[2], args[3]);
+      else if (command === 'd') await sendRunDocument(chatId, args[0], args[4]);
+      else if (command === 'q') await start(chatId, args[0]);
+      else if (command === 't') await toggleAndReport(chatId, args[0], Number(args[1] ?? 0), args[2], args[3]);
       else if (command === 'clear') {
         sessions.patch(chatId, { marked: [] });
         await showParts(chatId);

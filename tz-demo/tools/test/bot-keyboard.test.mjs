@@ -1,7 +1,7 @@
 // Клавиатуры бота: постоянная клавиатура, дома, части, разделы и записи с чекбоксами; адрес кнопки и его длина.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callbackOf, housesKeyboard, mainKeyboard, partsKeyboard, recordsKeyboard, sectionsKeyboard } from '../bot/keyboard.mjs';
+import { callbackOf, housesKeyboard, mainKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard } from '../bot/keyboard.mjs';
 
 const PART = { id: 'R3-1', name: 'Глава 1. Архитектурные решения', short: 'Глава 1', sections: [
   { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] },
@@ -37,23 +37,51 @@ test('разделы: страница из восьми разделов и п�
   assert.ok(second.some((button) => callbackOf(button) === 's:R1|1.9|0'));
 });
 
-test('записи: отмеченная помечена знаком, адрес несёт раздел и страницу', () => {
+test('записи: чекбокс отмечает, название открывает карточку', () => {
   const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
     { id: 'ТЗ5-0455', short: 'Кондиционеры' },
     { id: 'ТЗ5-0456', short: 'Вентиляция' },
   ] };
   const keyboard = recordsKeyboard(section, ['ТЗ5-0455'], 0);
   const buttons = keyboard.inline_keyboard.flat();
-  assert.equal(buttons[0].text, '☑ ТЗ5-0455 · Кондиционеры');
-  assert.equal(buttons[1].text, '☐ ТЗ5-0456 · Вентиляция');
+  assert.equal(buttons[0].text, '☑');
   assert.equal(callbackOf(buttons[0]), 'm:ТЗ5-0455|0|R3-1|1.3.10');
+  assert.equal(buttons[1].text, 'ТЗ5-0455 · Кондиционеры');
+  assert.equal(callbackOf(buttons[1]), 'r:ТЗ5-0455|0|R3-1|1.3.10');
+  assert.equal(buttons[2].text, '☐');
+  assert.equal(buttons[3].text, 'ТЗ5-0456 · Вентиляция');
+});
+
+test('записи: наличие отчёта видно датой в названии', () => {
+  const section = { key: 'R3-1|1.3.10', title: 'x', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] };
+  const reports = new Map([['ТЗ5-0455', { run: { date: '05.12.2026' } }]]);
+  const buttons = recordsKeyboard(section, [], 0, reports).inline_keyboard.flat();
+  assert.equal(buttons[1].text, 'ТЗ5-0455 · Кондиционеры 📄 05.12.2026');
+});
+
+test('карточка: PDF, запуск, отметка и возврат к списку', () => {
+  const entry = { run: { date: '05.12.2026' }, files: { protocol: true, appendix: true } };
+  const keyboard = reportCardKeyboard({ recordId: 'ТЗ5-0455', entry, partId: 'R3-1', number: '1.3.10', page: 0, marked: false });
+  const buttons = keyboard.inline_keyboard.flat();
+  assert.ok(buttons.some((button) => button.text === '📄 Протокол' && callbackOf(button) === 'd:ТЗ5-0455|0|R3-1|1.3.10|protocol'));
+  assert.ok(buttons.some((button) => button.text === '📄 Приложение' && callbackOf(button) === 'd:ТЗ5-0455|0|R3-1|1.3.10|appendix'));
+  assert.ok(buttons.some((button) => button.text === '▶️ Запустить' && callbackOf(button) === 'q:ТЗ5-0455'));
+  assert.ok(buttons.some((button) => button.text === '☐ Отметить' && callbackOf(button) === 't:ТЗ5-0455|0|R3-1|1.3.10'));
+  assert.ok(buttons.some((button) => button.text === '◀ Назад' && callbackOf(button) === 's:R3-1|1.3.10|0'));
+});
+
+test('карточка без отчёта: PDF нет, отметка меняет подпись', () => {
+  const keyboard = reportCardKeyboard({ recordId: 'ТЗ5-0455', entry: null, partId: 'R3-1', number: '1.3.10', page: 0, marked: true });
+  const buttons = keyboard.inline_keyboard.flat();
+  assert.ok(!buttons.some((button) => callbackOf(button).startsWith('d:')));
+  assert.ok(buttons.some((button) => button.text === '☑ Снять отметку'));
 });
 
 test('записи: длинная формулировка усекается на кнопке', () => {
   const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
     { id: 'ТЗ5-0455', short: 'а'.repeat(100) },
   ] };
-  const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[0];
+  const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[1];
   const short = button.text.slice(button.text.indexOf(' · ') + 3);
   assert.ok(Array.from(short).length <= 61, String(Array.from(short).length));
   assert.ok(short.endsWith('…'), short);

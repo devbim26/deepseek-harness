@@ -47,7 +47,7 @@ const closedPort = async () => {
   return port;
 };
 
-async function startBot(t, { allowedChats = ['42'], demoBaseUrl } = {}) {
+async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-bot-run-'));
   const nw = await startFakeNw(t);
   const server = createDemoServer({
@@ -70,6 +70,7 @@ async function startBot(t, { allowedChats = ['42'], demoBaseUrl } = {}) {
     sessions,
     agentId: AGENT,
     allowedChats,
+    runsDir,
   });
   return { bot, telegram, nw, sessions };
 }
@@ -322,4 +323,69 @@ test('демо недоступен: запуск отвечает отказо�
   await press(bot, 'm:ТЗ5-0001|0|R1|1.1');
   await press(bot, 'run');
   assert.ok(telegram.sent.some((item) => item.kind === 'message' && /недоступен/.test(item.text)), 'нет отказа');
+});
+
+// Прогон для истории: checks.json со ссылкой на запись и PDF протокола.
+const makeRunsStore = (t, { recordId = 'ТЗ5-0001', directory = '2026-12-05-7.3-batch', date = '05.12.2026' } = {}) => {
+  const root = mkdtempSync(join(tmpdir(), 'tz-bot-history-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, directory);
+  mkdirSync(dir, { recursive: true });
+  const run = { id: directory, date, rev: 5, object: 'Дом 7.3', complex: 'Квартал 7', tz: 'ТЗ рев. 5', protocol_title: 'Протокол', appendix_title: 'Приложение', outputs: { protocol: '01_Протокол.md', appendix: '02_Приложение.md' }, statuses: ['соответствует', 'не соответствует'] };
+  const checks = [{ id: 'П-01', status: 'не соответствует', title: 'Проверка', registry: [{ id: recordId, quote: 'цитата' }], requirement: 'требование', found: 'найдено', conclusion: 'вывод' }];
+  writeFileSync(join(dir, 'checks.json'), JSON.stringify({ run, checks }));
+  writeFileSync(join(dir, '01_Протокол.pdf'), '%PDF-1.4 протокол');
+  return root;
+};
+
+test('история: в списке отчёт виден датой, название открывает карточку', async (t) => {
+  const runsDir = makeRunsStore(t);
+  const { bot, telegram } = await startBot(t, { runsDir });
+  await press(bot, 's:R1|1.1|0');
+  const list = telegram.sent.at(-1);
+  const name = list.replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.startsWith('r:'));
+  assert.ok(name, 'кнопки карточки нет');
+  assert.match(name.text, /📄 05\.12\.2026/);
+  await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
+  const card = telegram.sent.at(-1);
+  assert.match(card.text, /ТЗ5-0001/);
+  assert.match(card.text, /Прогон 05\.12\.2026/);
+  assert.match(card.text, /не соответствует/);
+  assert.match(card.text, /Требование: требование/);
+  assert.match(card.text, /Вывод: вывод/);
+});
+
+test('история: PDF прогона уходит документом', async (t) => {
+  const runsDir = makeRunsStore(t);
+  const { bot, telegram } = await startBot(t, { runsDir });
+  await press(bot, 'd:ТЗ5-0001|0|R1|1.1|protocol');
+  const document = telegram.sent.find((item) => item.kind === 'document');
+  assert.ok(document, 'PDF не отправлен');
+  assert.equal(document.fileName, '01_Протокол.pdf');
+  assert.equal(Buffer.from(document.bytes).toString(), '%PDF-1.4 протокол');
+  assert.match(document.caption, /ТЗ5-0001/);
+});
+
+test('история: запуск из карточки запускает одну запись', async (t) => {
+  const runsDir = makeRunsStore(t);
+  const { bot, telegram } = await startBot(t, { runsDir });
+  await press(bot, 'h:Квартал 7|7.3');
+  await press(bot, 'q:ТЗ5-0001');
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Проверка запущена: 1 записей.'));
+});
+
+test('история: отметка из карточки меняет состав и перерисовывает карточку', async (t) => {
+  const runsDir = makeRunsStore(t);
+  const { bot, telegram, sessions } = await startBot(t, { runsDir });
+  await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
+  await press(bot, 't:ТЗ5-0001|0|R1|1.1');
+  assert.ok(sessions.get(42).marked.includes('ТЗ5-0001'));
+  assert.match(telegram.sent.at(-1).text, /Прогон 05\.12\.2026/);
+});
+
+test('история: записи без отчёта карточка предлагает запустить', async (t) => {
+  const runsDir = makeRunsStore(t, { recordId: 'ТЗ5-9999' });
+  const { bot, telegram } = await startBot(t, { runsDir });
+  await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
+  assert.match(telegram.sent.at(-1).text, /Отчёта нет/);
 });
