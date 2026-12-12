@@ -345,7 +345,7 @@ test('история: в списке отчёт виден датой, назв
   const list = telegram.sent.at(-1);
   const name = list.replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.startsWith('r:'));
   assert.ok(name, 'кнопки карточки нет');
-  assert.match(name.text, /📄 05\.12\.2026/);
+  assert.match(name.text, /📄 Отчёт · 05\.12\.2026/);
   await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
   const card = telegram.sent.at(-1);
   assert.match(card.text, /ТЗ5-0001/);

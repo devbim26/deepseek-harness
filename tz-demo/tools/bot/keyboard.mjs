@@ -56,7 +56,7 @@ export const housesKeyboard = (houses) => ({
  * @returns {object} клавиатура.
  */
 export const partsKeyboard = (parts) => ({
-  inline_keyboard: parts.map((part) => [button(part.short, `l:${part.id}|0`)]),
+  inline_keyboard: parts.map((part) => [button(part.name, `l:${part.id}|0`)]),
 });
 
 /**
@@ -82,8 +82,8 @@ export const sectionsKeyboard = (part, page) => {
 };
 
 /**
- * Клавиатура записей раздела: чекбокс отмечает запись, название открывает её карточку.
- * Наличие отчёта видно в названии значком 📄 и датой последнего прогона.
+ * Клавиатура записей раздела: кнопка записи на всю ширину строки — Telegram делит строку поровну,
+ * поэтому отчёт вынесен в отдельную строку с датой, иначе текст обрезался бы на половине экрана.
  * @param {object} section раздел ревизии с ключом `<часть>|<раздел>`.
  * @param {string[]} marked отмеченные идентификаторы записей.
  * @param {number} page номер страницы с нуля.
@@ -95,14 +95,12 @@ export const recordsKeyboard = (section, marked, page, reports = new Map()) => {
   const pages = pagesOf(section.records);
   const current = Math.min(Math.max(0, page), pages - 1);
   const slice = section.records.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
-  const rows = slice.map((record) => {
+  const rows = [];
+  for (const record of slice) {
+    rows.push([button(`${marked.includes(record.id) ? '☑' : '☐'} ${record.id} · ${shortOf(record.short)}`, `m:${record.id}|${current}|${partId}|${number}`)]);
     const entry = reports.get(record.id);
-    const name = `${record.id} · ${shortOf(record.short)}${entry ? ` 📄 ${entry.run.date}` : ''}`;
-    return [
-      button(marked.includes(record.id) ? '☑' : '☐', `m:${record.id}|${current}|${partId}|${number}`),
-      button(name, `r:${record.id}|${current}|${partId}|${number}`),
-    ];
-  });
+    if (entry) rows.push([button(`📄 Отчёт · ${entry.run.date}`, `r:${record.id}|${current}|${partId}|${number}`)]);
+  }
   const actions = [];
   if (current > 0) actions.push(button('◀', `s:${partId}|${number}|${current - 1}`));
   if (current < pages - 1) actions.push(button('▶', `s:${partId}|${number}|${current + 1}`));

@@ -21,10 +21,10 @@ test('дома: кнопка на каждый дом', () => {
   assert.equal(callbackOf(button), 'h:Квартал 7|7.3');
 });
 
-test('части: кнопка на каждую часть с коротким именем', () => {
+test('части: кнопка на каждую часть с полным названием', () => {
   const keyboard = partsKeyboard([PART]);
   const button = keyboard.inline_keyboard.flat()[0];
-  assert.equal(button.text, 'Глава 1');
+  assert.equal(button.text, 'Глава 1. Архитектурные решения');
   assert.equal(callbackOf(button), 'l:R3-1|0');
 });
 
@@ -37,26 +37,25 @@ test('разделы: страница из восьми разделов и п�
   assert.ok(second.some((button) => callbackOf(button) === 's:R1|1.9|0'));
 });
 
-test('записи: чекбокс отмечает, название открывает карточку', () => {
+test('записи: кнопка записи на всю ширину, отчёт — отдельной строкой', () => {
   const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
     { id: 'ТЗ5-0455', short: 'Кондиционеры' },
     { id: 'ТЗ5-0456', short: 'Вентиляция' },
   ] };
   const keyboard = recordsKeyboard(section, ['ТЗ5-0455'], 0);
   const buttons = keyboard.inline_keyboard.flat();
-  assert.equal(buttons[0].text, '☑');
+  assert.equal(buttons[0].text, '☑ ТЗ5-0455 · Кондиционеры');
   assert.equal(callbackOf(buttons[0]), 'm:ТЗ5-0455|0|R3-1|1.3.10');
-  assert.equal(buttons[1].text, 'ТЗ5-0455 · Кондиционеры');
-  assert.equal(callbackOf(buttons[1]), 'r:ТЗ5-0455|0|R3-1|1.3.10');
-  assert.equal(buttons[2].text, '☐');
-  assert.equal(buttons[3].text, 'ТЗ5-0456 · Вентиляция');
+  assert.equal(buttons[1].text, '☐ ТЗ5-0456 · Вентиляция');
 });
 
-test('записи: наличие отчёта видно датой в названии', () => {
+test('записи: наличие отчёта видно отдельной кнопкой с датой', () => {
   const section = { key: 'R3-1|1.3.10', title: 'x', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] };
   const reports = new Map([['ТЗ5-0455', { run: { date: '05.12.2026' } }]]);
   const buttons = recordsKeyboard(section, [], 0, reports).inline_keyboard.flat();
-  assert.equal(buttons[1].text, 'ТЗ5-0455 · Кондиционеры 📄 05.12.2026');
+  assert.equal(buttons[0].text, '☐ ТЗ5-0455 · Кондиционеры');
+  assert.equal(buttons[1].text, '📄 Отчёт · 05.12.2026');
+  assert.equal(callbackOf(buttons[1]), 'r:ТЗ5-0455|0|R3-1|1.3.10');
 });
 
 test('карточка: PDF, запуск, отметка и возврат к списку', () => {
@@ -81,7 +80,7 @@ test('записи: длинная формулировка усекается �
   const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
     { id: 'ТЗ5-0455', short: 'а'.repeat(100) },
   ] };
-  const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[1];
+  const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[0];
   const short = button.text.slice(button.text.indexOf(' · ') + 3);
   assert.ok(Array.from(short).length <= 61, String(Array.from(short).length));
   assert.ok(short.endsWith('…'), short);
