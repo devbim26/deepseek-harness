@@ -1838,7 +1838,7 @@ git commit -m "feat(smeta): точка входа, лаунчер и докум�
 - Производит: `createAgent({ harnessDir, patchPath, serverUrl, model, timeoutMs, run, env }) → { ask(question) }`; `ask` возвращает `{ summary, positions, reference, text, usage, warning }` и отклоняет ошибкой с понятной причиной.
 - Потребляют: задача 11 (`isAgentQuestion`, `createAgent`, поле ответа), задача 12 (`createAgent`).
 
-- [ ] **Шаг 1: Написать падающие тесты запуска процесса**
+- [x] **Шаг 1: Написать падающие тесты запуска процесса**
 
 В `test/bot-estimate.test.mjs` импортировать `spawnProcess` и добавить два теста:
 
@@ -1860,7 +1860,7 @@ test('запуск процесса: не завершившаяся коман�
 });
 ```
 
-- [ ] **Шаг 2: Написать падающие тесты агента**
+- [x] **Шаг 2: Написать падающие тесты агента**
 
 **Полный файл `test/bot-agent.test.mjs`:**
 
@@ -1989,7 +1989,7 @@ test('ответ: без контракта показывается текст 
 
 test('поток: берётся последнее финальное событие, токены суммируются, посторонние строки пропускаются', () => {
   const stream = parseAgentStream([
-    'not json',
+    'not json\n',
     event({ type: 'status', phase: 'step_end', usage: { inputTokens: 10, outputTokens: 2, cacheReadTokens: 100 } }),
     event({ type: 'status', phase: 'step_end', usage: { inputTokens: 5, outputTokens: 1, cacheReadTokens: 7 } }),
     finalEvent('первый'),
@@ -2058,7 +2058,7 @@ test('ошибка агента: таймаут и незапущенный пр
 });
 ````
 
-- [ ] **Шаг 3: Запустить тесты и убедиться, что они падают**
+- [x] **Шаг 3: Запустить тесты и убедиться, что они падают**
 
 Запуск в `C:\Users\Lenovo\Desktop\SOFT_4\Smeta_bot`:
 
@@ -2068,7 +2068,7 @@ node --test test/bot-agent.test.mjs test/bot-estimate.test.mjs
 
 Ожидаемо: FAIL — `bot/agent.mjs` не найден, `spawnProcess` игнорирует `env` и `input`.
 
-- [ ] **Шаг 4: Написать профиль агента**
+- [x] **Шаг 4: Написать профиль агента**
 
 **Полный файл `agent/smeta-agent.patch.yml`:**
 
@@ -2179,7 +2179,7 @@ node --test test/bot-agent.test.mjs test/bot-estimate.test.mjs
         startupTimeoutMs: 20000
 ````
 
-- [ ] **Шаг 5: Расширить `spawnProcess`**
+- [x] **Шаг 5: Расширить `spawnProcess`**
 
 В `bot/estimate.mjs` заменить сигнатуру и строку запуска:
 
@@ -2206,7 +2206,7 @@ export const spawnProcess = (command, args, { cwd, timeoutMs = 300000, env, inpu
 
 Остальное тело `spawnProcess` без изменений.
 
-- [ ] **Шаг 6: Написать `bot/agent.mjs`**
+- [x] **Шаг 6: Написать `bot/agent.mjs`**
 
 **Полный файл `bot/agent.mjs`:**
 
@@ -2259,7 +2259,7 @@ export const agentPrompt = (question) => [
   '    {"code": "Е8-63-1", "title": "наименование", "unit": "м3", "price": 123.45, "volume": null, "note": ""}',
   '  ],',
   '  "reference": [',
-  '    {"title": "наименование", "price": "1 200 р./м3", "unit": "м3", "url": "https://...", "note": ""}',
+  '    {"title": "наименование", "price": "1 200 р./м3", "url": "https://...", "note": ""}',
   '  ]',
   '}',
   'positions — расценки из базы: code, title, unit и price строго из ответа сервера смет; volume — объём в единицах расценки, если он задан в вопросе, иначе null.',
@@ -2425,7 +2425,7 @@ export const createAgent = ({ harnessDir, patchPath, serverUrl = 'http://127.0.0
 });
 ````
 
-- [ ] **Шаг 7: Запустить тесты и убедиться, что они проходят**
+- [x] **Шаг 7: Запустить тесты и убедиться, что они проходят**
 
 ```sh
 node --test test/bot-agent.test.mjs test/bot-estimate.test.mjs
@@ -2434,7 +2434,7 @@ node --test "test/bot-*.test.mjs"
 
 Ожидаемо: PASS, все тесты зелёные.
 
-- [ ] **Шаг 8: Проверить профиль агента без запуска модели**
+- [x] **Шаг 8: Проверить профиль агента без запуска модели**
 
 ```sh
 cd "C:\Users\Lenovo\Desktop\проект SOFT_2\Models FIN\Harness"
@@ -2443,7 +2443,9 @@ node --import tsx/esm apps/cli/src/bin.ts --profile headless --patch "C:\Users\L
 
 Ожидаемо: код выхода 0; строки `drawing5-mcp`, `tool-pwsh`, `smeta-skill` помечены `disabled: true`; строка `apify-mcp` добавлена.
 
-- [ ] **Шаг 9: Закоммитить**
+Проверено 12.12.2026: код выхода 0, stderr пуст — все строки оверлея нашли свои строки бандла; 110 строк профиля, 31 выключена, `smeta-skill` среди них; `smeta-mcp` заменён одной строкой, `apify-mcp` добавлен.
+
+- [x] **Шаг 9: Закоммитить**
 
 ```sh
 git add agent bot/agent.mjs bot/estimate.mjs test/bot-agent.test.mjs test/bot-estimate.test.mjs
@@ -2459,12 +2461,13 @@ git commit -m "feat: агентный канал поиска — профиль
 - Изменить: `bot/keyboard.mjs` — `mainKeyboard` с кнопкой «🧠 Спросить агента»
 - Изменить: `test/bot-format.test.mjs`
 - Изменить: `test/bot-keyboard.test.mjs`
+- Изменить: `test/bot-run.test.mjs` — ожидание меню на шесть кнопок
 
 **Интерфейсы:**
-- Производит: `agentAnswer(answer) → string` в HTML Telegram, не длиннее 3800 знаков; `answer` — результат `ask` из задачи 9 (`summary`, `text`, `positions`, `reference`, `warning`).
+- Производит: `agentAnswer(answer) → string` в HTML Telegram, не длиннее 3800 знаков; текст агента экранируется, ссылкой становится только http(s)-адрес; `answer` — результат `ask` из задачи 9 (`summary`, `text`, `positions`, `reference`, `warning`).
 - Потребляет: задача 11.
 
-- [ ] **Шаг 1: Написать падающие тесты разметки**
+- [x] **Шаг 1: Написать падающие тесты разметки**
 
 В `test/bot-format.test.mjs` дополнить импорт (`agentAnswer`) и добавить тесты:
 
@@ -2473,13 +2476,15 @@ test('агент: пояснение, расценки НРР и рынок сп
   const html = spaces(agentAnswer({
     summary: 'Подходит Е8-64-1.',
     positions: [{ code: 'Е8-64-1', title: 'Кладка перегородок 100 мм', unit: '100 м2', volume: 0.51, note: 'материалы по проекту' }],
-    reference: [{ title: 'Кладка газоблоков', price: '40 р./м2', url: 'https://remm.by/kladka', note: 'работа' }],
+    // Цена агента уже называет единицу: строка рынка не повторяет её полем unit.
+    reference: [{ title: 'Кладка газоблоков', price: '40 р./м2', unit: 'м2', url: 'https://remm.by/kladka', note: 'работа' }],
   }));
   assert.match(html, /<b>🧠 Ответ агента<\/b>/);
   assert.match(html, /Подходит Е8-64-1\./);
   assert.match(html, /<b>Е8-64-1<\/b> · Кладка перегородок 100 мм · 100 м2 · объём по вопросу ≈ 0,51 100 м2 — материалы по проекту/);
   assert.match(html, /<b>Справочно: рынок<\/b>/);
   assert.match(html, /<a href="https:\/\/remm.by\/kladka">Кладка газоблоков<\/a> — 40 р\.\/м2 \(работа\)/);
+  assert.doesNotMatch(html, /м2 м2/);
 });
 
 test('агент: экранирование, ссылка только для http(s)-адреса', () => {
@@ -2515,7 +2520,7 @@ test('агент: длинный ответ укладывается в пред
 });
 ```
 
-- [ ] **Шаг 2: Написать падающий тест клавиатуры**
+- [x] **Шаг 2: Написать падающий тест клавиатуры**
 
 В `test/bot-keyboard.test.mjs` заменить тест меню:
 
@@ -2527,15 +2532,17 @@ test('меню: постоянная клавиатура с шестью дей
 });
 ```
 
-- [ ] **Шаг 3: Запустить тесты и убедиться, что они падают**
+В `test/bot-run.test.mjs` заменить ожидание в тесте «меню: /start присылает постоянную клавиатуру» на шесть кнопок — «🧠 Спросить агента» после «🔍 Поиск»: так коммит задачи остаётся зелёным.
+
+- [x] **Шаг 3: Запустить тесты и убедиться, что они падают**
 
 ```sh
-node --test test/bot-format.test.mjs test/bot-keyboard.test.mjs
+node --test test/bot-format.test.mjs test/bot-keyboard.test.mjs test/bot-run.test.mjs
 ```
 
-Ожидаемо: FAIL — `agentAnswer` не экспортируется, в меню пять кнопок.
+Ожидаемо: FAIL — `agentAnswer` не экспортируется, тесты меню ждут шесть кнопок.
 
-- [ ] **Шаг 4: Написать разметку ответа**
+- [x] **Шаг 4: Написать разметку ответа**
 
 Добавить в конец `bot/format.mjs`:
 
@@ -2549,23 +2556,26 @@ const clip = (value, max) => {
   return source.length > max ? `${source.slice(0, max - 1).trimEnd()}…` : source;
 };
 
-/** Строка рынка: ссылкой становится только http(s)-адрес. */
-const marketLine = (item) => [
-  '- ',
-  item.url ? `<a href="${escapeHtml(item.url)}">${escapeHtml(clip(item.title, 160))}</a>` : escapeHtml(clip(item.title, 160)),
-  item.price ? ` — ${escapeHtml(clip(item.price, 80))}` : '',
-  item.unit ? ` ${escapeHtml(clip(item.unit, 20))}` : '',
-  item.note ? ` (${escapeHtml(clip(item.note, 160))})` : '',
-].join('');
+/** Строка рынка: ссылкой становится только http(s)-адрес; цену агент называет вместе с единицей. */
+const marketLine = (item) => {
+  const url = /^https?:\/\//i.test(item.url ?? '') ? item.url : '';
+  return [
+    '- ',
+    url ? `<a href="${escapeHtml(url)}">${escapeHtml(clip(item.title, 160))}</a>` : escapeHtml(clip(item.title, 160)),
+    item.price ? ` — ${escapeHtml(clip(item.price, 80))}` : '',
+    item.note ? ` (${escapeHtml(clip(item.note, 160))})` : '',
+  ].join('');
+};
 
 /**
  * Ответ агента: пояснение, расценки НРР и цены рынка «справочно».
  * Объём в строке расценки — подсказка из вопроса: в смету позиция попадает только после ввода объёма пользователем.
- * @param {{summary?: string, text?: string, positions?: Array<{code: string, title: string, unit?: string, volume?: number|null, note?: string}>, reference?: Array<{title: string, price?: string, unit?: string, url?: string, note?: string}>, warning?: string}} answer разбор ответа агента.
+ * @param {{summary?: string, text?: string, positions?: Array<{code: string, title: string, unit?: string, volume?: number|null, note?: string}>, reference?: Array<{title: string, price?: string, url?: string, note?: string}>, warning?: string}} answer разбор ответа агента.
  * @returns {string} текст в HTML Telegram.
  */
 export const agentAnswer = (answer) => {
-  const head = clip(answer.summary || answer.text, 1200);
+  // Текст агента — внешние данные: экранируется до обрезки, чтобы ограждение не разрослось за предел.
+  const head = clip(escapeHtml(answer.summary || answer.text || ''), 1200);
   const positions = (answer.positions ?? []).slice(0, 15).map((item) => [
     `- <b>${escapeHtml(item.code)}</b>`,
     item.title ? ` · ${escapeHtml(clip(item.title, 200))}` : '',
@@ -2591,7 +2601,7 @@ export const agentAnswer = (answer) => {
 };
 ```
 
-- [ ] **Шаг 5: Добавить кнопку в меню**
+- [x] **Шаг 5: Добавить кнопку в меню**
 
 Заменить `mainKeyboard` в `bot/keyboard.mjs`:
 
@@ -2611,19 +2621,19 @@ export const mainKeyboard = () => ({
 });
 ```
 
-- [ ] **Шаг 6: Запустить тесты и убедиться, что они проходят**
+- [x] **Шаг 6: Запустить тесты и убедиться, что они проходят**
 
 ```sh
 node --test test/bot-format.test.mjs test/bot-keyboard.test.mjs
 node --test "test/bot-*.test.mjs"
 ```
 
-Ожидаемо: разметка и клавиатура PASS; в `test/bot-run.test.mjs` падает тест меню «с пятью действиями» — его обновляет задача 11.
+Ожидаемо: все тесты PASS.
 
-- [ ] **Шаг 7: Закоммитить**
+- [x] **Шаг 7: Закоммитить**
 
 ```sh
-git add bot/format.mjs bot/keyboard.mjs test/bot-format.test.mjs test/bot-keyboard.test.mjs
+git add bot/format.mjs bot/keyboard.mjs test/bot-format.test.mjs test/bot-keyboard.test.mjs test/bot-run.test.mjs
 git commit -m "feat: показ ответа агента и кнопка «Спросить агента» в меню"
 ```
 
@@ -2640,7 +2650,7 @@ git commit -m "feat: показ ответа агента и кнопка «Сп
 - Производит: `createBot({ …, agent }) → { handleUpdate, pending }`; `pending()` выполняется, когда все запуски агента завершены.
 - Состояние чата дополняется `pendingAgent: boolean` — режим кнопки на одно сообщение.
 
-- [ ] **Шаг 1: Написать падающие тесты маршрутизации**
+- [x] **Шаг 1: Написать падающие тесты маршрутизации**
 
 В `test/bot-run.test.mjs` заменить `startBot` и добавить тесты. Подделка агента и новый `startBot`:
 
@@ -2681,7 +2691,7 @@ const startBot = (t, { saved = [], build, rows = [], search, ask, agentEnabled =
 };
 ```
 
-Тест меню заменить (шесть кнопок) и добавить:
+Тест меню уже заменён в задаче 10. Добавить:
 
 ```js
 test('агент: вопрос свободным текстом уходит агенту, а не быстрому поиску', async (t) => {
@@ -2746,8 +2756,9 @@ test('агент: занятый чат не запускает второй в�
   await bot.pending();
   assert.match(telegram.sent.at(-1).text, /Е8-64-1/);
   await say(bot, 'сколько стоит стяжка?');
-  await bot.pending();
   assert.equal(calls, 2);
+  release(structuredClone(ANSWER));
+  await bot.pending();
 });
 
 test('агент: сбой агента — понятное сообщение, позиции сохранены', async (t) => {
@@ -2798,7 +2809,7 @@ test('маршрут: код с неверным объёмом — подска
 });
 ```
 
-- [ ] **Шаг 2: Запустить тесты и убедиться, что они падают**
+- [x] **Шаг 2: Запустить тесты и убедиться, что они падают**
 
 ```sh
 node --test test/bot-run.test.mjs
@@ -2806,7 +2817,7 @@ node --test test/bot-run.test.mjs
 
 Ожидаемо: FAIL — `bot.pending` не функция, вопрос свободным текстом получает подсказку вместо запуска агента.
 
-- [ ] **Шаг 3: Добавить маршрутизацию в `bot/bot.mjs`**
+- [x] **Шаг 3: Добавить маршрутизацию в `bot/bot.mjs`**
 
 Импорт:
 
@@ -2944,7 +2955,7 @@ export const createBot = ({ telegram, mcp, objects, sessions, allowedChats, esti
   return { handleUpdate, pending: () => Promise.allSettled([...jobs]) };
 ```
 
-- [ ] **Шаг 4: Запустить тесты и убедиться, что они проходят**
+- [x] **Шаг 4: Запустить тесты и убедиться, что они проходят**
 
 ```sh
 node --test test/bot-run.test.mjs
@@ -2953,7 +2964,7 @@ node --test "test/bot-*.test.mjs"
 
 Ожидаемо: PASS, все тесты зелёные.
 
-- [ ] **Шаг 5: Закоммитить**
+- [x] **Шаг 5: Закоммитить**
 
 ```sh
 git add bot/bot.mjs test/bot-run.test.mjs
@@ -2974,7 +2985,7 @@ git commit -m "feat: маршрутизация вопросов между бы
 - Потребляет: `createAgent`, `AGENT_MODEL`, `AGENT_TIMEOUT_MS` (задача 9).
 - Производит: переменные окружения `SMETA_HARNESS_DIR`, `SMETA_AGENT_MODEL`, `SMETA_AGENT_TIMEOUT_MS`, `APIFY_TOKEN`; `node tools/smoke.mjs --агент` — один настоящий вопрос агенту.
 
-- [ ] **Шаг 1: Подключить агента в `bot/main.mjs`**
+- [x] **Шаг 1: Подключить агента в `bot/main.mjs`**
 
 Импорт:
 
@@ -3005,7 +3016,7 @@ import { AGENT_MODEL, AGENT_TIMEOUT_MS, createAgent } from './agent.mjs';
     }),
 ```
 
-- [ ] **Шаг 2: Добавить настройки в `.env.example`**
+- [x] **Шаг 2: Добавить настройки в `.env.example`**
 
 Добавить перед блоком vision:
 
@@ -3020,7 +3031,7 @@ SMETA_AGENT_TIMEOUT_MS=600000
 APIFY_TOKEN=
 ```
 
-- [ ] **Шаг 3: Добавить переменные в `TZ-smeta.bat`**
+- [x] **Шаг 3: Добавить переменные в `TZ-smeta.bat`**
 
 После строки чтения `SMETA_OUT_DIR`:
 
@@ -3034,7 +3045,7 @@ for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "APIFY_TOKEN=" "%~dp0.
 
 Файл хранится с концами строк CRLF — после правки сохранить CRLF.
 
-- [ ] **Шаг 4: Добавить проверку агента в `tools/smoke.mjs`**
+- [x] **Шаг 4: Добавить проверку агента в `tools/smoke.mjs`**
 
 Заголовок и импорты заменить:
 
@@ -3066,16 +3077,19 @@ if (process.argv.includes('--агент')) {
 }
 ```
 
-- [ ] **Шаг 5: Запустить тесты и проверку настройки**
+Ниже блока убрать прежние строки `const kitDir …` и `const serverUrl …`: обе уже объявлены в заголовке, повторное объявление падает с `SyntaxError: Identifier 'kitDir' has already been declared`.
+
+- [x] **Шаг 5: Запустить тесты и проверку настройки**
 
 ```sh
 node --test "test/bot-*.test.mjs"
+node --check bot/main.mjs tools/smoke.mjs
 file TZ-smeta.bat
 ```
 
-Ожидаемо: все тесты PASS; `file` показывает `with CRLF line terminators`.
+Ожидаемо: все тесты PASS; синтаксис без ошибок — эти файлы в тесты не входят; `file` показывает `with CRLF line terminators`.
 
-- [ ] **Шаг 6: Закоммитить**
+- [x] **Шаг 6: Закоммитить**
 
 ```sh
 git add bot/main.mjs .env.example TZ-smeta.bat tools/smoke.mjs
@@ -3092,13 +3106,13 @@ git commit -m "feat: подключение агента поиска в точ�
 **Интерфейсы:**
 - Потребляет: всё, что сделано в задачах 9–12.
 
-- [ ] **Шаг 1: Описать два канала в `README.md`**
+- [x] **Шаг 1: Описать два канала в `README.md`**
 
 После раздела «Команды чата» добавить раздел «Два канала поиска»: таблица «сообщение → канал» (код; `/поиск`; 2–5 слов без вопросительных и рыночных слов; вопрос — знак «?», слова «сколько», «стоит», «цена», «рынок», «где», «чем» или больше пяти слов; пустой результат быстрого канала; кнопка «🧠 Спросить агента»). Далее абзацы: быстрый канал; агентный канал (оверлей, кнопки расценок как у быстрого поиска, рынок «справочно», работа в фоне и отказ при занятом чате, ответ без JSON текстом); режим только чтения и ограничение набора Apify (`call-actor` по умолчанию); таблица времени и цены (старт около 70 с, работа около 3,5 мин, всего 4 мин 25 с; токены 20 787 вход, 38 912 кэш, 1 774 выход; около $0,004 за вопрос для `deepseek/deepseek-v4.1-flash`; Apify — $0,005 поиск, $0,0015 чтение, около $0,01 за вопрос); ключи агенту (из окружения процесса, иначе harness дочитывает `Harness/.env`; `DEEPSEEK_API_KEY` из `Harness/.env` баланса не несёт — маршрут OpenRouter); проверка без Telegram — `node tools/smoke.mjs --агент`.
 
 В таблицы добавить строки: команды — кнопка «🧠 Спросить агента»; настройки — `SMETA_HARNESS_DIR`, `SMETA_AGENT_MODEL`, `SMETA_AGENT_TIMEOUT_MS`, `APIFY_TOKEN`, назначение `OPENROUTER_API_KEY` дополнить моделью агента; файлы — `bot/agent.mjs`, `agent/smeta-agent.patch.yml`. В «Тесты» дописать, что harness, Apify и модель агента подменяются. В «Ограничения» добавить: агентный канал медленный; оверлей выключает инструменты по именам строк, новый бандл профиля `headless` выключается вручную, состав проверяется `--dump-config`; журнал сессии ведёт сам harness в `~/.dsh/sessions`; исходный запуск `dsh` работает только из корня Harness; перезапуск бота до ответа агента теряет ответ.
 
-- [ ] **Шаг 2: Живая проверка канала агента**
+- [x] **Шаг 2: Живая проверка канала агента**
 
 ```sh
 node tools/smoke.mjs --агент
@@ -3106,7 +3120,9 @@ node tools/smoke.mjs --агент
 
 Ожидаемо: код выхода 0; строки «расценка: Е8-…» с наименованием и единицей, «рынок: …» со ссылкой; время 4–6 минут. Состав профиля — командой `--dump-config` из задачи 9.
 
-- [ ] **Шаг 3: Запустить все тесты и закоммитить**
+Проверено 12.12.2026: код выхода 0 за 107 с (профиль был прогрет), расценка Е8-64-1 и три строки рынка со ссылками; stderr harness пуст — предупреждения «smeta-skill … waiting for service» нет; в журнале сессии семь инструментов (`mcp__smeta__*` и два Apify), пресет `read-only`, политика подтверждений `never`. Прогон показал повтор единицы в строке рынка («12 р./м² м2»): исправлен отдельным коммитом `fix: строка рынка не повторяет единицу цены` — поле `unit` убрано из строки рынка и из примера контракта, тест дополнен.
+
+- [x] **Шаг 3: Запустить все тесты и закоммитить**
 
 ```sh
 node --test "test/bot-*.test.mjs"
