@@ -2039,6 +2039,13 @@ test('ошибка агента: аварийный выход harness — по�
   await assert.rejects(() => createAgent({ harnessDir, patchPath, run }).ask('вопрос'), /ошибка запуска \(PROFILE_STARTUP: boom\)/);
 });
 
+test('ошибка агента: harness не выдал ни одного события — подсказка про версию Node', async (t) => {
+  const { harnessDir, patchPath } = harnessDouble(t);
+  // Так выходит harness на Node старее 24.9: код 0 и пустой вывод.
+  const { run } = runnerDouble('', { code: 0, stderr: '' });
+  await assert.rejects(() => createAgent({ harnessDir, patchPath, run }).ask('вопрос'), /harness не запустился.*Node 24/);
+});
+
 test('ошибка агента: harness не найден — запуск не начинается', async (t) => {
   const { harnessDir, patchPath } = harnessDouble(t);
   const { runs, run } = runnerDouble(finalEvent(CONTRACT));
@@ -2272,7 +2279,7 @@ export const agentPrompt = (question) => [
 /**
  * Разбор потока событий `--json` harness: посторонние строки пропускаются.
  * @param {string} stdout вывод harness.
- * @returns {{final?: object, error?: object, askedSmeta: boolean, usage: object}} последнее финальное событие, ошибка запуска, обращение к серверу смет и сумма токенов.
+ * @returns {{final?: object, error?: object, askedSmeta: boolean, started: boolean, usage: object}} последнее финальное событие, ошибка запуска, обращение к серверу смет, факт старта harness и сумма токенов.
  */
 export const parseAgentStream = (stdout) => {
   const events = String(stdout).split(/\r?\n/).flatMap((line) => {
@@ -2294,6 +2301,7 @@ export const parseAgentStream = (stdout) => {
     final: events.findLast((event) => event.type === 'final'),
     error: events.findLast((event) => event.type === 'error'),
     askedSmeta: events.some((event) => event.type === 'tool_call' && String(event.tool ?? '').startsWith('mcp__smeta__')),
+    started: events.some((event) => event.type === 'session'),
     usage,
   };
 };
@@ -2374,12 +2382,14 @@ const lastDiagnostic = (source) => (String(source ?? '').split(/\r?\n/).map((lin
  * @param {{stderr: string}} result результат запуска.
  * @returns {string} причина сбоя.
  */
-const describeFailure = ({ final, error }, result) => {
+const describeFailure = ({ final, error, started }, result) => {
   const failure = final?.reason?.error;
   if (failure?.code === 'QUOTA' || failure?.status === 402) return 'у ключа модели закончился баланс — пополните счёт OpenRouter';
   if (failure?.message) return `ошибка модели (${String(failure.message).trim()})`;
   const diagnostic = error?.message ?? lastDiagnostic(result?.stderr);
-  return diagnostic ? `ошибка запуска (${String(diagnostic).trim().replace(/^dsh: /, '')})` : 'пустой ответ';
+  if (diagnostic) return `ошибка запуска (${String(diagnostic).trim().replace(/^dsh: /, '')})`;
+  // Ни одного события с пустым выводом даёт harness на Node старее 24.9: он молча выходит с кодом 0.
+  return started ? 'пустой ответ' : `harness не запустился — пустой вывод; нужен Node 24.9 или новее, бот работает на ${process.versions.node}`;
 };
 
 /**
@@ -3044,6 +3054,11 @@ for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "APIFY_TOKEN=" "%~dp0.
 ```
 
 Файл хранится с концами строк CRLF — после правки сохранить CRLF.
+
+После выполнения найдено при перезапуске бота лаунчером (12.12.2026), исправлено отдельными коммитами вне шагов плана:
+
+- Лаунчер не находил прошлый экземпляр: фильтр искал подстроку `Smeta_bot\bot\run.mjs`, а экземпляр запускается относительным путём `node bot\run.mjs`; второй экземпляр получал от Telegram 409. Коммит `7cb0f55`: экземпляр ищется и по относительной форме, сначала останавливается окно лаунчера, которое его запустило. Проверено тенью батника: находятся экземпляр бота и его окно, бот проверок ТЗ не затрагивается.
+- Под двойным щелчком `node` на PATH — v22.17.1 (`C:\Program Files\nodejs`); Node 24 в PATH Windows нет, он есть только в оболочке сессий ZCode. На Node старее 24.9 harness выходит с кодом 0 и пустым выводом — агентный канал не работает. Коммит `a94cb2b`: чат получает причину («harness не запустился — нужен Node 24.9 или новее») вместо «пустой ответ». Какой Node даёт лаунчер боту и агенту, не решено — ждёт решения владельца; проверки плана (`--dump-config`, живой прогон, `tools/smoke.mjs`) шли на v24.22.3.
 
 - [x] **Шаг 4: Добавить проверку агента в `tools/smoke.mjs`**
 
