@@ -28,7 +28,7 @@ const trimBrokenTail = (html) => {
 };
 
 // Теги, которые модуль ставит в отчёт: Telegram понимает только их.
-const TAG_PATTERN = /<a\b[^>]*>|<\/a>|<\/?(?:b|i|s|code|pre|blockquote)>/g;
+const TAG_PATTERN = /<a\b[^>]*>|<\/a>|<\/?(?:b|i|s|u|code|pre|blockquote)>/g;
 
 /** Имя тега из его текстовой формы. */
 const tagName = (tag) => /^<\/?([a-z]+)/.exec(tag)[1];
@@ -88,12 +88,13 @@ const mdTarget = (raw) => {
   return (angled ? angled[1] : text).trim();
 };
 
-// Жирный, курсив и зачёркивание в уже экранированном тексте.
+// Жирный, курсив, зачёркивание и маркер-подчёркивание в уже экранированном тексте.
 const mdEmphasis = (text) => text
   .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
   .replace(/\*([^*\n]+)\*/g, '<i>$1</i>')
   .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<i>$2</i>')
-  .replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
+  .replace(/~~([^~\n]+)~~/g, '<s>$1</s>')
+  .replace(/==([^=\n]+)==/g, '<u>$1</u>');
 
 // Картинка: файл вложения уходит из текста в media, http(s) остаётся ссылкой, иной адрес — текстом.
 const mdImage = ({ alt, target }, media) => {
@@ -264,6 +265,28 @@ const plainFallback = (text) => escapeHtml(String(text)
   .replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt) => alt)
   .replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => (attachmentSource(mdTarget(target)) ? label : `[${label}](${target})`)));
 
+// Знак вердикта: первые две строки ответа (перед ответом может стоять идентификатор записи).
+// Цветного маркера Telegram не имеет — акцент делается эмодзи; сам текст вердикта не меняется.
+const VERDICTS = [
+  [/^соответствует частично/i, '⚠️ '],
+  [/^соответствует/i, '✅ '],
+  [/^не соответствует/i, '⛔ '],
+  [/^отклонение/i, '⛔ '],
+  [/^не проверено/i, '❓ '],
+];
+const markVerdict = (text) => {
+  const lines = text.split('\n');
+  for (let index = 0; index < Math.min(lines.length, 2); index += 1) {
+    const line = lines[index].trim();
+    const verdict = VERDICTS.find(([pattern]) => pattern.test(line));
+    if (verdict) {
+      lines[index] = `${lines[index].slice(0, lines[index].indexOf(line[0] ?? ''))}${verdict[1]}${line}`;
+      break;
+    }
+  }
+  return lines.join('\n');
+};
+
 /**
  * Отчёт агента в HTML Telegram с выносом вложений.
  * @param {string} answer ответ агента в markdown.
@@ -271,7 +294,7 @@ const plainFallback = (text) => escapeHtml(String(text)
  *   html не длиннее `MESSAGE_LIMIT` и с валидной вложенностью тегов; media — файлы вложений в порядке ответа.
  */
 export const renderReport = (answer) => {
-  const text = String(answer ?? '').trim();
+  const text = markVerdict(String(answer ?? '').trim());
   const media = [];
   const rendered = renderBlocks(text, media);
   const html = isBalanced(rendered) ? rendered : plainFallback(text);

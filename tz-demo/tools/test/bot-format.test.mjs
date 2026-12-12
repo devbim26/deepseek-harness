@@ -7,9 +7,29 @@ test('экранирование: спецсимволы HTML становятс
   assert.equal(escapeHtml('a < b & c > d'), 'a &lt; b &amp; c &gt; d');
 });
 
-test('отчёт: первая строка вердикта остаётся первой', () => {
+test('отчёт: первая строка вердикта остаётся первой и получает знак', () => {
   const html = reportHtml('соответствует\n- факт по п. 1.1');
-  assert.ok(html.startsWith('соответствует'));
+  assert.ok(html.startsWith('✅ соответствует'));
+});
+
+test('отчёт: ==важное== подчёркивается', () => {
+  const html = renderReport('Итог: ==сдвиг по п. 1.2== подтверждён').html;
+  assert.equal(html, 'Итог: <u>сдвиг по п. 1.2</u> подтверждён');
+});
+
+test('отчёт: вердикт получает эмодзи по смыслу', () => {
+  assert.ok(renderReport('соответствует\nтекст').html.startsWith('✅ соответствует'));
+  assert.ok(renderReport('соответствует частично').html.startsWith('⚠️ соответствует частично'));
+  assert.ok(renderReport('отклонение').html.startsWith('⛔ отклонение'));
+  assert.ok(renderReport('не проверено').html.startsWith('❓ не проверено'));
+});
+
+test('отчёт: знак ставится к вердикту и после идентификатора записи', () => {
+  assert.equal(renderReport('ТЗ5-0001\nсоответствует\nтекст').html, 'ТЗ5-0001\n✅ соответствует\nтекст');
+});
+
+test('отчёт: без вердикта знак не добавляется', () => {
+  assert.equal(renderReport('Итог\nтекст').html, 'Итог\nтекст');
 });
 
 test('отчёт: markdown переводится в HTML Telegram', () => {
@@ -31,7 +51,7 @@ test('отчёт: длинный ответ усекается с пометко
 /** Проверить, что все теги Telegram в отчёте закрыты и правильно вложены. */
 const assertBalanced = (html) => {
   const stack = [];
-  for (const [tag] of html.matchAll(/<a\b[^>]*>|<\/a>|<\/?(?:b|i|s|code|pre|blockquote)>/g)) {
+  for (const [tag] of html.matchAll(/<a\b[^>]*>|<\/a>|<\/?(?:b|i|s|u|code|pre|blockquote)>/g)) {
     const name = /^<\/?([a-z]+)/.exec(tag)[1];
     if (tag.startsWith('</')) assert.equal(stack.pop(), name, html.slice(-40));
     else stack.push(name);
