@@ -52,6 +52,9 @@ def build(name: str, tokens: list[str], norms: dict[str, str]) -> dict:
         code, volume = parse_position(token)
         card = smeta_client.rascenka(code)
         calc = smeta_client.position(code, volume)
+        # Сервер отдаёт ошибку внутри успешного ответа: «расценка не найдена в базе».
+        if card.get("error") or calc.get("error"):
+            raise SystemExit(str(calc.get("error") or card.get("error")))
         price_date = calc.get("price_date", "")
         unit_price = calc["total"] / volume if volume else 0.0
         positions.append({
