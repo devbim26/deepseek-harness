@@ -4,13 +4,13 @@
 
 **Цель:** Telegram-бот, который собирает сметные позиции (код расценки и объём, поиск по названию или разбор ведомости объёмов из фото/PDF), считает их через сервер смет и присылает в чат книгу XLSX и PDF.
 
-**Архитектура:** отдельный процесс Node в `.agents/smeta/bot/`, рядом с каркасом смет. Нормы, спецификация и книга считаются существующими скриптами `.agents/smeta` (`build_spec.py`, `build_estimate.py`), расценки и поиск — MCP-сервером смет по JSON-RPC (`tools/call`). Ведомость объёмов разбирается `pymupdf.find_tables` для PDF и PaddleOCR для фото; при сомнительном разборе — vision-модель через OpenRouter. Каждое значение из файла требует подтверждения пользователя.
+**Архитектура:** отдельный проект `C:\Users\Lenovo\Desktop\SOFT_4\Smeta_bot` с процессом Node в `bot/`. Нормы, спецификация и книга считаются существующими скриптами каркаса смет (`build_spec.py`, `build_estimate.py`), к которым бот обращается по пути `SMETA_KIT_DIR`; расценки и поиск идут в MCP-сервер смет по JSON-RPC (`tools/call`). Ведомость объёмов разбирается `pymupdf.find_tables` для PDF и PaddleOCR для фото; при сомнительном разборе — vision-модель через OpenRouter. Каждое значение из файла требует подтверждения пользователя.
 
 **Стек:** Node ≥ 24.9 (ESM, `.mjs`, без новых зависимостей), Python 3.11 с `openpyxl`, `reportlab`, `pymupdf`, `paddleocr` (для сборки и распознавания), Telegram Bot API, MCP-сервер смет, OpenRouter для vision.
 
 ## Ограничения задачи
 
-- Ветка `smeta`; код бота — `.agents/smeta/bot/`, тесты — `.agents/smeta/test/`, запуск — `node --test ".agents/smeta/test/bot-*.test.mjs"`.
+- Ветка `smeta`; код бота — `bot/`, тесты — `test/`, запуск — `node --test "test/bot-*.test.mjs"`.
 - Без новых зависимостей npm и без новых пакетов Python: используются уже установленные `openpyxl`, `reportlab`, `pymupdf`, `paddleocr`.
 - Telegram, MCP-сервер смет, python-скрипты и vision-модель в тестах не вызываются: они подменяются подделками.
 - Токен бота не логируется; белый список чатов обязателен: пустой `TELEGRAM_ALLOWED_CHATS` запрещает запуск.
@@ -23,20 +23,20 @@
 
 | Файл | Ответственность |
 |---|---|
-| `.agents/smeta/bot/telegram.mjs` | Клиент Bot API: опрос апдейтов, сообщения, документы, ответы на нажатия. |
-| `.agents/smeta/bot/state.mjs` | Состояние чатов в JSON-файле: объект, позиции, отсылки на сборки. |
-| `.agents/smeta/bot/objects.mjs` | Чтение объектов и норм из `objects.json`. |
-| `.agents/smeta/bot/mcp.mjs` | Клиент MCP-сервера смет: `tools/call` и обёртки `search`, `card`, `position`. |
-| `.agents/smeta/bot/estimate.mjs` | Запуск `build_spec.py` и `build_estimate.py`, чтение результата сборки. |
-| `.agents/smeta/bot/readings.mjs` | Приём ведомости объёмов, распознавание строк, запасной путь через vision. |
-| `.agents/smeta/bot/vision.mjs` | Клиент vision-модели OpenRouter. |
-| `.agents/smeta/bot/format.mjs` | Разметка карточек и отчётов в HTML Telegram. |
-| `.agents/smeta/bot/keyboard.mjs` | Клавиатуры: меню, объекты, позиции, карточки, поиск, сметы. |
-| `.agents/smeta/bot/bot.mjs` | Навигация, позиции, подтверждение, сборка, доставка. |
-| `.agents/smeta/bot/main.mjs` | Точка входа: окружение, клиенты, опрос Telegram. |
-| `.agents/smeta/bot/run.mjs` | Запуск бота из командной строки. |
-| `.agents/smeta/bot/objects.json` | Объекты и нормы по умолчанию. |
-| `.agents/smeta/extract_table.py` | Строки ведомости из PDF и фото: JSON на входе, JSON строк на выходе. |
+| `bot/telegram.mjs` | Клиент Bot API: опрос апдейтов, сообщения, документы, ответы на нажатия. |
+| `bot/state.mjs` | Состояние чатов в JSON-файле: объект, позиции, отсылки на сборки. |
+| `bot/objects.mjs` | Чтение объектов и норм из `objects.json`. |
+| `bot/mcp.mjs` | Клиент MCP-сервера смет: `tools/call` и обёртки `search`, `card`, `position`. |
+| `bot/estimate.mjs` | Запуск `build_spec.py` и `build_estimate.py`, чтение результата сборки. |
+| `bot/readings.mjs` | Приём ведомости объёмов, распознавание строк, запасной путь через vision. |
+| `bot/vision.mjs` | Клиент vision-модели OpenRouter. |
+| `bot/format.mjs` | Разметка карточек и отчётов в HTML Telegram. |
+| `bot/keyboard.mjs` | Клавиатуры: меню, объекты, позиции, карточки, поиск, сметы. |
+| `bot/bot.mjs` | Навигация, позиции, подтверждение, сборка, доставка. |
+| `bot/main.mjs` | Точка входа: окружение, клиенты, опрос Telegram. |
+| `bot/run.mjs` | Запуск бота из командной строки. |
+| `objects.json` | Объекты и нормы по умолчанию. |
+| `extract_table.py` | Строки ведомости из PDF и фото: JSON на входе, JSON строк на выходе. |
 | `TZ-smeta.bat` | Лаунчер в корне репозитория. |
 
 ---
@@ -44,10 +44,10 @@
 ### Задача 1: Клиент Telegram и состояние чатов
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/telegram.mjs`
-- Создать: `.agents/smeta/bot/state.mjs`
-- Создать: `.agents/smeta/test/bot-telegram.test.mjs`
-- Создать: `.agents/smeta/test/bot-state.test.mjs`
+- Создать: `bot/telegram.mjs`
+- Создать: `bot/state.mjs`
+- Создать: `test/bot-telegram.test.mjs`
+- Создать: `test/bot-state.test.mjs`
 
 **Интерфейсы:**
 - Производит: `createTelegram({ token, baseUrl = 'https://api.telegram.org' })` → `{ getUpdates({ offset, timeout }), sendMessage({ chatId, text, replyMarkup, parseMode }), sendDocument({ chatId, bytes, fileName, caption, contentType }), answerCallbackQuery({ id }) }`.
@@ -55,7 +55,7 @@
 
 - [ ] **Шаг 1: Написать падающие тесты клиента Telegram**
 
-`.agents/smeta/test/bot-telegram.test.mjs`:
+`test/bot-telegram.test.mjs`:
 
 ```js
 // Клиент Bot API: опрос апдейтов, сообщение, документ, ответ на нажатие; отказ Telegram — ошибка.
@@ -123,7 +123,7 @@ test('отказ Telegram: ok не true — ошибка с описанием',
 
 - [ ] **Шаг 2: Написать падающие тесты состояния**
 
-`.agents/smeta/test/bot-state.test.mjs`:
+`test/bot-state.test.mjs`:
 
 ```js
 // Состояние чатов: объект, позиции и отсылка на последнюю сборку переживают перезапуск.
@@ -163,12 +163,12 @@ test('состояние: другой чат не видит чужих поз�
 
 - [ ] **Шаг 3: Прогнать тесты и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-telegram.test.mjs" ".agents/smeta/test/bot-state.test.mjs"`
+Выполнить: `node --test "test/bot-telegram.test.mjs" "test/bot-state.test.mjs"`
 Ожидается: `Cannot find module '.../bot/telegram.mjs'`.
 
 - [ ] **Шаг 4: Реализовать клиент Telegram**
 
-`.agents/smeta/bot/telegram.mjs`:
+`bot/telegram.mjs`:
 
 ```js
 // Клиент Telegram Bot API: опрос апдейтов, сообщения, документы, ответы на нажатия.
@@ -239,7 +239,7 @@ export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) 
 
 - [ ] **Шаг 5: Реализовать состояние чатов**
 
-`.agents/smeta/bot/state.mjs`:
+`bot/state.mjs`:
 
 ```js
 // Состояние чатов: объект, позиции и отсылка на последнюю сборку. Хранится в JSON-файле рядом с ботом.
@@ -280,13 +280,13 @@ export const createSessions = ({ path }) => {
 
 - [ ] **Шаг 6: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-telegram.test.mjs" ".agents/smeta/test/bot-state.test.mjs"`
+Выполнить: `node --test "test/bot-telegram.test.mjs" "test/bot-state.test.mjs"`
 Ожидается: 7 тестов, `fail 0`.
 
 - [ ] **Шаг 7: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot/telegram.mjs .agents/smeta/bot/state.mjs .agents/smeta/test/bot-telegram.test.mjs .agents/smeta/test/bot-state.test.mjs
+git add bot/telegram.mjs bot/state.mjs test/bot-telegram.test.mjs test/bot-state.test.mjs
 git commit -m "feat(smeta): клиент Telegram и состояние чатов бота смет"
 ```
 
@@ -295,10 +295,10 @@ git commit -m "feat(smeta): клиент Telegram и состояние чато
 ### Задача 2: Клавиатуры и разметка
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/keyboard.mjs`
-- Создать: `.agents/smeta/bot/format.mjs`
-- Создать: `.agents/smeta/test/bot-keyboard.test.mjs`
-- Создать: `.agents/smeta/test/bot-format.test.mjs`
+- Создать: `bot/keyboard.mjs`
+- Создать: `bot/format.mjs`
+- Создать: `test/bot-keyboard.test.mjs`
+- Создать: `test/bot-format.test.mjs`
 
 **Интерфейсы:**
 - Производит: `mainKeyboard()` → `{ keyboard, resize_keyboard: true, is_persistent: true }` с кнопками «🏢 Объект», «📋 Позиции», «🔍 Поиск», «🧮 Собрать смету», «📂 Сметы».
@@ -307,7 +307,7 @@ git commit -m "feat(smeta): клиент Telegram и состояние чато
 
 - [ ] **Шаг 1: Написать падающие тесты клавиатур**
 
-`.agents/smeta/test/bot-keyboard.test.mjs`:
+`test/bot-keyboard.test.mjs`:
 
 ```js
 // Клавиатуры бота смет: меню внизу, объекты, позиции, карточка позиции, поиск, сметы.
@@ -361,7 +361,7 @@ test('сметы: кнопки файлов и пересчёта', () => {
 
 - [ ] **Шаг 2: Написать падающие тесты разметки**
 
-`.agents/smeta/test/bot-format.test.mjs`:
+`test/bot-format.test.mjs`:
 
 ```js
 // Разметка карточек сметы для Telegram: экранирование, позиция, сводка.
@@ -399,12 +399,12 @@ test('сводка: перечисление позиций и итог', () => 
 
 - [ ] **Шаг 3: Прогнать тесты и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-keyboard.test.mjs" ".agents/smeta/test/bot-format.test.mjs"`
+Выполнить: `node --test "test/bot-keyboard.test.mjs" "test/bot-format.test.mjs"`
 Ожидается: `Cannot find module '.../bot/keyboard.mjs'`.
 
 - [ ] **Шаг 4: Реализовать клавиатуры**
 
-`.agents/smeta/bot/keyboard.mjs`:
+`bot/keyboard.mjs`:
 
 ```js
 // Клавиатуры бота смет: меню внизу чата, объекты, позиции, карточка позиции, поиск, сметы.
@@ -484,7 +484,7 @@ export const estimatesKeyboard = (estimates) => ({
 
 - [ ] **Шаг 5: Реализовать разметку**
 
-`.agents/smeta/bot/format.mjs`:
+`bot/format.mjs`:
 
 ```js
 // Разметка карточек сметы и сводок для Telegram: экранирование, числа, текст.
@@ -531,13 +531,13 @@ export const estimateSummary = (estimate) => [
 
 - [ ] **Шаг 6: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-keyboard.test.mjs" ".agents/smeta/test/bot-format.test.mjs"`
+Выполнить: `node --test "test/bot-keyboard.test.mjs" "test/bot-format.test.mjs"`
 Ожидается: 10 тестов, `fail 0`.
 
 - [ ] **Шаг 7: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot/keyboard.mjs .agents/smeta/bot/format.mjs .agents/smeta/test/bot-keyboard.test.mjs .agents/smeta/test/bot-format.test.mjs
+git add bot/keyboard.mjs bot/format.mjs test/bot-keyboard.test.mjs test/bot-format.test.mjs
 git commit -m "feat(smeta): клавиатуры и разметка бота смет"
 ```
 
@@ -546,9 +546,9 @@ git commit -m "feat(smeta): клавиатуры и разметка бота с
 ### Задача 3: Объекты и нормы
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/objects.mjs`
-- Создать: `.agents/smeta/bot/objects.json`
-- Создать: `.agents/smeta/test/bot-objects.test.mjs`
+- Создать: `bot/objects.mjs`
+- Создать: `objects.json`
+- Создать: `test/bot-objects.test.mjs`
 
 **Интерфейсы:**
 - Производит: `createObjects({ path })` → `{ list(), get(code), norms() }`; объект: `{ code, name, address, basis, customer, contractor, fileStem }`; нормы: `{ ohr_opr, plan_profit, vzis, winter, contingency }` — значения из наборов `norms.py`.
@@ -556,7 +556,7 @@ git commit -m "feat(smeta): клавиатуры и разметка бота с
 
 - [ ] **Шаг 1: Написать падающие тесты**
 
-`.agents/smeta/test/bot-objects.test.mjs`:
+`test/bot-objects.test.mjs`:
 
 ```js
 // Объекты и нормы: чтение конфигурации, поиск по коду, отказ по неизвестному коду.
@@ -605,12 +605,12 @@ test('нормы: переопределение неизвестного клю
 
 - [ ] **Шаг 2: Прогнать тест и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-objects.test.mjs"`
+Выполнить: `node --test "test/bot-objects.test.mjs"`
 Ожидается: `Cannot find module '.../bot/objects.mjs'`.
 
 - [ ] **Шаг 3: Реализовать модуль объектов**
 
-`.agents/smeta/bot/objects.mjs`:
+`bot/objects.mjs`:
 
 ```js
 // Объекты смет и нормы: чтение конфигурации бота. Значения норм — наборы из norms.py.
@@ -653,7 +653,7 @@ export const createObjects = ({ path }) => {
 
 - [ ] **Шаг 4: Создать конфигурацию объектов**
 
-`.agents/smeta/bot/objects.json`:
+`objects.json`:
 
 ```json
 {
@@ -680,13 +680,13 @@ export const createObjects = ({ path }) => {
 
 - [ ] **Шаг 5: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-objects.test.mjs"`
+Выполнить: `node --test "test/bot-objects.test.mjs"`
 Ожидается: 4 теста, `fail 0`.
 
 - [ ] **Шаг 6: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot/objects.mjs .agents/smeta/bot/objects.json .agents/smeta/test/bot-objects.test.mjs
+git add bot/objects.mjs objects.json test/bot-objects.test.mjs
 git commit -m "feat(smeta): объекты смет и нормы в конфигурации бота"
 ```
 
@@ -695,8 +695,8 @@ git commit -m "feat(smeta): объекты смет и нормы в конфи�
 ### Задача 4: Клиент MCP-сервера смет
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/mcp.mjs`
-- Создать: `.agents/smeta/test/bot-mcp.test.mjs`
+- Создать: `bot/mcp.mjs`
+- Создать: `test/bot-mcp.test.mjs`
 
 **Интерфейсы:**
 - Производит: `createMcp({ url, fetchImpl = fetch, timeoutMs = 120000 })` → `{ call(name, args), search(query), card(code), position(code, volume), stats(), health() }`.
@@ -705,7 +705,7 @@ git commit -m "feat(smeta): объекты смет и нормы в конфи�
 
 - [ ] **Шаг 1: Написать падающие тесты**
 
-`.agents/smeta/test/bot-mcp.test.mjs`:
+`test/bot-mcp.test.mjs`:
 
 ```js
 // Клиент MCP-сервера смет: вызов инструмента, разбор текстового содержимого, ошибка сервера.
@@ -764,12 +764,12 @@ test('сервер: ответ без текстового содержимог�
 
 - [ ] **Шаг 2: Прогнать тест и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-mcp.test.mjs"`
+Выполнить: `node --test "test/bot-mcp.test.mjs"`
 Ожидается: `Cannot find module '.../bot/mcp.mjs'`.
 
 - [ ] **Шаг 3: Реализовать клиент**
 
-`.agents/smeta/bot/mcp.mjs`:
+`bot/mcp.mjs`:
 
 ```js
 // Клиент MCP-сервера смет: JSON-RPC tools/call поверх streamable HTTP, как в smeta_client.py.
@@ -820,13 +820,13 @@ export const createMcp = ({ url, fetchImpl = fetch, timeoutMs = 120000 }) => {
 
 - [ ] **Шаг 4: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-mcp.test.mjs"`
+Выполнить: `node --test "test/bot-mcp.test.mjs"`
 Ожидается: 5 тестов, `fail 0`.
 
 - [ ] **Шаг 5: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot/mcp.mjs .agents/smeta/test/bot-mcp.test.mjs
+git add bot/mcp.mjs test/bot-mcp.test.mjs
 git commit -m "feat(smeta): клиент MCP-сервера смет"
 ```
 
@@ -835,8 +835,8 @@ git commit -m "feat(smeta): клиент MCP-сервера смет"
 ### Задача 5: Позиции, поиск и карточка расценки
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/bot.mjs`
-- Создать: `.agents/smeta/test/bot-run.test.mjs`
+- Создать: `bot/bot.mjs`
+- Создать: `test/bot-run.test.mjs`
 
 **Интерфейсы:**
 - Потребляет: `createTelegram` (задача 1), `createSessions` (задача 1), клавиатуры и разметка (задача 2), `createObjects` (задача 3), `createMcp` (задача 4).
@@ -845,7 +845,7 @@ git commit -m "feat(smeta): клиент MCP-сервера смет"
 
 - [ ] **Шаг 1: Написать падающие тесты бота**
 
-`.agents/smeta/test/bot-run.test.mjs`:
+`test/bot-run.test.mjs`:
 
 ```js
 // Бот смет: меню, выбор объекта, добавление позиции, поиск расценки, белый список чатов.
@@ -954,12 +954,12 @@ test('позиции: список показывает добавленные �
 
 - [ ] **Шаг 2: Прогнать тест и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-run.test.mjs"`
+Выполнить: `node --test "test/bot-run.test.mjs"`
 Ожидается: `Cannot find module '.../bot/bot.mjs'`.
 
 - [ ] **Шаг 3: Реализовать бота**
 
-`.agents/smeta/bot/bot.mjs`:
+`bot/bot.mjs`:
 
 ```js
 // Telegram-бот «Сметы»: меню, объект, позиции, поиск расценок и сборка сметы.
@@ -1070,13 +1070,13 @@ export const createBot = ({ telegram, mcp, objects, sessions, allowedChats }) =>
 
 - [ ] **Шаг 4: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-run.test.mjs"`
+Выполнить: `node --test "test/bot-run.test.mjs"`
 Ожидается: 8 тестов, `fail 0`.
 
 - [ ] **Шаг 5: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot/bot.mjs .agents/smeta/test/bot-run.test.mjs
+git add bot/bot.mjs test/bot-run.test.mjs
 git commit -m "feat(smeta): позиции сметы, поиск расценок и меню бота"
 ```
 
@@ -1085,18 +1085,18 @@ git commit -m "feat(smeta): позиции сметы, поиск расцено
 ### Задача 6: Сборка сметы и доставка файлов
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/estimate.mjs`
-- Создать: `.agents/smeta/test/bot-estimate.test.mjs`
-- Изменить: `.agents/smeta/bot/bot.mjs` — сборка книги и доставка сохранённых смет.
+- Создать: `bot/estimate.mjs`
+- Создать: `test/bot-estimate.test.mjs`
+- Изменить: `bot/bot.mjs` — сборка книги и доставка сохранённых смет.
 
 **Интерфейсы:**
 - Потребляет: `build_spec.py --name <имя> --out <путь> [--ohr|--profit|--vzis|--winter|--contingency <набор>] КОД=ОБЪЁМ…`; `build_estimate.py <spec.json> --out-dir <папка>`; книга пишется как `<file_stem>.xlsx` и `<file_stem>.pdf`.
-- Производит: `createEstimator({ root, python = 'python', run })` → `{ build({ name, positions, norms, object, outDir }) → { specPath, xlsxPath, pdfPath, spec }, list(outDir) → Array<{ id, title }>, read(path) → Buffer }`; `run(command, args, options)` — подменяемый исполнитель.
+- Производит: `createEstimator({ kitDir, python = 'python', run })` → `{ build({ name, positions, norms, object, outDir }) → { specPath, xlsxPath, pdfPath, spec }, list(outDir) → Array<{ id, title }>, read(path) → Buffer }`; `run(command, args, options)` — подменяемый исполнитель; `kitDir` — каталог каркаса смет (`SMETA_KIT_DIR`), из него берутся `build_spec.py` и `build_estimate.py`.
 - Бот дополняет `spec.object` реквизитами объекта из `objects.json` и записывает `spec.assumptions` о подтверждении объёмов.
 
 - [ ] **Шаг 1: Написать падающие тесты сборки**
 
-`.agents/smeta/test/bot-estimate.test.mjs`:
+`test/bot-estimate.test.mjs`:
 
 ```js
 // Сборка сметы: запуск скриптов каркаса, чтение файлов книги, список сохранённых смет.
@@ -1166,12 +1166,12 @@ test('сметы: список сохранённых сборок по ката
 
 - [ ] **Шаг 2: Прогнать тест и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-estimate.test.mjs"`
+Выполнить: `node --test "test/bot-estimate.test.mjs"`
 Ожидается: `Cannot find module '.../bot/estimate.mjs'`.
 
 - [ ] **Шаг 3: Реализовать сборщик**
 
-`.agents/smeta/bot/estimate.mjs`:
+`bot/estimate.mjs`:
 
 ```js
 // Сборка сметы: запуск скриптов каркаса build_spec.py и build_estimate.py.
@@ -1201,18 +1201,18 @@ const NORM_FLAGS = { ohr_opr: '--ohr', plan_profit: '--profit', vzis: '--vzis', 
  * @param {{root: string, python?: string, run?: Function}} options корень каркаса, интерпретатор и подменяемый исполнитель.
  * @returns {{build: Function, list: Function, read: Function}} сборка, список смет и чтение файла.
  */
-export const createEstimator = ({ root, python = 'python', run = spawnProcess }) => {
+export const createEstimator = ({ kitDir, python = 'python', run = spawnProcess }) => {
   const build = async ({ name, positions, norms, object, outDir }) => {
     mkdirSync(outDir, { recursive: true });
     const specPath = join(outDir, 'spec.json');
     const args = [
-      join(root, 'build_spec.py'),
+      join(kitDir, 'build_spec.py'),
       '--name', name,
       '--out', specPath,
       ...Object.entries(norms).flatMap(([key, value]) => (value ? [NORM_FLAGS[key], value] : [])),
       ...positions.map((position) => `${position.code}=${position.volume}`),
     ];
-    const spec = await run(python, args, { cwd: root });
+    const spec = await run(python, args, { cwd: kitDir });
     if (spec.code !== 0) throw new Error(spec.stderr.trim() || spec.stdout.trim() || `build_spec.py завершился с кодом ${spec.code}`);
     const document = JSON.parse(readFileSync(specPath, 'utf8'));
     document.object = {
@@ -1226,7 +1226,7 @@ export const createEstimator = ({ root, python = 'python', run = spawnProcess })
     };
     document.assumptions = [...(document.assumptions ?? []), 'Объёмы подтверждены пользователем в чате.'];
     writeFileSync(specPath, JSON.stringify(document, null, 2), 'utf8');
-    const book = await run(python, [join(root, 'build_estimate.py'), specPath, '--out-dir', outDir], { cwd: root });
+    const book = await run(python, [join(kitDir, 'build_estimate.py'), specPath, '--out-dir', outDir], { cwd: kitDir });
     if (book.code !== 0) throw new Error(book.stderr.trim() || book.stdout.trim() || `build_estimate.py завершился с кодом ${book.code}`);
     const stem = document.object.file_stem ?? 'смета';
     const xlsxPath = join(outDir, `${stem}.xlsx`);
@@ -1259,7 +1259,7 @@ export const createEstimator = ({ root, python = 'python', run = spawnProcess })
 
 - [ ] **Шаг 4: Дополнить бота сборкой и доставкой**
 
-В `.agents/smeta/bot/bot.mjs` добавить в конструктор параметры `estimator` и `outDirRoot` (корень каталога сборок, по умолчанию `join(ROOT, 'out')`), импорты `existsSync` и `join` из `node:fs` и `node:path`, а в `handleUpdate` — команды `build` и `f`:
+В `bot/bot.mjs` добавить в конструктор параметры `estimator` и `outDirRoot` (корень каталога сборок, по умолчанию `join(ROOT, 'out')`), импорты `existsSync` и `join` из `node:fs` и `node:path`, а в `handleUpdate` — команды `build` и `f`:
 
 ```js
   const buildEstimate = async (chatId) => {
@@ -1323,12 +1323,12 @@ export const createEstimator = ({ root, python = 'python', run = spawnProcess })
 
 - [ ] **Шаг 5: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-*.test.mjs"`
+Выполнить: `node --test "test/bot-*.test.mjs"`
 Ожидается: все тесты зелёные.
 
 - [ ] **Шаг 6: Добавить команду `/нормы` и отказ при сбое сервера**
 
-Команда переопределяет нормы на время чата: в `.agents/smeta/bot/bot.mjs` состояние чата получает поле `norms` (объект переопределений), а `buildEstimate` передаёт `objects.norms(session.norms ?? {})`.
+Команда переопределяет нормы на время чата: в `bot/bot.mjs` состояние чата получает поле `norms` (объект переопределений), а `buildEstimate` передаёт `objects.norms(session.norms ?? {})`.
 
 ```js
   const setNorms = async (chatId, text) => {
@@ -1370,7 +1370,7 @@ export const createEstimator = ({ root, python = 'python', run = spawnProcess })
 - [ ] **Шаг 7: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot/estimate.mjs .agents/smeta/bot/bot.mjs .agents/smeta/test/bot-estimate.test.mjs
+git add bot/estimate.mjs bot/bot.mjs test/bot-estimate.test.mjs
 git commit -m "feat(smeta): сборка сметы и доставка книги XLSX и PDF"
 ```
 
@@ -1379,11 +1379,11 @@ git commit -m "feat(smeta): сборка сметы и доставка книг
 ### Задача 7: Ведомость объёмов из фото или PDF
 
 **Файлы:**
-- Создать: `.agents/smeta/extract_table.py`
-- Создать: `.agents/smeta/bot/readings.mjs`
-- Создать: `.agents/smeta/bot/vision.mjs`
-- Создать: `.agents/smeta/test/bot-readings.test.mjs`
-- Изменить: `.agents/smeta/bot/bot.mjs` — приём ведомости, подтверждение строк, подбор расценки.
+- Создать: `extract_table.py`
+- Создать: `bot/readings.mjs`
+- Создать: `bot/vision.mjs`
+- Создать: `test/bot-readings.test.mjs`
+- Изменить: `bot/bot.mjs` — приём ведомости, подтверждение строк, подбор расценки.
 
 **Интерфейсы:**
 - Производит: `extract_table.py <путь> --json` — печатает JSON `{ rows: [{ title, volume, unit }] }`; PDF — `pymupdf.find_tables`, фото — PaddleOCR.
@@ -1393,7 +1393,7 @@ git commit -m "feat(smeta): сборка сметы и доставка книг
 
 - [ ] **Шаг 1: Написать падающие тесты чтения ведомости**
 
-`.agents/smeta/test/bot-readings.test.mjs`:
+`test/bot-readings.test.mjs`:
 
 ```js
 // Ведомость объёмов: разбор PDF и фото, запасной путь через vision-модель, отказ без строк.
@@ -1448,12 +1448,12 @@ test('vision: запрос уходит в OpenRouter с изображение�
 
 - [ ] **Шаг 2: Прогнать тест и убедиться в падении**
 
-Выполнить: `node --test ".agents/smeta/test/bot-readings.test.mjs"`
+Выполнить: `node --test "test/bot-readings.test.mjs"`
 Ожидается: `Cannot find module '.../bot/readings.mjs'`.
 
 - [ ] **Шаг 3: Реализовать распознаватель ведомости**
 
-`.agents/smeta/extract_table.py`:
+`extract_table.py`:
 
 ```python
 """Строки ведомости объёмов: PDF через табличную сетку, фото через PaddleOCR.
@@ -1526,7 +1526,7 @@ if __name__ == "__main__":
 
 - [ ] **Шаг 4: Реализовать клиент vision-модели и чтение ведомости**
 
-`.agents/smeta/bot/vision.mjs`:
+`bot/vision.mjs`:
 
 ```js
 // Клиент vision-модели через OpenRouter: изображение ведомости → строки.
@@ -1569,7 +1569,7 @@ export const createVision = ({ apiKey, model, fetchImpl = fetch }) => ({
 });
 ```
 
-`.agents/smeta/bot/readings.mjs`:
+`bot/readings.mjs`:
 
 ```js
 // Ведомость объёмов: разбор PDF и фото; при пустом разборе фото — запасной путь через vision-модель.
@@ -1594,12 +1594,12 @@ export const createReadings = ({ extractor, vision }) => ({
 
 - [ ] **Шаг 5: Прогнать тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-readings.test.mjs"`
+Выполнить: `node --test "test/bot-readings.test.mjs"`
 Ожидается: 5 тестов, `fail 0`.
 
 - [ ] **Шаг 6: Подключить распознаватель к точке входа**
 
-В `.agents/smeta/bot/readings.mjs` добавить `createExtractor({ root, python = 'python', run })`: файл ведомости записывается во временный каталог, `extract_table.py` запускается с `--json`, строки читаются из stdout.
+В `bot/readings.mjs` добавить `createExtractor({ root, python = 'python', run })`: файл ведомости записывается во временный каталог, `extract_table.py` запускается с `--json`, строки читаются из stdout.
 
 ```js
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -1612,12 +1612,12 @@ import { spawn } from 'node:child_process';
  * @param {{root: string, python?: string, run?: Function}} options корень каркаса, интерпретатор и подменяемый исполнитель.
  * @returns {Function} функция (bytes, kind) → строки ведомости.
  */
-export const createExtractor = ({ root, python = 'python', run = spawn }) => async (bytes, kind) => {
+export const createExtractor = ({ dir, python = 'python', run = spawn }) => async (bytes, kind) => {
   const dir = mkdtempSync(join(tmpdir(), 'smeta-bot-vedomost-'));
   const path = join(dir, kind === 'pdf' ? 'ведомость.pdf' : 'ведомость.png');
   writeFileSync(path, bytes);
   const result = await new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(python, [join(root, 'extract_table.py'), path, '--json'], { cwd: root, windowsHide: true });
+    const child = spawn(python, [join(dir, 'extract_table.py'), path, '--json'], { cwd: dir, windowsHide: true });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');
@@ -1633,18 +1633,18 @@ export const createExtractor = ({ root, python = 'python', run = spawn }) => asy
 };
 ```
 
-В `.agents/smeta/bot/main.mjs` распознаватель подключается вместо заглушки:
+В `bot/main.mjs` распознаватель подключается вместо заглушки:
 
 ```js
     readings: createReadings({
-      extractor: createExtractor({ root: ROOT }),
+      extractor: createExtractor({ dir: ROOT }),
       vision: env.OPENROUTER_API_KEY ? createVision({ apiKey: env.OPENROUTER_API_KEY, model: env.SMETA_VISION_MODEL ?? 'google/gemini-2.5-flash' }) : null,
     }),
 ```
 
 - [ ] **Шаг 7: Подключить ведомость к боту**
 
-В `.agents/smeta/bot/bot.mjs` добавить параметр `readings`; в `handleUpdate` для `update.message.photo` и `update.message.document` — приём файла, разбор и черновик строк:
+В `bot/bot.mjs` добавить параметр `readings`; в `handleUpdate` для `update.message.photo` и `update.message.document` — приём файла, разбор и черновик строк:
 
 ```js
   const showDraft = async (chatId, rows) => {
@@ -1678,8 +1678,8 @@ export const createExtractor = ({ root, python = 'python', run = spawn }) => asy
 - [ ] **Шаг 8: Прогнать все тесты и закоммитить**
 
 ```bash
-node --test ".agents/smeta/test/bot-*.test.mjs"
-git add .agents/smeta/extract_table.py .agents/smeta/bot/readings.mjs .agents/smeta/bot/vision.mjs .agents/smeta/bot/bot.mjs .agents/smeta/test/bot-readings.test.mjs
+node --test "test/bot-*.test.mjs"
+git add extract_table.py bot/readings.mjs bot/vision.mjs bot/bot.mjs test/bot-readings.test.mjs
 git commit -m "feat(smeta): разбор ведомости объёмов из фото или PDF"
 ```
 
@@ -1688,18 +1688,18 @@ git commit -m "feat(smeta): разбор ведомости объёмов из 
 ### Задача 8: Точка входа, лаунчер, документация и приёмка
 
 **Файлы:**
-- Создать: `.agents/smeta/bot/main.mjs`
-- Создать: `.agents/smeta/bot/run.mjs`
-- Создать: `.agents/smeta/bot/README.md`
+- Создать: `bot/main.mjs`
+- Создать: `bot/run.mjs`
+- Создать: `bot/README.md`
 - Создать: `TZ-smeta.bat`
-- Изменить: `.agents/smeta/README.md` — раздел о боте.
+- Изменить: `README.md` — раздел о боте.
 
 **Интерфейсы:**
 - Производит: `main({ env })` — читает `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHATS`, `SMETA_SERVER_URL`, `SMETA_VISION_MODEL`, `OPENROUTER_API_KEY`, `SMETA_STATE_PATH`, `SMETA_OUT_DIR`; при отсутствии токена или пустом белом списке бросает ошибку.
 
 - [ ] **Шаг 1: Написать падающий тест точки входа**
 
-`.agents/smeta/test/bot-main.test.mjs`:
+`test/bot-main.test.mjs`:
 
 ```js
 // Точка входа: без токена и без белого списка бот не запускается.
@@ -1718,7 +1718,7 @@ test('вход: пустой белый список — отказ', async () =
 
 - [ ] **Шаг 2: Реализовать точку входа**
 
-`.agents/smeta/bot/main.mjs`:
+`bot/main.mjs`:
 
 ```js
 // Точка входа бота смет: окружение, клиенты и опрос Telegram.
@@ -1732,7 +1732,10 @@ import { createSessions } from './state.mjs';
 import { createTelegram } from './telegram.mjs';
 import { createVision } from './vision.mjs';
 
-const ROOT = resolve(import.meta.dirname, '..', '..');
+const ROOT = resolve(import.meta.dirname, '..');
+
+/** Каталог каркаса смет: скрипты сборки спецификации и книги. */
+const KIT_DIR = process.env.SMETA_KIT_DIR ?? '';
 
 /**
  * Точка входа бота смет.
@@ -1750,7 +1753,7 @@ export const main = async ({ env }) => {
     mcp: createMcp({ url: env.SMETA_SERVER_URL ?? 'https://smeta.dev-bim.com/mcp' }),
     objects: createObjects({ path: resolve(ROOT, 'bot', 'objects.json') }),
     sessions: createSessions({ path: resolve(ROOT, env.SMETA_STATE_PATH ?? 'bot/state.json') }),
-    estimator: createEstimator({ root: ROOT }),
+    estimator: createEstimator({ kitDir: env.SMETA_KIT_DIR ?? KIT_DIR }),
     readings: createReadings({
       extractor: async (bytes, kind) => [],
       vision: env.OPENROUTER_API_KEY ? createVision({ apiKey: env.OPENROUTER_API_KEY, model: env.SMETA_VISION_MODEL ?? 'google/gemini-2.5-flash' }) : null,
@@ -1772,7 +1775,7 @@ export const main = async ({ env }) => {
 
 - [ ] **Шаг 3: Создать `run.mjs` и лаунчер**
 
-`.agents/smeta/bot/run.mjs`:
+`bot/run.mjs`:
 
 ```js
 // Запуск бота смет из командной строки.
@@ -1785,11 +1788,11 @@ await main({ env: process.env });
 
 - [ ] **Шаг 4: Написать README бота и дополнить README каркаса**
 
-`.agents/smeta/bot/README.md`: назначение, модули, переменные окружения, команды запуска, тесты. В `.agents/smeta/README.md` добавить раздел «Бот в Telegram» со ссылкой на README бота и перечень команд чата.
+`README.md` проекта: назначение, модули, переменные окружения, команды запуска, тесты, каталоги сборок.
 
 - [ ] **Шаг 5: Прогнать все тесты и убедиться в зелени**
 
-Выполнить: `node --test ".agents/smeta/test/bot-*.test.mjs"`
+Выполнить: `node --test "test/bot-*.test.mjs"`
 Ожидается: все тесты зелёные.
 
 - [ ] **Шаг 6: Провести живую приёмку**
@@ -1804,7 +1807,7 @@ await main({ env: process.env });
 - [ ] **Шаг 7: Закоммитить**
 
 ```bash
-git add .agents/smeta/bot .agents/smeta/README.md .agents/smeta/test TZ-smeta.bat
+git add bot test extract_table.py objects.json README.md TZ-smeta.bat .env.example .gitignore
 git commit -m "feat(smeta): точка входа, лаунчер и документация бота смет"
 ```
 
