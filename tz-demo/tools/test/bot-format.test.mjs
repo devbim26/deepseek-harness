@@ -1,7 +1,7 @@
 // Разметка отчёта и сводки для Telegram: экранирование, markdown, усечение, вердикты, вложения.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { escapeHtml, renderReport, reportHtml, summaryHtml } from '../bot/format.mjs';
+import { escapeHtml, infoCard, renderReport, reportHtml, statusIcon, statusLabel, summaryHtml } from '../bot/format.mjs';
 
 test('экранирование: спецсимволы HTML становятся текстом', () => {
   assert.equal(escapeHtml('a < b & c > d'), 'a &lt; b &amp; c &gt; d');
@@ -26,6 +26,23 @@ test('отчёт: вердикт получает эмодзи по смыслу
 
 test('отчёт: знак ставится к вердикту и после идентификатора записи', () => {
   assert.equal(renderReport('ТЗ5-0001\nсоответствует\nтекст').html, 'ТЗ5-0001\n✅ соответствует\nтекст');
+});
+
+test('статус проверки: цветные иконки и подпись для карточки', () => {
+  assert.equal(statusIcon(''), '⚪');
+  assert.equal(statusIcon('соответствует'), '✅');
+  assert.equal(statusIcon('соответствует частично'), '🟡');
+  assert.equal(statusIcon('частично'), '🟡');
+  assert.equal(statusIcon('отклонение'), '🟠');
+  assert.equal(statusIcon('не соответствует'), '🔴');
+  assert.equal(statusIcon('не проверено'), '⚪');
+  assert.equal(statusLabel('соответствует'), '✅ соответствует');
+  assert.equal(statusLabel('соответствует частично'), '🟡 соответствует частично');
+  assert.equal(statusLabel('частично'), '🟡 частично');
+  assert.equal(statusLabel('не соответствует'), '🔴 не соответствует');
+  assert.equal(statusLabel('отклонение'), '🟠 отклонение');
+  assert.equal(statusLabel('не проверено'), '⚪ не проверено');
+  assert.equal(statusLabel(''), '');
 });
 
 test('отчёт: без вердикта знак не добавляется', () => {
@@ -155,6 +172,19 @@ test('отчёт renderReport: ссылка на файл вложения ух�
   const { html, media } = renderReport('[ведомость](D:/store/attachments/v1/objects/ab/ef)');
   assert.equal(html, '');
   assert.deepEqual(media, [{ path: 'D:/store/attachments/v1/objects/ab/ef', alt: 'ведомость', kind: 'file' }]);
+});
+
+test('карточка Info: текст проверки, требование, описание и источник', () => {
+  const html = infoCard({
+    id: 'ТЗ5-0001', short: 'Основание <для проверки>', quote: 'Решение № 1833', rule: 'в составе проекта есть(основание)', section: '1.1', page: 6,
+  }, { short: 'Раздел 1' });
+  assert.match(html, /Текст проверки/);
+  assert.match(html, /Основание &lt;для проверки&gt;/);
+  assert.match(html, /Требование ТЗ/);
+  assert.match(html, /Решение № 1833/);
+  assert.match(html, /Описание \(правило проверки\)/);
+  assert.match(html, /в составе проекта есть\(основание\)/);
+  assert.match(html, /Раздел 1 · п\. 1\.1 · стр\. 6/);
 });
 
 test('отчёт renderReport: внешняя картинка остаётся ссылкой и не скачивается', () => {

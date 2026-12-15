@@ -8,8 +8,8 @@ const PART = { id: 'R3-1', name: 'Глава 1. Архитектурные ре�
 ] };
 
 test('меню: постоянная клавиатура с домом, проверками и стартом', () => {
-  const keyboard = mainKeyboard();
-  assert.deepEqual(keyboard.keyboard.map((row) => row.map((button) => button.text)), [['🏠 Дом', '📋 Проверки'], ['▶️ Старт']]);
+  const keyboard = mainKeyboard(863);
+  assert.deepEqual(keyboard.keyboard.map((row) => row.map((button) => button.text)), [['🏠 Дом', '📋 Проверки (863)'], ['▶️ Старт']]);
   assert.equal(keyboard.resize_keyboard, true);
   assert.equal(keyboard.is_persistent, true);
 });
@@ -28,34 +28,76 @@ test('части: кнопка на каждую часть с полным на
   assert.equal(callbackOf(button), 'l:R3-1|0');
 });
 
-test('разделы: страница из восьми разделов и переход по страницам', () => {
+test('разделы: все разделы раскрыты вниз без переключения страниц', () => {
   const part = { id: 'R1', short: 'Раздел 1', sections: Array.from({ length: 10 }, (unused, index) => ({ key: `R1|1.${index + 1}`, title: `Раздел 1.${index + 1}`, records: [] })) };
-  const first = sectionsKeyboard(part, 0).inline_keyboard.flat();
-  assert.equal(first.filter((button) => callbackOf(button).startsWith('s:')).length, 8);
-  assert.ok(first.some((button) => callbackOf(button) === 's:R1|1.1|0'));
-  const second = sectionsKeyboard(part, 1).inline_keyboard.flat();
-  assert.ok(second.some((button) => callbackOf(button) === 's:R1|1.9|0'));
+  const buttons = sectionsKeyboard(part).inline_keyboard.flat();
+  assert.equal(buttons.filter((button) => callbackOf(button).startsWith('s:')).length, 10);
+  assert.ok(buttons.some((button) => callbackOf(button) === 's:R1|1.1|0'));
+  assert.ok(buttons.some((button) => callbackOf(button) === 's:R1|1.10|0'));
+  assert.equal(buttons.at(-1).text, '◀ Назад');
+  assert.equal(callbackOf(buttons.at(-1)), 'menu');
 });
 
-test('записи: кнопка записи на всю ширину, отчёт — отдельной строкой', () => {
+test('записи: одна строка на проверку с иконкой статуса и открытием карточки', () => {
   const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
     { id: 'ТЗ5-0455', short: 'Кондиционеры' },
     { id: 'ТЗ5-0456', short: 'Вентиляция' },
   ] };
-  const keyboard = recordsKeyboard(section, ['ТЗ5-0455'], 0);
-  const buttons = keyboard.inline_keyboard.flat();
-  assert.equal(buttons[0].text, '☑ ТЗ5-0455 · Кондиционеры');
-  assert.equal(callbackOf(buttons[0]), 'm:ТЗ5-0455|0|R3-1|1.3.10');
-  assert.equal(buttons[1].text, '☐ ТЗ5-0456 · Вентиляция');
+  const keyboard = recordsKeyboard(section, ['ТЗ5-0455']);
+  assert.equal(keyboard.inline_keyboard.length, 3);
+  const first = keyboard.inline_keyboard[0][0];
+  assert.equal(first.text, '⚪ Кондиционеры');
+  assert.ok(!first.text.includes('ТЗ5-0455'));
+  assert.equal(callbackOf(first), 'r:ТЗ5-0455|0|R3-1|1.3.10');
+  const second = keyboard.inline_keyboard[1][0];
+  assert.equal(second.text, '⚪ Вентиляция');
+  assert.equal(callbackOf(second), 'r:ТЗ5-0456|0|R3-1|1.3.10');
+  const actions = keyboard.inline_keyboard[2].map((item) => item.text);
+  assert.ok(actions.includes('▶️ Запустить (1)'));
+  assert.ok(actions.includes('🗑 Очистить'));
+  assert.ok(actions.includes('◀ Назад'));
+  assert.ok(!keyboard.inline_keyboard.flat().some((item) => callbackOf(item).startsWith('i:')));
 });
 
-test('записи: наличие отчёта видно отдельной кнопкой с датой', () => {
-  const section = { key: 'R3-1|1.3.10', title: 'x', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] };
-  const reports = new Map([['ТЗ5-0455', { run: { date: '05.12.2026' } }]]);
-  const buttons = recordsKeyboard(section, [], 0, reports).inline_keyboard.flat();
-  assert.equal(buttons[0].text, '☐ ТЗ5-0455 · Кондиционеры');
-  assert.equal(buttons[1].text, '📄 Отчёт · 05.12.2026');
-  assert.equal(callbackOf(buttons[1]), 'r:ТЗ5-0455|0|R3-1|1.3.10');
+test('записи: иконка статуса по результату проверки', () => {
+  const section = { key: 'R3-1|1.3.10', title: 'x', records: [
+    { id: 'ТЗ5-0455', short: 'Ок' },
+    { id: 'ТЗ5-0456', short: 'Частично' },
+    { id: 'ТЗ5-0457', short: 'Отклонение' },
+    { id: 'ТЗ5-0458', short: 'Не соответствует' },
+    { id: 'ТЗ5-0459', short: 'Не проверено' },
+  ] };
+  const reports = new Map([
+    ['ТЗ5-0455', { check: { status: 'соответствует' } }],
+    ['ТЗ5-0456', { check: { status: 'соответствует частично' } }],
+    ['ТЗ5-0457', { check: { status: 'отклонение' } }],
+    ['ТЗ5-0458', { check: { status: 'не соответствует' } }],
+    ['ТЗ5-0459', { check: { status: 'не проверено' } }],
+  ]);
+  const labels = recordsKeyboard(section, [], reports).inline_keyboard.slice(0, 5).map((row) => row[0].text);
+  assert.deepEqual(labels, ['✅ Ок', '🟡 Частично', '🟠 Отклонение', '🔴 Не соответствует', '⚪ Не проверено']);
+});
+
+test('записи: краткий отчёт последней проверки в подписи для подсказки', () => {
+  const section = { key: 'R3-1|1.3.10', title: 'x', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры', rule: 'правило' }] };
+  const reports = new Map([
+    ['ТЗ5-0455', { check: { status: 'не соответствует', summary: 'Вывод: занижено сечение.' } }],
+  ]);
+  const button = recordsKeyboard(section, [], reports).inline_keyboard[0][0];
+  assert.equal(button.text, '🔴 Кондиционеры · Описание: правило · Краткий отчёт: Вывод: занижено сечение.');
+});
+
+test('карточка: отчёт проверки NW — кнопка «Отчёт»', () => {
+  const entry = {
+    run: { date: '15.12.2026' },
+    check: { status: 'соответствует частично', summary: 'Факт: стяжка 40 мм' },
+    documents: { report: 'ТЗ5-0455 — 7.3.pdf' },
+    files: { report: true },
+    times: { report: '15.12.2026 15:31' },
+  };
+  const card = reportCardKeyboard({ recordId: 'ТЗ5-0455', entry, partId: 'R3-1', number: '1.3.10', page: 0, marked: false }).inline_keyboard.flat();
+  assert.ok(card.some((button) => button.text === '📄 Отчёт' && callbackOf(button) === 'd:ТЗ5-0455|0|R3-1|1.3.10|report'));
+  assert.ok(card.some((button) => button.text === '▶️ Запустить' && callbackOf(button) === 'q:ТЗ5-0455'));
 });
 
 test('карточка: PDF, запуск, отметка и возврат к списку', () => {
@@ -65,6 +107,7 @@ test('карточка: PDF, запуск, отметка и возврат к �
   assert.ok(buttons.some((button) => button.text === '📄 Протокол' && callbackOf(button) === 'd:ТЗ5-0455|0|R3-1|1.3.10|protocol'));
   assert.ok(buttons.some((button) => button.text === '📄 Приложение' && callbackOf(button) === 'd:ТЗ5-0455|0|R3-1|1.3.10|appendix'));
   assert.ok(buttons.some((button) => button.text === '▶️ Запустить' && callbackOf(button) === 'q:ТЗ5-0455'));
+  assert.ok(buttons.some((button) => button.text === 'ℹ️ Info' && callbackOf(button) === 'i:ТЗ5-0455|0|R3-1|1.3.10'));
   assert.ok(buttons.some((button) => button.text === '☐ Отметить' && callbackOf(button) === 't:ТЗ5-0455|0|R3-1|1.3.10'));
   assert.ok(buttons.some((button) => button.text === '◀ Назад' && callbackOf(button) === 's:R3-1|1.3.10|0'));
 });
@@ -76,19 +119,18 @@ test('карточка без отчёта: PDF нет, отметка меня�
   assert.ok(buttons.some((button) => button.text === '☑ Снять отметку'));
 });
 
-test('записи: длинная формулировка усекается на кнопке', () => {
+test('записи: подпись содержит весь текст Info для всплывающей подсказки', () => {
   const section = { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [
-    { id: 'ТЗ5-0455', short: 'а'.repeat(100) },
+    { id: 'ТЗ5-0455', short: 'Кондиционеры', quote: 'Требование длинное', rule: 'правило проверки' },
   ] };
-  const button = recordsKeyboard(section, [], 0).inline_keyboard.flat()[0];
-  const short = button.text.slice(button.text.indexOf(' · ') + 3);
-  assert.ok(Array.from(short).length <= 61, String(Array.from(short).length));
-  assert.ok(short.endsWith('…'), short);
+  const button = recordsKeyboard(section, []).inline_keyboard.flat()[0];
+  assert.equal(button.text, '⚪ Кондиционеры · Требование ТЗ: «Требование длинное» · Описание: правило проверки');
+  assert.equal(callbackOf(button), 'r:ТЗ5-0455|0|R3-1|1.3.10');
 });
 
 test('адрес кнопки короче 64 байт', () => {
   const section = { key: 'R3-1|1.3.10', title: 'x', records: [{ id: 'ТЗ5-0455', short: 'y' }] };
-  for (const button of recordsKeyboard(section, [], 0).inline_keyboard.flat()) {
+  for (const button of recordsKeyboard(section, []).inline_keyboard.flat()) {
     assert.ok(Buffer.byteLength(callbackOf(button), 'utf8') <= 64, callbackOf(button));
   }
 });

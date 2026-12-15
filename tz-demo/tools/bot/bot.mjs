@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { findRecord } from './tree.mjs';
 import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
 import {
-  mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard,
+  mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard, infoKeyboard,
 } from './keyboard.mjs';
-import { renderReport, reportCard, summaryHtml } from './format.mjs';
-import { indexRuns, readRuns } from './runs.mjs';
+import { renderReport, reportCard, summaryHtml, infoCard } from './format.mjs';
+import { indexRuns, readNwRuns, readRuns } from './runs.mjs';
 
 /**
  * Разбор адреса кнопки: команда до «:», аргументы через «|».
@@ -110,7 +110,7 @@ const chunksOf = (text) => {
  * @param {object} options клиенты, дерево, дома, состояние, агент и белый список чатов.
  * @returns {object} обработчики апдейтов и опрос заданий.
  */
-export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats, runsDir, botUsername = '', joinLogChatId = '' }) => {
+export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats, runsDir, nwHistory, botUsername = '', joinLogChatId = '' }) => {
   const active = new Map();
   const missing = new Map();
   const rows = new Map();
@@ -154,7 +154,12 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   };
 
   // История проверок читается из прогонов заново при каждом показе: новые прогоны видны без перезапуска.
-  const reportsOf = () => (runsDir ? indexRuns(readRuns(runsDir)) : new Map());
+  const reportsOf = () => {
+    const runs = [];
+    if (runsDir) runs.push(...readRuns(runsDir));
+    if (nwHistory) runs.push(...readNwRuns(nwHistory));
+    return indexRuns(runs);
+  };
 
   const chatOf = (update) => update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
   const sectionOf = (key) => {
@@ -174,8 +179,12 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   };
 
   // Меню внизу чата: постоянная клавиатура с домом, проверками и запуском отмеченных.
+  const checksTotal = tree.parts.reduce(
+    (total, part) => total + part.sections.reduce((sum, section) => sum + section.records.length, 0),
+    0,
+  );
   const showMenu = async (chatId) => {
-    await reply(chatId, 'Проверки NW', mainKeyboard());
+    await reply(chatId, 'Проверки NW', mainKeyboard(checksTotal));
   };
 
   // Приглашение: многоразовый код для входа по ссылке t.me/<бот>?start=<код>; приглашать может любой с доступом.
@@ -199,17 +208,17 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     await reply(chatId, 'Выберите раздел ТЗ', partsKeyboard(tree.parts));
   };
 
-  const showSections = async (chatId, partId, page) => {
+  const showSections = async (chatId, partId) => {
     const part = tree.parts.find((item) => item.id === partId);
     if (!part) return;
-    await reply(chatId, `${part.short} · ${part.name}`, sectionsKeyboard(part, Number(page ?? 0)));
+    await reply(chatId, `${part.short} · ${part.name}`, sectionsKeyboard(part));
   };
 
-  const showRecords = async (chatId, key, page) => {
+  const showRecords = async (chatId, key) => {
     const section = sectionOf(key);
     if (!section) return;
     const session = sessions.get(chatId);
-    await reply(chatId, `${section.title} · ${section.records.length} проверок`, recordsKeyboard(section, session.marked, Number(page ?? 0), reportsOf()));
+    await reply(chatId, `${section.title} · ${section.records.length} проверок`, recordsKeyboard(section, session.marked, reportsOf()));
   };
 
   // Карточка записи: последняя проверка из истории прогонов, PDF, запуск и отметка.
@@ -225,9 +234,17 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     );
   };
 
-  const DOC_LABELS = { protocol: 'Протокол', appendix: 'Приложение' };
+  // Карточка Info: формулировка проверки, требование ТЗ, описание (правило) и источник.
+  const showInfo = async (chatId, recordId, page, partId, number) => {
+    const record = findRecord(tree, recordId);
+    if (!record) return;
+    const part = tree.parts.find((item) => item.id === partId) ?? tree.parts.find((item) => item.id === record.part);
+    await reply(chatId, infoCard(record, part), infoKeyboard({ partId: partId ?? record.part, number, page }), 'HTML');
+  };
 
-  // PDF прогона отдаётся из каталога runs: файл проверки, а не отчёт агента из демо.
+  const DOC_LABELS = { report: 'Отчёт', protocol: 'Протокол', appendix: 'Приложение' };
+
+  // PDF прогона отдаётся из каталога runs или из опубликованных отчётов NW: файл проверки, а не отчёт агента из демо.
   const sendRunDocument = async (chatId, recordId, kind) => {
     const entry = reportsOf().get(recordId);
     const name = entry?.documents?.[kind];
@@ -235,7 +252,12 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       await notify(chatId, `${recordId}: PDF не найден`);
       return;
     }
-    const bytes = readFileSync(join(runsDir, entry.directory, name));
+    const path = entry.paths?.[kind] ?? (runsDir && entry.directory ? join(runsDir, entry.directory, name) : '');
+    if (!path) {
+      await notify(chatId, `${recordId}: PDF не найден`);
+      return;
+    }
+    const bytes = readFileSync(path);
     await telegram.sendDocument({
       chatId,
       bytes,
@@ -255,7 +277,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
 
   const toggle = async (chatId, recordId, page, key) => {
     flipMark(chatId, recordId);
-    await showRecords(chatId, key, page);
+    await showRecords(chatId, key);
   };
 
   const toggleAndReport = async (chatId, recordId, page, partId, number) => {
@@ -462,7 +484,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       // Подписи кнопок нижней клавиатуры приходят текстом и ведут в те же обработчики, что команды.
       if (text === '/start' || text.startsWith('/start ') || text === '/menu') await showMenu(chatId);
       else if (text === '🏠 Дом' || text === '/house') await showHouses(chatId);
-      else if (text === '📋 Проверки' || text === '/checks') await showParts(chatId);
+      else if (text === '📋 Проверки' || text.startsWith('📋 Проверки (') || text === '/checks') await showParts(chatId);
       else if (text === '▶️ Старт' || text === '/run') await start(chatId);
       else if (text === '/invite' || text === '/пригласить') await showInvite(chatId, update.message.from?.username ?? '');
       else await reply(chatId, 'Не понимаю команду. Выберите пункт меню.');
@@ -476,11 +498,12 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       else if (command === 'h') {
         sessions.patch(chatId, { quarter: args[0] ?? '', house: args[1] ?? '' });
         await showMenu(chatId);
-      } else if (command === 'l') await showSections(chatId, args[0], Number(args[1] ?? 0));
-      else if (command === 's') await showRecords(chatId, `${args[0]}|${args[1]}`, Number(args[2] ?? 0));
+      } else if (command === 'l') await showSections(chatId, args[0]);
+      else if (command === 's') await showRecords(chatId, `${args[0]}|${args[1]}`);
       else if (command === 'm') await toggle(chatId, args[0], Number(args[1] ?? 0), `${args[2]}|${args[3]}`);
       else if (command === 'run') await start(chatId);
       else if (command === 'r') await showReport(chatId, args[0], Number(args[1] ?? 0), args[2], args[3]);
+      else if (command === 'i') await showInfo(chatId, args[0], Number(args[1] ?? 0), args[2], args[3]);
       else if (command === 'd') await sendRunDocument(chatId, args[0], args[4]);
       else if (command === 'q') await start(chatId, args[0]);
       else if (command === 't') await toggleAndReport(chatId, args[0], Number(args[1] ?? 0), args[2], args[3]);

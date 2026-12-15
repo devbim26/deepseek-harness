@@ -1,24 +1,55 @@
-// Клавиатуры бота: меню, дома, части, разделы и записи с чекбоксами.
+// Клавиатуры бота: меню, дома, части, разделы и записи с иконками статуса.
 // Адрес кнопки короткий и разбираемый: команда, «|», аргументы.
-
-/** Сколько записей или разделов помещается на страницу. */
-const PAGE_SIZE = 8;
-
-/** Предел формулировки записи на кнопке: длинная подпись не помещается в кнопку Telegram. */
-const SHORT_LIMIT = 60;
+import { statusIcon } from './format.mjs';
 
 /** Кнопка с адресом. */
 const button = (text, data) => ({ text, ...(data ? { callback_data: data } : {}) });
 
+/** Предел краткого отчёта в подписи кнопки. */
+const SUMMARY_LIMIT = 300;
+
 /**
- * Подпись записи на кнопке: формулировка усекается до предела с многоточием.
- * @param {string} text формулировка записи.
- * @returns {string} подпись не длиннее предела.
+ * Краткий отчёт последней проверки для всплывающей подсказки: ответ NW или поля проверки демо-прогона.
+ * @param {object | undefined} entry последняя проверка из истории прогонов.
+ * @returns {string} краткий текст или пустая строка.
  */
-const shortOf = (text) => {
-  const chars = Array.from(String(text ?? ''));
-  return chars.length > SHORT_LIMIT ? `${chars.slice(0, SHORT_LIMIT).join('')}…` : chars.join('');
+const shortReport = (entry) => {
+  const check = entry?.check;
+  if (!check) return '';
+  const source = typeof check.summary === 'string' && check.summary.trim()
+    ? check.summary.trim()
+    : [
+      check.found ? `Найдено: ${check.found}` : '',
+      check.conclusion ? `Вывод: ${check.conclusion}` : '',
+    ].filter(Boolean).join(' · ');
+  const chars = Array.from(source);
+  return chars.length > SUMMARY_LIMIT ? `${chars.slice(0, SUMMARY_LIMIT - 1).join('')}…` : source;
 };
+
+/**
+ * Подпись записи на кнопке: текст проверки, весь текст Info и краткий отчёт последней проверки.
+ * На узком экране клиент обрезает подпись, начиная с текста проверки, а в Telegram Desktop
+ * при наведении мыши показывает её целиком во всплывающей подсказке.
+ * @param {object} record запись реестра.
+ * @param {object | undefined} entry последняя проверка из истории прогонов.
+ * @returns {string} подпись кнопки.
+ */
+const recordLabel = (record, entry) => {
+  const summary = shortReport(entry);
+  return [
+    record.short,
+    ...(record.quote ? [`Требование ТЗ: «${record.quote}»`] : []),
+    ...(record.rule ? [`Описание: ${record.rule}`] : []),
+    ...(summary ? [`Краткий отчёт: ${summary}`] : []),
+  ].join(' · ');
+};
+
+/** Виды PDF прогона: отчёт проверки NW и документы демо-прогона, в порядке показа кнопок. */
+const DOCUMENT_KINDS = [
+  { kind: 'report', label: '📄 Отчёт' },
+  { kind: 'protocol', label: '📄 Протокол' },
+  { kind: 'appendix', label: '📄 Приложение' },
+];
 
 /**
  * Адрес кнопки — значение `callback_data`.
@@ -27,16 +58,15 @@ const shortOf = (text) => {
  */
 export const callbackOf = (item) => item.callback_data ?? '';
 
-/** Число страниц списка. */
-const pagesOf = (items) => Math.max(1, Math.ceil(items.length / PAGE_SIZE));
 
 /**
  * Постоянная клавиатура внизу чата: меню и запуск отмеченных проверок.
  * Нажатия приходят текстом, поэтому подписи кнопок совпадают с командами бота.
+ * @param {number} checks число проверок в реестре для подписи кнопки «Проверки».
  * @returns {object} клавиатура.
  */
-export const mainKeyboard = () => ({
-  keyboard: [[{ text: '🏠 Дом' }, { text: '📋 Проверки' }], [{ text: '▶️ Старт' }]],
+export const mainKeyboard = (checks = 0) => ({
+  keyboard: [[{ text: '🏠 Дом' }, { text: `📋 Проверки (${checks})` }], [{ text: '▶️ Старт' }]],
   resize_keyboard: true,
   is_persistent: true,
 });
@@ -60,50 +90,33 @@ export const partsKeyboard = (parts) => ({
 });
 
 /**
- * Клавиатура разделов части с постраничным просмотром.
+ * Клавиатура разделов части: все разделы раскрыты вниз без переключения страниц.
  * @param {object} part часть ревизии.
- * @param {number} page номер страницы с нуля.
  * @returns {object} клавиатура.
  */
-export const sectionsKeyboard = (part, page) => {
-  const pages = pagesOf(part.sections);
-  const current = Math.min(Math.max(0, page), pages - 1);
-  const slice = part.sections.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
-  const rows = slice.map((section) => [button(section.title, `s:${section.key}|0`)]);
-  if (pages > 1) {
-    const nav = [];
-    if (current > 0) nav.push(button('◀', `l:${part.id}|${current - 1}`));
-    nav.push(button(`${current + 1}/${pages}`, `l:${part.id}|${current}`));
-    if (current < pages - 1) nav.push(button('▶', `l:${part.id}|${current + 1}`));
-    rows.push(nav);
-  }
+export const sectionsKeyboard = (part) => {
+  const rows = part.sections.map((section) => [button(section.title, `s:${section.key}|0`)]);
   rows.push([button('◀ Назад', 'menu')]);
   return { inline_keyboard: rows };
 };
 
 /**
- * Клавиатура записей раздела: кнопка записи на всю ширину строки — Telegram делит строку поровну,
- * поэтому отчёт вынесен в отдельную строку с датой, иначе текст обрезался бы на половине экрана.
+ * Клавиатура записей раздела: каждая проверка — одна строка с иконкой статуса, все записи раскрыты вниз
+ * без переключения страниц. Нажатие открывает карточку проверки с отчётом, статусом, PDF и запуском.
  * @param {object} section раздел ревизии с ключом `<часть>|<раздел>`.
  * @param {string[]} marked отмеченные идентификаторы записей.
- * @param {number} page номер страницы с нуля.
  * @param {Map<string, object>} reports последняя проверка по записи из истории прогонов.
  * @returns {object} клавиатура.
  */
-export const recordsKeyboard = (section, marked, page, reports = new Map()) => {
+export const recordsKeyboard = (section, marked, reports = new Map()) => {
   const [partId, number] = section.key.split('|');
-  const pages = pagesOf(section.records);
-  const current = Math.min(Math.max(0, page), pages - 1);
-  const slice = section.records.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
-  const rows = [];
-  for (const record of slice) {
-    rows.push([button(`${marked.includes(record.id) ? '☑' : '☐'} ${record.id} · ${shortOf(record.short)}`, `m:${record.id}|${current}|${partId}|${number}`)]);
+  const rows = section.records.map((record) => {
     const entry = reports.get(record.id);
-    if (entry) rows.push([button(`📄 Отчёт · ${entry.run.date}`, `r:${record.id}|${current}|${partId}|${number}`)]);
-  }
+    const icon = statusIcon(entry?.check?.status);
+    // Шифр записи в подписи не пишется: место на кнопке уходит тексту проверки и тексту Info для подсказки.
+    return [button(`${icon} ${recordLabel(record, entry)}`, `r:${record.id}|0|${partId}|${number}`)];
+  });
   const actions = [];
-  if (current > 0) actions.push(button('◀', `s:${partId}|${number}|${current - 1}`));
-  if (current < pages - 1) actions.push(button('▶', `s:${partId}|${number}|${current + 1}`));
   if (marked.length) actions.push(button(`▶️ Запустить (${marked.length})`, 'run'));
   actions.push(button('🗑 Очистить', 'clear'));
   actions.push(button('◀ Назад', `l:${partId}|0`));
@@ -122,12 +135,23 @@ export const reportCardKeyboard = ({ recordId, entry, partId, number, page, mark
   const rows = [];
   if (entry) {
     const docs = [];
-    if (entry.files.protocol) docs.push(button('📄 Протокол', `d:${recordId}|${context}|protocol`));
-    if (entry.files.appendix) docs.push(button('📄 Приложение', `d:${recordId}|${context}|appendix`));
+    for (const doc of DOCUMENT_KINDS) {
+      if (entry.files?.[doc.kind]) docs.push(button(doc.label, `d:${recordId}|${context}|${doc.kind}`));
+    }
     if (docs.length) rows.push(docs);
   }
   rows.push([button('▶️ Запустить', `q:${recordId}`)]);
+  rows.push([button('ℹ️ Info', `i:${recordId}|${context}`)]);
   rows.push([button(marked ? '☑ Снять отметку' : '☐ Отметить', `t:${recordId}|${context}`)]);
   rows.push([button('◀ Назад', `s:${partId}|${number}|${page}`)]);
   return { inline_keyboard: rows };
 };
+
+/**
+ * Клавиатура карточки информации о проверке: возврат к списку записей раздела.
+ * @param {{partId: string, number: string, page: number}} options контекст списка для кнопки «Назад».
+ * @returns {object} клавиатура.
+ */
+export const infoKeyboard = ({ partId, number, page }) => ({
+  inline_keyboard: [[button('◀ Назад', `s:${partId}|${number}|${page}`)]],
+});

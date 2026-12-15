@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
 import { AGENT, startFakeNw } from './fake-nw.mjs';
 import { createDemo } from '../bot/demo.mjs';
@@ -47,7 +47,7 @@ const closedPort = async () => {
   return port;
 };
 
-async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir, botUsername = 'tz_test_bot', joinLogChatId = '' } = {}) {
+async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir, nwHistory, botUsername = 'tz_test_bot', joinLogChatId = '' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-bot-run-'));
   const nw = await startFakeNw(t);
   const server = createDemoServer({
@@ -71,6 +71,7 @@ async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir, botUse
     agentId: AGENT,
     allowedChats,
     runsDir,
+    nwHistory,
     botUsername,
     joinLogChatId,
   });
@@ -87,7 +88,7 @@ test('меню: /start присылает постоянную клавиату�
   await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, text: '/start' } });
   assert.equal(telegram.sent[0].text, 'Проверки NW');
   const keyboard = telegram.sent[0].replyMarkup;
-  assert.deepEqual(keyboard.keyboard.map((row) => row.map((item) => item.text)), [['🏠 Дом', '📋 Проверки'], ['▶️ Старт']]);
+  assert.deepEqual(keyboard.keyboard.map((row) => row.map((item) => item.text)), [['🏠 Дом', '📋 Проверки (1)'], ['▶️ Старт']]);
   assert.equal(keyboard.resize_keyboard, true);
   assert.equal(keyboard.is_persistent, true);
 });
@@ -100,8 +101,35 @@ test('кнопка Дом: текст с нижней клавиатуры от�
 
 test('кнопка Проверки: текст с нижней клавиатуры открывает части дерева', async (t) => {
   const { bot, telegram } = await startBot(t);
-  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: '📋 Проверки' } });
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: '📋 Проверки (1)' } });
   assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Выберите раздел ТЗ'));
+});
+
+test('список проверок: подпись без шифра, иконка статуса и открытие карточки', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await press(bot, 's:R1|1.1|0');
+  const buttons = telegram.sent.at(-1).replyMarkup.inline_keyboard.flat();
+  const record = buttons.find((item) => item.callback_data.startsWith('r:'));
+  assert.equal(record.text, '⚪ Первая запись · Требование ТЗ: «цитата» · Описание: правило');
+  assert.ok(!record.text.includes('ТЗ5-0001'));
+  assert.equal(record.callback_data, 'r:ТЗ5-0001|0|R1|1.1');
+  assert.ok(!buttons.some((item) => item.callback_data.startsWith('i:')), 'кнопка Info убрана из списка');
+});
+
+test('Info: показывает текст проверки, требование ТЗ и описание', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await press(bot, 'i:ТЗ5-0001|0|R1|1.1');
+  const card = telegram.sent.at(-1);
+  assert.match(card.text, /Текст проверки/);
+  assert.match(card.text, /Первая запись/);
+  assert.match(card.text, /Требование ТЗ/);
+  assert.match(card.text, /цитата/);
+  assert.match(card.text, /Описание \(правило проверки\)/);
+  assert.match(card.text, /правило/);
+  assert.match(card.text, /Раздел 1 · п\. 1\.1 · стр\. 6/);
+  const back = card.replyMarkup.inline_keyboard.flat()[0];
+  assert.equal(back.text, '◀ Назад');
+  assert.equal(back.callback_data, 's:R1|1.1|0');
 });
 
 test('кнопка Старт: без отметок — отказ', async (t) => {
@@ -410,21 +438,24 @@ const makeRunsStore = (t, { recordId = 'ТЗ5-0001', directory = '2026-12-05-7.3
   return root;
 };
 
-test('история: в списке отчёт виден датой, название открывает карточку', async (t) => {
+test('история: в списке иконка статуса, открывает карточку с кратким отчётом и PDF', async (t) => {
   const runsDir = makeRunsStore(t);
   const { bot, telegram } = await startBot(t, { runsDir });
   await press(bot, 's:R1|1.1|0');
   const list = telegram.sent.at(-1);
-  const name = list.replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.startsWith('r:'));
-  assert.ok(name, 'кнопки карточки нет');
-  assert.match(name.text, /📄 Отчёт · 05\.12\.2026/);
+  const record = list.replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.startsWith('r:'));
+  assert.ok(record, 'кнопки записи нет');
+  assert.match(record.text, /^🔴 Первая запись · /);
   await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
   const card = telegram.sent.at(-1);
   assert.match(card.text, /ТЗ5-0001/);
   assert.match(card.text, /Прогон 05\.12\.2026/);
-  assert.match(card.text, /не соответствует/);
+  assert.match(card.text, /🔴 не соответствует/);
   assert.match(card.text, /Требование: требование/);
   assert.match(card.text, /Вывод: вывод/);
+  const pdf = card.replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.endsWith('|protocol'));
+  assert.ok(pdf, 'кнопки PDF нет');
+  assert.equal(pdf.text, '📄 Протокол');
 });
 
 test('история: PDF прогона уходит документом', async (t) => {
@@ -455,9 +486,46 @@ test('история: отметка из карточки меняет сост
   assert.match(telegram.sent.at(-1).text, /Прогон 05\.12\.2026/);
 });
 
-test('история: записи без отчёта карточка предлагает запустить', async (t) => {
+test('история NW: кнопка отчёта показывает PDF из журнала плагина и отправляет его документом', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'tz-bot-nw-history-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const runsDir = join(root, 'runs');
+  const reportsRoot = join(root, 'reports');
+  mkdirSync(runsDir, { recursive: true });
+  const reportPath = 'NW/Квартал 7/ТЗ5-0001 — 7.3.pdf';
+  const full = join(reportsRoot, ...reportPath.split('/'));
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, '%PDF-1.4 отчёт NW');
+  const createdAt = '2026-12-15T08:00:00.000Z';
+  writeFileSync(join(runsDir, 'run-1.json'), JSON.stringify({
+    id: 'run-1', createdAt, task: 'Задача: ТЗ5-0001 · Первая запись', quarter: 'Квартал 7', house: '7.3', status: 'done',
+    steps: [{ status: 'done', answer: 'соответствует частично\n\nФакт: стяжка 40 мм', reportPath, reportName: 'ТЗ5-0001 — 7.3.pdf', finishedAt: createdAt }],
+  }));
+  const { bot, telegram } = await startBot(t, { nwHistory: { runsDir, reportsRoot } });
+  await press(bot, 's:R1|1.1|0');
+  const record = telegram.sent.at(-1).replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.startsWith('r:'));
+  assert.match(record.text, /^🟡 Первая запись · /);
+  await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
+  const card = telegram.sent.at(-1);
+  assert.match(card.text, /🟡 соответствует частично/);
+  assert.match(card.text, /Краткий отчёт: Факт: стяжка 40 мм/);
+  const report = card.replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.endsWith('|report'));
+  assert.ok(report, 'кнопки отчёта нет');
+  assert.equal(report.text, '📄 Отчёт');
+  await press(bot, 'd:ТЗ5-0001|0|R1|1.1|report');
+  const document = telegram.sent.find((item) => item.kind === 'document');
+  assert.ok(document, 'PDF не отправлен');
+  assert.equal(document.fileName, 'ТЗ5-0001 — 7.3.pdf');
+  assert.equal(Buffer.from(document.bytes).toString(), '%PDF-1.4 отчёт NW');
+  assert.match(document.caption, /ТЗ5-0001 · Отчёт/);
+});
+
+test('история: без проверки запись без иконки статуса, карточка предлагает запустить', async (t) => {
   const runsDir = makeRunsStore(t, { recordId: 'ТЗ5-9999' });
   const { bot, telegram } = await startBot(t, { runsDir });
+  await press(bot, 's:R1|1.1|0');
+  const record = telegram.sent.at(-1).replyMarkup.inline_keyboard.flat().find((item) => item.callback_data.startsWith('r:'));
+  assert.equal(record.text, '⚪ Первая запись · Требование ТЗ: «цитата» · Описание: правило');
   await press(bot, 'r:ТЗ5-0001|0|R1|1.1');
   assert.match(telegram.sent.at(-1).text, /Отчёта нет/);
 });

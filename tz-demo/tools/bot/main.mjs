@@ -1,5 +1,6 @@
 // Точка входа бота: окружение, сервер демо, опрос Telegram и раздача заданий.
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { createBot } from './bot.mjs';
 import { createDemo } from './demo.mjs';
 import { startDemoServer } from './demo-process.mjs';
@@ -22,6 +23,10 @@ export const main = async ({ env }) => {
   const nwUrl = env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
   const dataDir = resolve(ROOT, env.TZ_DEMO_DATA_DIR ?? 'tz-demo/data');
   const runsDir = resolve(ROOT, env.TZ_DEMO_RUNS_DIR ?? 'tz-demo/runs');
+  // Журнал и опубликованные отчёты плагина проверок NW: те же корни и переменные окружения, что у плагина.
+  const checksDir = resolve(env.NW_CHECKS_DIR ?? join(homedir(), 'north-waterfront', 'checks'));
+  const reportsRoot = resolve(env.NW_REPORTS_DIR ?? join(homedir(), 'north-waterfront', 'reports'));
+  const nwHistory = { runsDir: join(checksDir, 'runs'), reportsRoot };
   const revision = Number(env.TZ_DEMO_REVISION ?? currentRevision(dataDir));
 
   let agentsUrl;
@@ -59,6 +64,7 @@ export const main = async ({ env }) => {
       agentId: env.TZ_DEMO_AGENT_ID ?? (await demo.agentSettings()).agentId,
       allowedChats: allowed,
       runsDir,
+      nwHistory,
       botUsername: me.username ?? '',
       joinLogChatId: env.TELEGRAM_JOIN_LOG_CHAT_ID || allowed.find((entry) => /^-?\d+$/.test(entry)) || '',
     });

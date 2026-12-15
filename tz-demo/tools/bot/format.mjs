@@ -317,6 +317,39 @@ export const summaryHtml = (rows) => rows
   .map((row) => `${escapeHtml(row.id)} — ${escapeHtml(row.verdict)}${row.report ? ' · PDF' : ' · без отчёта'}`)
   .join('\n');
 
+/** Цветовые иконки статусов: зелёная галочка, жёлтый, оранжевый, красный, серый. */
+const STATUS_ICONS = [
+  [/^соответствует\s+частично$/i, '🟡'],
+  [/^частично$/i, '🟡'],
+  [/^соответствует$/i, '✅'],
+  [/^отклонение$/i, '🟠'],
+  [/^не\s+соответствует$/i, '🔴'],
+  [/^не\s+проверено$/i, '⚪'],
+];
+
+/**
+ * Иконка статуса проверки для списка записей: без истории — пустой круг.
+ * @param {unknown} status статус из истории прогонов.
+ * @returns {string} цветовая иконка статуса.
+ */
+export const statusIcon = (status) => {
+  const text = String(status ?? '').trim();
+  if (!text) return '⚪';
+  const found = STATUS_ICONS.find(([pattern]) => pattern.test(text));
+  return found ? found[1] : '⚪';
+};
+
+/**
+ * Статус проверки для карточки: цветовая иконка и текст.
+ * @param {unknown} status статус из истории прогонов.
+ * @returns {string} подпись с иконкой или пустая строка.
+ */
+export const statusLabel = (status) => {
+  const text = String(status ?? '').trim();
+  if (!text) return '';
+  return `${statusIcon(text)} ${text}`;
+};
+
 /** Поле карточки: длинный текст усекается, чтобы карточка помещалась в сообщение. */
 const cardField = (text) => {
   const chars = Array.from(String(text ?? '').trim());
@@ -334,11 +367,29 @@ export const reportCard = (record, entry) => {
   if (!entry) return `${title}\nОтчёта нет — запустите проверку.`;
   const lines = [
     title,
-    `Прогон ${escapeHtml(entry.run.date)} · ${escapeHtml(entry.check.id)} · ${escapeHtml(entry.check.status)}`,
+    `Прогон ${escapeHtml(entry.run.date)} · ${escapeHtml(entry.check.id)} · ${escapeHtml(statusLabel(entry.check.status))}`,
   ];
   for (const [label, field] of [['Требование', 'requirement'], ['Найдено', 'found'], ['Вывод', 'conclusion']]) {
     const value = cardField(entry.check[field]);
     if (value) lines.push(`${label}: ${escapeHtml(value)}`);
   }
+  const summary = cardField(entry.check.summary);
+  if (summary) lines.push(`Краткий отчёт: ${escapeHtml(summary)}`);
   return lines.join('\n');
+};
+
+/**
+ * Карточка проверки из реестра: текст проверки, требование ТЗ, описание (правило) и источник.
+ * @param {{id: string, short: string, quote: string, rule: string, section: string, page: number}} record запись реестра.
+ * @param {{short?: string}} part часть реестра для адреса.
+ * @returns {string} текст карточки в HTML Telegram.
+ */
+export const infoCard = (record, part) => {
+  const place = [part?.short, record.section ? `п. ${record.section}` : '', record.page ? `стр. ${record.page}` : ''].filter(Boolean).join(' · ');
+  return [
+    `<b>Текст проверки</b>\n${escapeHtml(record.short ?? '')}`,
+    `<b>Требование ТЗ</b>\n«${escapeHtml(record.quote ?? '')}»`,
+    `<b>Описание (правило проверки)</b>\n${escapeHtml(record.rule ?? '')}`,
+    ...(place ? [`<b>Источник</b>\n${escapeHtml(place)}`] : []),
+  ].join('\n\n');
 };
