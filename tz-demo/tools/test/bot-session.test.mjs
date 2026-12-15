@@ -50,3 +50,21 @@ test('состояние: файл — JSON с чатами', (t) => {
   const saved = JSON.parse(readFileSync(path, 'utf8'));
   assert.equal(saved.chats['42'].house, '7.3');
 });
+
+test('доступ: приглашение многоразовое и переживает перезапуск', (t) => {
+  const { dir, path } = fixture();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const first = createSessions({ path });
+  first.access.createInvite('inv_abc', '42', 'boss');
+  const second = createSessions({ path });
+  assert.equal(second.access.isGranted(77), false);
+  const invite = second.access.useInvite('inv_abc');
+  assert.equal(invite.inviter, '42');
+  assert.equal(invite.inviterUsername, 'boss');
+  assert.equal(second.access.useInvite('inv_abc').inviter, '42');
+  assert.equal(second.access.useInvite('inv_missing'), null);
+  assert.equal(second.access.grant(77), true);
+  assert.equal(second.access.grant(77), false);
+  const third = createSessions({ path });
+  assert.equal(third.access.isGranted(77), true);
+});

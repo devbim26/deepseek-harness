@@ -48,6 +48,9 @@ if not defined TELEGRAM_BOT_TOKEN if exist "%~dp0.env.north-waterfront" (
 if not defined TELEGRAM_ALLOWED_CHATS if exist "%~dp0.env.north-waterfront" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_ALLOWED_CHATS=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_ALLOWED_CHATS=%%B"
 )
+if not defined TELEGRAM_JOIN_LOG_CHAT_ID if exist "%~dp0.env.north-waterfront" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_JOIN_LOG_CHAT_ID=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_JOIN_LOG_CHAT_ID=%%B"
+)
 if not defined TELEGRAM_BOT_TOKEN (
   echo Не найден TELEGRAM_BOT_TOKEN в .env.north-waterfront — задайте переменную и повторите.
   pause

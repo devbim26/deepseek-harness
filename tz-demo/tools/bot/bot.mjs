@@ -1,5 +1,6 @@
 // Telegram-бот «Проверки NW»: меню, дерево требований ТЗ с отметками, запуск проверок и доставка результатов.
 // Модуль связывает клиентов Telegram и демо; расчёт проверки лежит в tree.mjs, prompt.mjs и demo.mjs.
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRecord } from './tree.mjs';
@@ -109,11 +110,48 @@ const chunksOf = (text) => {
  * @param {object} options клиенты, дерево, дома, состояние, агент и белый список чатов.
  * @returns {object} обработчики апдейтов и опрос заданий.
  */
-export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats, runsDir }) => {
+export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats, runsDir, botUsername = '', joinLogChatId = '' }) => {
   const active = new Map();
   const missing = new Map();
   const rows = new Map();
-  const allowed = new Set(allowedChats.map(String));
+  // Белый список: числовые идентификаторы чатов и ники пользователей («@ник» или «ник», регистр не важен).
+  const entries = allowedChats.map((entry) => String(entry).trim()).filter(Boolean);
+  const allowed = new Set(entries.filter((entry) => /^-?\d+$/.test(entry)));
+  const allowedUsers = new Set(entries.filter((entry) => !/^-?\d+$/.test(entry)).map((entry) => entry.replace(/^@/, '').toLowerCase()));
+  const userOf = (update) => String(update.message?.from?.username ?? update.callback_query?.from?.username ?? '').toLowerCase();
+  const userIdOf = (update) => update.message?.from?.id ?? update.callback_query?.from?.id;
+  // Доступ дают белый список (чат, числовой id или ник) и постоянные разрешения по приглашениям в состоянии.
+  const isAllowed = (update, chatId) => {
+    if (allowed.has(String(chatId))) return true;
+    const userId = userIdOf(update);
+    if (userId !== undefined && (allowed.has(String(userId)) || sessions.access.isGranted(userId))) return true;
+    const username = userOf(update);
+    return username !== '' && allowedUsers.has(username);
+  };
+
+  // Подпись пользователя для уведомления о новом доступе: ник, иначе имя и id.
+  const userLabel = (from) => {
+    const username = from?.username ? `@${from.username}` : '';
+    const name = [from?.first_name, from?.last_name].filter(Boolean).join(' ');
+    const label = username || name || 'без имени';
+    return from?.id === undefined ? label : `${label} (id ${from.id})`;
+  };
+
+  // Уведомление в отдельный чат/группу о каждом новом подключении по приглашению.
+  const notifyJoin = async (invite, from) => {
+    if (!joinLogChatId) return;
+    const inviter = invite.inviterUsername
+      ? `@${invite.inviterUsername} (id ${invite.inviter})`
+      : `id ${invite.inviter}`;
+    try {
+      await telegram.sendMessage({
+        chatId: joinLogChatId,
+        text: `Новый доступ по приглашению: ${userLabel(from)}\nПригласил: ${inviter}`,
+      });
+    } catch (error) {
+      process.stderr.write(`Бот: уведомление о новом доступе не отправлено: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  };
 
   // История проверок читается из прогонов заново при каждом показе: новые прогоны видны без перезапуска.
   const reportsOf = () => (runsDir ? indexRuns(readRuns(runsDir)) : new Map());
@@ -138,6 +176,19 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   // Меню внизу чата: постоянная клавиатура с домом, проверками и запуском отмеченных.
   const showMenu = async (chatId) => {
     await reply(chatId, 'Проверки NW', mainKeyboard());
+  };
+
+  // Приглашение: многоразовый код для входа по ссылке t.me/<бот>?start=<код>; приглашать может любой с доступом.
+  const showInvite = async (chatId, inviterUsername = '') => {
+    const code = `inv_${randomBytes(6).toString('hex')}`;
+    sessions.access.createInvite(code, chatId, inviterUsername);
+    const link = botUsername ? `https://t.me/${botUsername}?start=${code}` : '';
+    await reply(chatId, [
+      'Приглашение (многоразовое):',
+      ...(link ? [link] : []),
+      `Код: ${code}`,
+      `Коллега открывает бота по ссылке и нажимает «Запустить»; без ссылки — отправляет боту /start ${code}. Ссылку можно отправлять нескольким людям.`,
+    ].join('\n'));
   };
 
   const showHouses = async (chatId) => {
@@ -387,17 +438,33 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   const handleUpdate = async (update) => {
     const chatId = chatOf(update);
     if (chatId === undefined) return;
-    if (!allowed.has(String(chatId))) {
-      await reply(chatId, `Этот чат не в списке доступа. Ваш идентификатор: ${chatId}. Добавьте его в TELEGRAM_ALLOWED_CHATS.`);
+    const text = update.message ? String(update.message.text ?? '').trim() : '';
+    // Вход по приглашению: /start inv_<код> открывает доступ до общей проверки белого списка.
+    const payload = /^\/start\s+(\S+)$/.exec(text)?.[1] ?? '';
+    if (update.message && payload.startsWith('inv_') && !isAllowed(update, chatId)) {
+      const invite = sessions.access.useInvite(payload);
+      const from = update.message?.from;
+      const userId = from?.id;
+      if (!invite || userId === undefined) {
+        await reply(chatId, 'Приглашение недействительно.');
+        return;
+      }
+      const fresh = sessions.access.grant(userId);
+      await reply(chatId, 'Доступ открыт по приглашению.\n\nПроверки NW', mainKeyboard());
+      if (fresh) await notifyJoin(invite, from);
+      return;
+    }
+    if (!isAllowed(update, chatId)) {
+      await reply(chatId, `Этот чат не в списке доступа. Ваш идентификатор: ${chatId}. Попросите приглашение у пользователя с доступом или добавьте идентификатор в TELEGRAM_ALLOWED_CHATS.`);
       return;
     }
     if (update.message) {
-      const text = String(update.message.text ?? '').trim();
       // Подписи кнопок нижней клавиатуры приходят текстом и ведут в те же обработчики, что команды.
-      if (text === '/start' || text === '/menu') await showMenu(chatId);
+      if (text === '/start' || text.startsWith('/start ') || text === '/menu') await showMenu(chatId);
       else if (text === '🏠 Дом' || text === '/house') await showHouses(chatId);
       else if (text === '📋 Проверки' || text === '/checks') await showParts(chatId);
       else if (text === '▶️ Старт' || text === '/run') await start(chatId);
+      else if (text === '/invite' || text === '/пригласить') await showInvite(chatId, update.message.from?.username ?? '');
       else await reply(chatId, 'Не понимаю команду. Выберите пункт меню.');
       return;
     }

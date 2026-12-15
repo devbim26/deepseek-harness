@@ -47,7 +47,7 @@ const closedPort = async () => {
   return port;
 };
 
-async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir } = {}) {
+async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir, botUsername = 'tz_test_bot', joinLogChatId = '' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-bot-run-'));
   const nw = await startFakeNw(t);
   const server = createDemoServer({
@@ -71,6 +71,8 @@ async function startBot(t, { allowedChats = ['42'], demoBaseUrl, runsDir } = {})
     agentId: AGENT,
     allowedChats,
     runsDir,
+    botUsername,
+    joinLogChatId,
   });
   return { bot, telegram, nw, sessions };
 }
@@ -121,6 +123,76 @@ test('чат вне белого списка: отказ с идентифик�
   await bot.handleUpdate({ update_id: 2, message: { chat: { id: 77 }, text: '/start' } });
   assert.equal(telegram.sent.length, 1);
   assert.match(telegram.sent[0].text, /77/);
+});
+
+test('белый список: пользователь по нику допущен без числового chat_id', async (t) => {
+  const { bot, telegram } = await startBot(t, { allowedChats: ['42', '@Sergei_pm'] });
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 77 }, from: { username: 'sergei_pm' }, text: '/start' } });
+  assert.equal(telegram.sent.length, 1);
+  assert.equal(telegram.sent[0].text, 'Проверки NW');
+});
+
+test('белый список: нажатие кнопки пользователем по нику допущено', async (t) => {
+  const { bot, telegram } = await startBot(t, { allowedChats: ['@vol_v_v'] });
+  await bot.handleUpdate({ update_id: 1, callback_query: { id: 'cb', data: 'menu', from: { username: 'VOL_V_V' }, message: { chat: { id: 77 } } } });
+  assert.equal(telegram.sent.length, 1);
+  assert.equal(telegram.sent[0].text, 'Проверки NW');
+});
+
+test('приглашение: пользователь с доступом получает ссылку, приглашённый входит по коду', async (t) => {
+  const { bot, telegram, sessions } = await startBot(t);
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, from: { id: 42 }, text: '/пригласить' } });
+  const invitation = telegram.sent.at(-1).text;
+  assert.match(invitation, /https:\/\/t\.me\/tz_test_bot\?start=inv_[0-9a-f]+/);
+  const code = invitation.match(/inv_[0-9a-f]+/)[0];
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 77 }, from: { id: 77 }, text: `/start ${code}` } });
+  const opened = telegram.sent.at(-1);
+  assert.match(opened.text, /Доступ открыт по приглашению/);
+  assert.match(opened.text, /Проверки NW/);
+  assert.equal(opened.replyMarkup.keyboard.flat().map((button) => button.text).includes('🏠 Дом'), true);
+  assert.equal(sessions.access.isGranted(77), true);
+});
+
+test('приглашение: код многоразовый — по одной ссылке входят несколько пользователей', async (t) => {
+  const { bot, telegram, sessions } = await startBot(t);
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, from: { id: 42, username: 'boss' }, text: '/invite' } });
+  const code = telegram.sent.at(-1).text.match(/inv_[0-9a-f]+/)[0];
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 77 }, from: { id: 77, username: 'first' }, text: `/start ${code}` } });
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 88 }, from: { id: 88, username: 'second' }, text: `/start ${code}` } });
+  assert.equal(sessions.access.isGranted(77), true);
+  assert.equal(sessions.access.isGranted(88), true);
+  assert.match(telegram.sent.at(-1).text, /Доступ открыт по приглашению/);
+});
+
+test('приглашение: о новом подключении приходит уведомление с ником в чат-журнал', async (t) => {
+  const { bot, telegram } = await startBot(t, { joinLogChatId: '-100777' });
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, from: { id: 42, username: 'boss' }, text: '/invite' } });
+  const code = telegram.sent.at(-1).text.match(/inv_[0-9a-f]+/)[0];
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 77 }, from: { id: 77, username: 'newbie' }, text: `/start ${code}` } });
+  const note = telegram.sent.find((item) => item.chatId === '-100777');
+  assert.ok(note, 'уведомление не отправлено');
+  assert.match(note.text, /@newbie/);
+  assert.match(note.text, /77/);
+  assert.match(note.text, /@boss/);
+  assert.match(note.text, /42/);
+});
+
+test('приглашение: недействительный код отклоняется', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 77 }, from: { id: 77 }, text: '/start inv_deadbeef' } });
+  assert.match(telegram.sent.at(-1).text, /недействительно/);
+});
+
+test('приглашение: приглашённый пользователь может пригласить следующего', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, from: { id: 42 }, text: '/invite' } });
+  const first = telegram.sent.at(-1).text.match(/inv_[0-9a-f]+/)[0];
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 77 }, from: { id: 77 }, text: `/start ${first}` } });
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 77 }, from: { id: 77 }, text: '/invite' } });
+  const second = telegram.sent.at(-1).text.match(/inv_[0-9a-f]+/)[0];
+  assert.notEqual(second, first);
+  await bot.handleUpdate({ update_id: 4, message: { chat: { id: 88 }, from: { id: 88 }, text: `/start ${second}` } });
+  assert.match(telegram.sent.at(-1).text, /Доступ открыт по приглашению/);
 });
 
 test('дом: выбор дома сохраняется в состоянии чата', async (t) => {

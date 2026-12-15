@@ -48,6 +48,7 @@ export const main = async ({ env }) => {
   let telegram;
   try {
     telegram = createTelegram({ token });
+    const me = await telegram.getMe();
     const demo = createDemo({ baseUrl });
     bot = createBot({
       telegram,
@@ -58,6 +59,8 @@ export const main = async ({ env }) => {
       agentId: env.TZ_DEMO_AGENT_ID ?? (await demo.agentSettings()).agentId,
       allowedChats: allowed,
       runsDir,
+      botUsername: me.username ?? '',
+      joinLogChatId: env.TELEGRAM_JOIN_LOG_CHAT_ID || allowed.find((entry) => /^-?\d+$/.test(entry)) || '',
     });
   } catch (error) {
     await server.stop();

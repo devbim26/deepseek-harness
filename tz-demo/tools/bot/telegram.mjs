@@ -30,6 +30,9 @@ export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) 
   };
 
   return {
+    async getMe() {
+      return post('getMe', {});
+    },
     async getUpdates({ offset = 0, timeout = 25 } = {}) {
       const url = new URL(`${baseUrl}/bot${token}/getUpdates`);
       url.searchParams.set('offset', String(offset));

@@ -4,22 +4,30 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /** Новое пустое состояние: отдельное на каждый экземпляр, чтобы экземпляры не делили чаты. */
-const empty = () => ({ chats: {} });
+const empty = () => ({ chats: {}, access: { grants: [], invites: {} } });
 
 /** Состояние по умолчанию для чата, которого ещё нет в файле. */
 const blank = (chatId) => ({ chatId, quarter: '', house: '', marked: [] });
 
+/** Приведённое содержимое файла: старые файлы без раздела доступа получают пустой раздел. */
+const normalize = (parsed) => {
+  const data = parsed && typeof parsed === 'object' && parsed.chats && typeof parsed.chats === 'object' ? parsed : empty();
+  if (!data.access || typeof data.access !== 'object') data.access = { grants: [], invites: {} };
+  if (!Array.isArray(data.access.grants)) data.access.grants = [];
+  if (!data.access.invites || typeof data.access.invites !== 'object') data.access.invites = {};
+  return data;
+};
+
 /**
  * Хранилище состояния чатов.
  * @param {{path: string}} options путь файла состояния.
- * @returns {{get: Function, patch: Function, clear: Function}} доступ к состоянию.
+ * @returns {{get: Function, patch: Function, clear: Function, access: object}} доступ к состоянию.
  */
 export const createSessions = ({ path }) => {
   const file = resolve(path);
   let data = empty();
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    if (parsed && typeof parsed === 'object' && parsed.chats && typeof parsed.chats === 'object') data = parsed;
+    data = normalize(JSON.parse(readFileSync(file, 'utf8')));
   } catch {
     data = empty();
   }
@@ -43,6 +51,27 @@ export const createSessions = ({ path }) => {
     clear(chatId) {
       delete data.chats[chatId];
       save();
+    },
+    // Доступ: постоянные разрешения по числовому id пользователя и многоразовые приглашения.
+    access: {
+      isGranted(userId) {
+        const id = String(userId);
+        return data.access.grants.some((item) => String(item) === id);
+      },
+      grant(userId) {
+        const id = String(userId);
+        if (data.access.grants.some((item) => String(item) === id)) return false;
+        data.access.grants.push(id);
+        save();
+        return true;
+      },
+      createInvite(code, inviter, inviterUsername = '') {
+        data.access.invites[code] = { inviter: String(inviter), inviterUsername: String(inviterUsername ?? ''), at: Date.now() };
+        save();
+      },
+      useInvite(code) {
+        return data.access.invites[code] ?? null;
+      },
     },
   };
 };
