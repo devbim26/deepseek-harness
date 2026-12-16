@@ -1,7 +1,7 @@
 // Клавиатуры бота: постоянная клавиатура, дома, части, разделы и записи с чекбоксами; адрес кнопки и его длина.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callbackOf, housesKeyboard, mainKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard } from '../bot/keyboard.mjs';
+import { callbackOf, housesKeyboard, mainKeyboard, partsKeyboard, quartersKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard } from '../bot/keyboard.mjs';
 
 const PART = { id: 'R3-1', name: 'Глава 1. Архитектурные решения', short: 'Глава 1', sections: [
   { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] },
@@ -17,11 +17,25 @@ test('меню: постоянная клавиатура с домом, про�
   assert.equal(keyboard.is_persistent, true);
 });
 
-test('дома: кнопка на каждый дом', () => {
+test('дома: кнопка на каждый дом и добавление нового дома', () => {
   const keyboard = housesKeyboard([{ quarter: 'Квартал 7', houses: [{ name: '7.3' }] }]);
   const button = keyboard.inline_keyboard.flat()[0];
   assert.equal(button.text, '7.3');
   assert.equal(callbackOf(button), 'h:Квартал 7|7.3');
+  const add = keyboard.inline_keyboard.flat().find((item) => callbackOf(item) === 'addhouse');
+  assert.equal(add.text, '➕ Добавить дом');
+});
+
+test('кварталы при добавлении дома: существующие, новый и назад', () => {
+  const keyboard = quartersKeyboard([
+    { development_id: 'dev_7', name: 'Квартал 7' },
+    { development_id: 'dev_8', name: 'Квартал 8' },
+  ]);
+  const buttons = keyboard.inline_keyboard.flat();
+  assert.ok(buttons.some((item) => item.text === 'Квартал 7' && callbackOf(item) === 'aq:dev_7'));
+  assert.ok(buttons.some((item) => item.text === 'Квартал 8' && callbackOf(item) === 'aq:dev_8'));
+  assert.ok(buttons.some((item) => item.text === '➕ Новый квартал' && callbackOf(item) === 'aq:new'));
+  assert.ok(buttons.some((item) => item.text === '◀ Назад' && callbackOf(item) === 'house'));
 });
 
 test('части: кнопка на каждую часть с полным названием', () => {

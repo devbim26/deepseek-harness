@@ -1,4 +1,4 @@
-// Клиент Telegram Bot API: опрос апдейтов, сообщения, фотографии, документы, ответы на нажатия.
+// Клиент Telegram Bot API: опрос апдейтов, сообщения, фотографии, документы, скачивание файлов, ответы на нажатия.
 // Модуль знает только Bot API; сервера демо и сайта NW он не касается.
 
 /** Предел длины текста сообщения в знаках. */
@@ -18,8 +18,9 @@ const failure = (payload, status) => {
  * @returns {object} методы Bot API.
  */
 export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) => {
+  const apiBase = String(baseUrl).replace(/\/+$/, '');
   const post = async (method, body) => {
-    const response = await fetch(`${baseUrl}/bot${token}/${method}`, {
+    const response = await fetch(`${apiBase}/bot${token}/${method}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -34,13 +35,24 @@ export const createTelegram = ({ token, baseUrl = 'https://api.telegram.org' }) 
       return post('getMe', {});
     },
     async getUpdates({ offset = 0, timeout = 25 } = {}) {
-      const url = new URL(`${baseUrl}/bot${token}/getUpdates`);
+      const url = new URL(`${apiBase}/bot${token}/getUpdates`);
       url.searchParams.set('offset', String(offset));
       url.searchParams.set('timeout', String(timeout));
       const response = await fetch(url);
       const payload = await response.json().catch(() => undefined);
       if (!response.ok || payload?.ok !== true) throw failure(payload, response.status);
       return Array.isArray(payload.result) ? payload.result : [];
+    },
+    async getFile({ fileId }) {
+      return post('getFile', { file_id: fileId });
+    },
+    async downloadFile({ filePath }) {
+      const response = await fetch(`${apiBase}/file/bot${token}/${filePath}`);
+      if (!response.ok) {
+        const payload = await response.json().catch(() => undefined);
+        throw failure(payload, response.status);
+      }
+      return new Uint8Array(await response.arrayBuffer());
     },
     async sendMessage({ chatId, text, replyMarkup, parseMode }) {
       return post('sendMessage', {

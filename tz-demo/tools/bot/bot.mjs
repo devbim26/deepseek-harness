@@ -6,10 +6,14 @@ import { join } from 'node:path';
 import { findRecord } from './tree.mjs';
 import { PROMPT_LIMIT, buildPrompt, buildQueryPrompt } from './prompt.mjs';
 import {
-  mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard, infoKeyboard,
+  mainKeyboard, housesKeyboard, quartersKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard, infoKeyboard,
 } from './keyboard.mjs';
 import { renderReport, reportCard, summaryHtml, infoCard } from './format.mjs';
 import { indexRuns, readNwRuns, readRuns } from './runs.mjs';
+import { createLogger } from './logger.mjs';
+import {
+  drawingHouseName, mergeHouses, normalizeHouseName, normalizeQuarterName, sameName, sectionFromDocument,
+} from './houses.mjs';
 
 /**
  * Разбор адреса кнопки: команда до «:», аргументы через «|».
@@ -61,6 +65,12 @@ const MEDIA_LIMIT = 10;
 
 /** Предельный размер фотографии: больше — вложение уходит документом. */
 const PHOTO_BYTES_LIMIT = 10 * 1024 * 1024;
+
+/** Предел PDF, который принимает host-роут загрузки «Чертежей» на сайте NW. */
+const PDF_BYTES_LIMIT = 200 * 1024 * 1024;
+
+/** Предел файла, который отдаёт боту облачный Bot API (api.telegram.org). */
+const CLOUD_FILE_LIMIT = 20 * 1024 * 1024;
 
 /** Расширение имени фотографии по виду содержимого: в хранилище вложений файлы лежат без расширения. */
 const IMAGE_EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
@@ -118,12 +128,16 @@ const chunksOf = (text) => {
  * @param {object} options клиенты, дерево, дома, состояние, агент и белый список чатов.
  * @returns {object} обработчики апдейтов и опрос заданий.
  */
-export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, allowedChats, runsDir, nwHistory, botUsername = '', joinLogChatId = '' }) => {
+export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessions, agentId, allowedChats, runsDir, nwHistory, botUsername = '', joinLogChatId = '', telegramLocal = false, logger = createLogger() }) => {
   const active = new Map();
   const missing = new Map();
   const rows = new Map();
   // Чаты, ожидающие текст свободного запроса после кнопки «Проверка по запросу».
   const pendingQueries = new Set();
+  // Сценарий добавления дома: чат → этап ввода (квартал, имя, ожидание PDF, разбор).
+  const pendingAdds = new Map();
+  // Загруженные PDF, разбор которых опрашивается в jobs(): document_id → чат и дом.
+  const pendingUploads = new Map();
   // Белый список: числовые идентификаторы чатов и ники пользователей («@ник» или «ник», регистр не важен).
   const entries = allowedChats.map((entry) => String(entry).trim()).filter(Boolean);
   const allowed = new Set(entries.filter((entry) => /^-?\d+$/.test(entry)));
@@ -159,7 +173,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
         text: `Новый доступ по приглашению: ${userLabel(from)}\nПригласил: ${inviter}`,
       });
     } catch (error) {
-      process.stderr.write(`Бот: уведомление о новом доступе не отправлено: ${error instanceof Error ? error.message : String(error)}\n`);
+      logger.warn('Уведомление о новом доступе не отправлено', { chatId: joinLogChatId, error: error instanceof Error ? error.message : String(error) });
     }
   };
 
@@ -177,7 +191,8 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     const part = tree.parts.find((item) => item.id === partId);
     return part?.sections.find((item) => item.key === key);
   };
-  const houseOf = (name) => houses.flatMap((quarter) => quarter.houses).find((item) => item.name === name);
+  const allHouses = () => mergeHouses(houses, sessions.houses.list());
+  const houseOf = (name) => allHouses().flatMap((quarter) => quarter.houses).find((item) => item.name === name);
 
   const reply = async (chatId, text, replyMarkup, parseMode) => {
     await telegram.sendMessage({
@@ -211,7 +226,300 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   };
 
   const showHouses = async (chatId) => {
-    await reply(chatId, 'Выберите дом', housesKeyboard(houses));
+    await reply(chatId, 'Выберите дом', housesKeyboard(allHouses()));
+  };
+
+  // Кнопка «➕ Добавить дом»: кварталы «Чертежей» и пункт «Новый квартал».
+  const askAddHouse = async (chatId) => {
+    pendingQueries.delete(chatId);
+    pendingAdds.delete(chatId);
+    if (!drawing5) {
+      logger.warn('Добавление дома: «Чертежи» NW не подключены', { chatId });
+      await reply(chatId, 'Добавление дома недоступно: «Чертежи» NW не подключены к боту.');
+      return;
+    }
+    try {
+      const developments = await drawing5.listDevelopments();
+      logger.info('Добавление дома: показаны кварталы', { chatId, quarters: developments.length });
+      await reply(chatId, 'Выберите квартал', quartersKeyboard(developments));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error('Добавление дома: не удалось получить кварталы', { chatId, error: message });
+      await reply(chatId, `Не удалось открыть «Чертежи» NW: ${message}`);
+    }
+  };
+
+  // Выбор квартала при добавлении дома: существующий из «Чертежей» или ввод нового.
+  const chooseQuarter = async (chatId, developmentId) => {
+    if (developmentId === 'new') {
+      pendingAdds.set(chatId, { stage: 'new-quarter' });
+      logger.info('Добавление дома: выбран новый квартал', { chatId });
+      await reply(chatId, 'Введите название нового квартала (например, Квартал 8). Отмена — /cancel.');
+      return;
+    }
+    if (!drawing5) {
+      logger.warn('Добавление дома: «Чертежи» NW не подключены', { chatId });
+      await reply(chatId, 'Добавление дома недоступно: «Чертежи» NW не подключены к боту.');
+      return;
+    }
+    try {
+      const developments = await drawing5.listDevelopments();
+      const quarter = developments.find((item) => item.development_id === developmentId);
+      if (!quarter) {
+        logger.warn('Добавление дома: квартал не найден', { chatId, developmentId });
+        await reply(chatId, 'Квартал не найден в «Чертежах» NW — откройте список заново.');
+        return;
+      }
+      pendingAdds.set(chatId, { stage: 'house', quarter: quarter.name, developmentId: quarter.development_id });
+      logger.info('Добавление дома: выбран квартал', { chatId, quarter: quarter.name, developmentId: quarter.development_id });
+      await reply(chatId, `Квартал «${quarter.name}». Введите имя нового дома (например, 8.1). Отмена — /cancel.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error('Добавление дома: не удалось выбрать квартал', { chatId, developmentId, error: message });
+      await reply(chatId, `Не удалось открыть «Чертежи» NW: ${message}`);
+    }
+  };
+
+  // Текст в сценарии добавления дома: новый квартал, имя дома или подсказка про PDF.
+  const handleAddText = async (chatId, text) => {
+    const add = pendingAdds.get(chatId);
+    if (!add) return;
+    if (add.stage === 'parsing') {
+      await reply(chatId, 'Дождитесь окончания разбора PDF.');
+      return;
+    }
+    if (add.stage === 'pdf') {
+      await reply(chatId, 'Пришлите PDF-файл документом или отмените /cancel.');
+      return;
+    }
+    if (add.stage === 'new-quarter') {
+      const quarter = normalizeQuarterName(text);
+      if (!quarter) {
+        await reply(chatId, 'Введите название нового квартала (например, Квартал 8).');
+        return;
+      }
+      if (quarter.length > 80) {
+        await reply(chatId, 'Название квартала длиннее 80 знаков — сократите.');
+        return;
+      }
+      pendingAdds.set(chatId, { stage: 'house', quarter, developmentId: null });
+      logger.info('Добавление дома: введён новый квартал', { chatId, quarter });
+      await reply(chatId, `Квартал «${quarter}». Введите имя нового дома (например, 8.1). Отмена — /cancel.`);
+      return;
+    }
+    if (add.stage === 'house') {
+      const name = normalizeHouseName(text);
+      if (!name) {
+        await reply(chatId, 'Введите имя дома (например, 8.1).');
+        return;
+      }
+      const drawingName = drawingHouseName(name);
+      if (drawingName.length > 80) {
+        await reply(chatId, 'Имя дома длиннее 80 знаков — сократите.');
+        return;
+      }
+      const quarter = allHouses().find((item) => sameName(item.quarter, add.quarter));
+      if (quarter?.houses.some((house) => sameName(house.name, name))) {
+        logger.warn('Добавление дома: дом уже есть', { chatId, quarter: add.quarter, house: name });
+        await reply(chatId, `Дом ${name} уже есть в квартале «${add.quarter}». Введите другое имя или /cancel.`);
+        return;
+      }
+      pendingAdds.set(chatId, { ...add, stage: 'pdf', name, drawingName });
+      logger.info('Добавление дома: указан дом', { chatId, quarter: add.quarter, house: name, drawingName });
+      await reply(chatId, [
+        `Новый дом ${name} (в «Чертежах» — «${drawingName}»).`,
+        'Отправьте PDF-файл комплекта документом.',
+        'Раздел можно указать подписью к файлу (АР, КР, ОВ, ВК, ЭОМ, АИ…); без подписи он определится по имени файла. Отмена — /cancel.',
+      ].join('\n'));
+    }
+  };
+
+  // PDF принят в сценарии добавления дома: скачивается из Telegram и уходит в «Чертежи» NW.
+  const handlePdfDocument = async (chatId, message) => {
+    const add = pendingAdds.get(chatId);
+    if (!add || add.stage !== 'pdf') return;
+    if (!drawing5) {
+      logger.warn('Добавление дома: «Чертежи» NW не подключены', { chatId });
+      await reply(chatId, 'Добавление дома недоступно: «Чертежи» NW не подключены к боту.');
+      return;
+    }
+    const document = message.document;
+    const fileName = String(document?.file_name ?? '').split(/[\\/]/).pop()?.trim() || 'document.pdf';
+    const size = Number(document?.file_size ?? 0);
+    const caption = String(message.caption ?? '').trim();
+    logger.info('Добавление дома: получен PDF', {
+      chatId, quarter: add.quarter, house: add.name, fileName, size,
+      ...(caption ? { caption } : {}),
+    });
+    const isPdf = /\.pdf$/i.test(fileName) || String(document?.mime_type ?? '').toLowerCase() === 'application/pdf';
+    if (!isPdf) {
+      logger.warn('Добавление дома: файл отклонён — не PDF', { chatId, fileName });
+      await reply(chatId, 'Нужен PDF-файл: пришлите документ с расширением .pdf.');
+      return;
+    }
+    if (size > PDF_BYTES_LIMIT) {
+      logger.warn('Добавление дома: PDF отклонён — больше лимита сайта', { chatId, fileName, size });
+      await reply(chatId, `PDF больше ${PDF_BYTES_LIMIT / (1024 * 1024)} МБ — сайт NW не примет такой файл.`);
+      return;
+    }
+    if (!telegramLocal && size > CLOUD_FILE_LIMIT) {
+      logger.warn('Добавление дома: PDF отклонён — больше 20 МБ в облачном Bot API', { chatId, fileName, size });
+      await reply(chatId, 'PDF больше 20 МБ: облачный Bot API не отдаёт боту такие файлы. Добавьте TELEGRAM_API_ID и TELEGRAM_API_HASH в .env.north-waterfront и перезапустите TZ-bot.bat (локальный Bot API сервер поднимется сам) либо загрузите файл через окно «Чертежи» сайта NW.');
+      return;
+    }
+    let bytes;
+    try {
+      const info = await telegram.getFile({ fileId: document.file_id });
+      if (!info?.file_path) throw new Error('Telegram не вернул путь к файлу');
+      bytes = await telegram.downloadFile({ filePath: info.file_path });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.error('Добавление дома: PDF не получен из Telegram', { chatId, fileName, error: reason });
+      if (!telegramLocal && /too big/i.test(reason)) {
+        await reply(chatId, 'PDF больше 20 МБ: облачный Bot API не отдаёт боту такие файлы. Добавьте TELEGRAM_API_ID и TELEGRAM_API_HASH в .env.north-waterfront и перезапустите TZ-bot.bat либо загрузите файл через окно «Чертежи» сайта NW.');
+      } else {
+        await reply(chatId, `PDF не получен: ${reason}. Пришлите файл ещё раз или /cancel.`);
+      }
+      return;
+    }
+    logger.info('Добавление дома: PDF скачан из Telegram', { chatId, fileName, bytes: bytes.length });
+    if (bytes.length > PDF_BYTES_LIMIT) {
+      logger.warn('Добавление дома: PDF отклонён — больше лимита сайта', { chatId, fileName, size: bytes.length });
+      await reply(chatId, `PDF больше ${PDF_BYTES_LIMIT / (1024 * 1024)} МБ — сайт NW не примет такой файл.`);
+      return;
+    }
+    if (bytes.length < 4 || String.fromCharCode(...bytes.subarray(0, 4)) !== '%PDF') {
+      logger.warn('Добавление дома: файл отклонён — не похож на PDF', { chatId, fileName, bytes: bytes.length });
+      await reply(chatId, 'Файл не похож на PDF. Пришлите PDF-файл.');
+      return;
+    }
+    const section = caption && caption.length <= 64 ? caption : undefined;
+    let developmentId = add.developmentId;
+    let houseId = add.houseId;
+    try {
+      if (!developmentId) {
+        const developments = await drawing5.listDevelopments();
+        const existing = developments.find((item) => sameName(item.name, add.quarter));
+        if (existing) {
+          developmentId = existing.development_id;
+        } else {
+          developmentId = (await drawing5.createDevelopment(add.quarter)).development_id;
+        }
+        logger.info('Чертежи NW: квартал определён', {
+          chatId, quarter: add.quarter, developmentId, created: !existing,
+        });
+      }
+      if (!houseId) {
+        const housesInQuarter = await drawing5.listHouses(developmentId);
+        const existing = housesInQuarter.find((item) => sameName(item.name, add.drawingName) || sameName(item.name, add.name));
+        if (existing) {
+          houseId = existing.house_id;
+        } else {
+          houseId = (await drawing5.createHouse(developmentId, add.drawingName)).house_id;
+        }
+        logger.info('Чертежи NW: дом определён', {
+          chatId, quarter: add.quarter, house: add.name, drawingName: add.drawingName,
+          developmentId, houseId, created: !existing,
+        });
+      }
+    } catch (error) {
+      const message2 = error instanceof Error ? error.message : String(error);
+      logger.error('Чертежи NW: не удалось создать дом', { chatId, quarter: add.quarter, house: add.name, error: message2 });
+      await reply(chatId, `Не удалось создать дом в «Чертежах» NW: ${message2}. Пришлите PDF ещё раз или /cancel.`);
+      return;
+    }
+    if (typeof developmentId !== 'string' || !developmentId || typeof houseId !== 'string' || !houseId) {
+      logger.error('Чертежи NW: не получены идентификаторы дома', { chatId, developmentId, houseId });
+      await reply(chatId, '«Чертежи» NW не вернули идентификатор дома. Пришлите PDF ещё раз или /cancel.');
+      return;
+    }
+    let uploaded;
+    try {
+      logger.info('Чертежи NW: загрузка PDF', {
+        chatId, quarter: add.quarter, house: add.name, developmentId, houseId,
+        fileName, section: section ?? 'auto', bytes: bytes.length,
+      });
+      uploaded = await drawing5.uploadPdf({ developmentId, houseId, section, bytes, fileName });
+      if (!uploaded || typeof uploaded.document_id !== 'string' || !uploaded.document_id) {
+        throw new Error('сервер не вернул идентификатор документа');
+      }
+    } catch (error) {
+      const message2 = error instanceof Error ? error.message : String(error);
+      logger.error('Чертежи NW: PDF не загружен', { chatId, quarter: add.quarter, house: add.name, fileName, error: message2 });
+      pendingAdds.set(chatId, { ...add, developmentId, houseId });
+      await reply(chatId, `PDF не загружен: ${message2}. Пришлите PDF ещё раз или /cancel.`);
+      return;
+    }
+    logger.info('Чертежи NW: PDF загружен', {
+      chatId, quarter: add.quarter, house: add.name, developmentId, houseId,
+      documentId: uploaded.document_id, section: uploaded.section ?? '', version: uploaded.version ?? '',
+      fileName,
+    });
+    sessions.houses.add({
+      quarter: add.quarter, name: add.name, drawingName: add.drawingName, developmentId, houseId, sections: [],
+    });
+    logger.info('Добавление дома: дом сохранён, идёт разбор PDF', {
+      chatId, quarter: add.quarter, house: add.name, documentId: uploaded.document_id, fileName,
+    });
+    pendingAdds.set(chatId, { ...add, developmentId, houseId, stage: 'parsing', documentId: uploaded.document_id, fileName });
+    pendingUploads.set(uploaded.document_id, {
+      chatId, quarter: add.quarter, name: add.name, fileName,
+    });
+    const details = [
+      uploaded.section ? `раздел ${uploaded.section}` : '',
+      uploaded.version ? `версия ${uploaded.version}` : '',
+    ].filter(Boolean);
+    await reply(chatId, `PDF «${fileName}» принят${details.length ? ` (${details.join(', ')})` : ''}. Идёт разбор, это может занять несколько минут; сообщу, когда дом будет готов.`);
+  };
+
+  // Опрос разбора загруженного PDF: готовый раздел записывается в дом, ошибка возвращает ожидание PDF.
+  const pollUpload = async (documentId, pending) => {
+    let state;
+    try {
+      state = await drawing5.documentState(documentId);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (pending.lastPollError !== reason) {
+        pending.lastPollError = reason;
+        logger.warn('Чертежи NW: состояние разбора не получено', {
+          chatId: pending.chatId, quarter: pending.quarter, house: pending.name, documentId, error: reason,
+        });
+      }
+      return;
+    }
+    pending.lastPollError = '';
+    if (state?.progress && state.progress !== pending.lastProgress) {
+      pending.lastProgress = state.progress;
+      logger.info('Чертежи NW: разбор PDF', {
+        chatId: pending.chatId, quarter: pending.quarter, house: pending.name, documentId,
+        progress: state.progress, pagesDone: state.pages_done ?? 0, pagesTotal: state.pages_total ?? 0,
+      });
+    }
+    if (state?.status === 'ready') {
+      pendingUploads.delete(documentId);
+      const section = sectionFromDocument(state);
+      sessions.houses.update(pending.quarter, pending.name, { sections: [section] });
+      const add = pendingAdds.get(pending.chatId);
+      if (add?.stage === 'parsing' && add.documentId === documentId) pendingAdds.delete(pending.chatId);
+      const sheets = section.files[0]?.sheets ?? 0;
+      logger.info('Чертежи NW: PDF разобран, дом добавлен', {
+        chatId: pending.chatId, quarter: pending.quarter, house: pending.name, documentId,
+        fileName: state.name ?? pending.fileName, section: section.mark, sheets, pages: state.pages_total ?? 0,
+      });
+      await notify(pending.chatId, `Дом ${pending.name} добавлен. PDF «${state.name ?? pending.fileName}» разобран: раздел ${section.mark}, ${sheets} л.`);
+      await showHouses(pending.chatId);
+    } else if (state?.status === 'failed') {
+      pendingUploads.delete(documentId);
+      const add = pendingAdds.get(pending.chatId);
+      if (add?.stage === 'parsing' && add.documentId === documentId) {
+        pendingAdds.set(pending.chatId, { ...add, stage: 'pdf', documentId: '' });
+      }
+      logger.error('Чертежи NW: PDF не разобран', {
+        chatId: pending.chatId, quarter: pending.quarter, house: pending.name, documentId,
+        fileName: state.name ?? pending.fileName, error: state?.error ?? 'неизвестная ошибка',
+      });
+      await notify(pending.chatId, `PDF «${state.name ?? pending.fileName}» не разобран: ${state?.error ?? 'неизвестная ошибка'}. Пришлите другой PDF или /cancel.`);
+    }
   };
 
   const showParts = async (chatId) => {
@@ -297,6 +605,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
 
   // Кнопка «Проверка по запросу»: просит текст запроса; без выбранного дома запрос не принимается.
   const askQuery = async (chatId) => {
+    pendingAdds.delete(chatId);
     const session = sessions.get(chatId);
     if (!houseOf(session.house)) {
       await reply(chatId, 'Сначала выберите дом.');
@@ -312,16 +621,19 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     const house = houseOf(session.house);
     if (!house) {
       pendingQueries.delete(chatId);
+      logger.warn('Проверка по запросу не запущена: дом не выбран', { chatId });
       await reply(chatId, 'Сначала выберите дом.');
       return;
     }
     const prompt = buildQueryPrompt({ query, quarter: session.quarter, house });
     if (prompt.length > PROMPT_LIMIT) {
+      logger.warn('Проверка по запросу не запущена: запрос слишком длинный', { chatId, query, promptLength: prompt.length });
       await reply(chatId, `Запрос слишком длинный: текст задания длиннее ${PROMPT_LIMIT} знаков — сократите запрос.`);
       return;
     }
     const busy = [...active.values()].filter((tracked) => tracked.chatId === chatId).length;
     if (busy) {
+      logger.warn('Проверка по запросу не запущена: есть активные задания', { chatId, busy });
       await reply(chatId, `Дождитесь завершения текущей проверки: ${busy} заданий ещё выполняются.`);
       return;
     }
@@ -329,20 +641,27 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       const created = await demo.createQuery({ agentId, task: prompt, quarter: session.quarter, house: session.house });
       active.set(created.job.id, { chatId, recordId: '', query });
       pendingQueries.delete(chatId);
+      logger.info('Проверка по запросу запущена', {
+        chatId, jobId: created.job.id, quarter: session.quarter, house: session.house, query, promptLength: prompt.length,
+      });
       await reply(chatId, 'Проверка по запросу запущена.');
     } catch (error) {
-      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${error instanceof Error ? error.message : String(error)}`);
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.error('Проверка по запросу не запущена: сервер демо недоступен', { chatId, quarter: session.quarter, house: session.house, error: reason });
+      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${reason}`);
     }
   };
 
   const start = async (chatId, only = null) => {
     const session = sessions.get(chatId);
     if (!only && !session.marked.length) {
+      logger.warn('Проверка по ТЗ не запущена: не отмечены записи', { chatId });
       await reply(chatId, 'Отметьте хотя бы одну проверку.');
       return;
     }
     const house = houseOf(session.house);
     if (!house) {
+      logger.warn('Проверка по ТЗ не запущена: дом не выбран', { chatId, recordId: only });
       await reply(chatId, 'Сначала выберите дом.');
       return;
     }
@@ -350,32 +669,44 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     try {
       tasks = await demo.agentTasks();
     } catch (error) {
-      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${error instanceof Error ? error.message : String(error)}`);
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.error('Проверка по ТЗ не запущена: сервер демо недоступен', { chatId, quarter: session.quarter, house: session.house, error: reason });
+      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${reason}`);
       return;
     }
     const busy = [...active.values()].filter((tracked) => tracked.chatId === chatId).length;
     if (busy) {
+      logger.warn('Проверка по ТЗ не запущена: есть активные задания', { chatId, busy });
       await reply(chatId, `Дождитесь завершения текущей проверки: ${busy} заданий ещё выполняются.`);
       return;
     }
     const batch = only ? [only] : [...session.marked];
+    logger.info('Проверка по ТЗ: запуск', {
+      chatId, quarter: session.quarter, house: session.house, records: batch, only: Boolean(only),
+    });
     rows.set(chatId, []);
     let launched = 0;
     for (const recordId of batch) {
       const record = findRecord(tree, recordId);
       const part = tree.parts.find((item) => item.id === record?.part);
-      if (!record || !part) continue;
+      if (!record || !part) {
+        logger.warn('Проверка по ТЗ: запись не найдена', { chatId, recordId });
+        continue;
+      }
       let text = tasks.tasks[recordId]?.text;
       if (!text) {
         try {
           text = (await demo.typicalTask(recordId)).text;
         } catch (error) {
-          await reply(chatId, `${recordId}: текст задачи не получен — ${error instanceof Error ? error.message : String(error)}`);
+          const reason = error instanceof Error ? error.message : String(error);
+          logger.error('Проверка по ТЗ: текст задачи не получен', { chatId, recordId, error: reason });
+          await reply(chatId, `${recordId}: текст задачи не получен — ${reason}`);
           continue;
         }
       }
       const prompt = buildPrompt({ record, part, taskText: text, common: tasks.common, quarter: session.quarter, house });
       if (prompt.length > PROMPT_LIMIT) {
+        logger.warn('Проверка по ТЗ: текст задачи слишком длинный', { chatId, recordId, promptLength: prompt.length });
         await reply(chatId, `${recordId}: текст задачи длиннее ${PROMPT_LIMIT} знаков — проверка не запущена.`);
         continue;
       }
@@ -383,14 +714,21 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
         const created = await demo.createJob({ recordId, agentId, task: prompt, quarter: session.quarter, house: session.house });
         active.set(created.job.id, { chatId, recordId });
         launched += 1;
+        logger.info('Проверка по ТЗ: задание создано', {
+          chatId, recordId, jobId: created.job.id, quarter: session.quarter, house: session.house, promptLength: prompt.length,
+        });
       } catch (error) {
-        await reply(chatId, `${recordId}: ${error instanceof Error ? error.message : String(error)}`);
+        const reason = error instanceof Error ? error.message : String(error);
+        logger.error('Проверка по ТЗ: задание не создано', { chatId, recordId, quarter: session.quarter, house: session.house, error: reason });
+        await reply(chatId, `${recordId}: ${reason}`);
       }
     }
     if (launched > 0) {
+      logger.info('Проверка по ТЗ: запущено заданий', { chatId, launched, requested: batch.length });
       await reply(chatId, `Проверка запущена: ${launched} записей.`);
       if (!only) sessions.patch(chatId, { marked: [] });
     } else {
+      logger.warn('Проверка по ТЗ: ни одно задание не запущено', { chatId, requested: batch.length });
       rows.delete(chatId);
       await reply(chatId, 'Ни одна проверка не запущена — отметки сохранены.');
     }
@@ -425,7 +763,7 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     try {
       await reply(chatId, text, undefined, parseMode);
     } catch (error) {
-      process.stderr.write(`Бот: сообщение в ${chatId} не отправлено: ${error instanceof Error ? error.message : String(error)}\n`);
+      logger.warn('Сообщение в чат не отправлено', { chatId, error: error instanceof Error ? error.message : String(error) });
     }
   };
 
@@ -440,7 +778,9 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
         await telegram.sendPhoto({ chatId: tracked.chatId, bytes: file.bytes, fileName, caption, contentType: file.contentType });
         return;
       } catch (error) {
-        process.stderr.write(`Бот: фотография «${item.alt}» отвергнута, уходит документом: ${error instanceof Error ? error.message : String(error)}\n`);
+        logger.warn('Фотография отвергнута Telegram, уходит документом', {
+          chatId: tracked.chatId, recordId: tracked.recordId, alt: item.alt, error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
     await telegram.sendDocument({ chatId: tracked.chatId, bytes: file.bytes, fileName, caption, contentType: file.contentType });
@@ -453,66 +793,93 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     const seen = new Set();
     const items = media.filter((item) => !seen.has(item.path) && seen.add(item.path));
     if (items.length > MEDIA_LIMIT) {
-      process.stderr.write(`Бот: пропущено вложений сверх предела ${MEDIA_LIMIT}: ${items.length - MEDIA_LIMIT}\n`);
+      logger.warn('Вложений отчёта сверх предела — лишние пропущены', {
+        chatId: tracked.chatId, recordId: tracked.recordId, limit: MEDIA_LIMIT, skipped: items.length - MEDIA_LIMIT,
+      });
     }
     for (const item of items.slice(0, MEDIA_LIMIT)) {
       try {
         await deliverMediaItem(tracked, item);
       } catch (error) {
-        process.stderr.write(`Бот: вложение «${item.alt}» не доставлено: ${error instanceof Error ? error.message : String(error)}\n`);
+        logger.warn('Вложение отчёта не доставлено', {
+          chatId: tracked.chatId, recordId: tracked.recordId, alt: item.alt, path: item.path,
+          error: error instanceof Error ? error.message : String(error),
+        });
         await notify(tracked.chatId, `вложение недоступно: ${item.alt || 'без названия'}`);
       }
     }
   };
 
   const jobs = async () => {
-    if (!active.size) return;
-    const list = await demo.jobs();
-    const known = new Set(list.map((job) => job.id));
-    for (const [id, tracked] of active) {
-      if (known.has(id)) {
-        missing.delete(id);
-        continue;
-      }
-      const count = (missing.get(id) ?? 0) + 1;
-      if (count < LOST_AFTER_POLLS) {
-        missing.set(id, count);
-        continue;
-      }
-      missing.delete(id);
-      active.delete(id);
-      await notify(tracked.chatId, tracked.query
-        ? 'Проверка по запросу: задание потеряно — сервер демо перезапущен, повторите запрос'
-        : `${tracked.recordId}: задание потеряно — сервер демо перезапущен, запустите проверку снова`);
-      if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'задание потеряно', report: false });
-    }
-    for (const job of list) {
-      const tracked = active.get(job.id);
-      if (!tracked) continue;
-      if (job.phase === 'done') {
-        try {
-          await deliver(tracked, job);
-          if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
-        } catch (error) {
-          await notify(tracked.chatId, tracked.query
-            ? `Проверка по запросу: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`
-            : `${tracked.recordId}: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`);
-          if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'результат не доставлен', report: false });
+    if (!active.size && !pendingUploads.size) return;
+    if (active.size) {
+      const list = await demo.jobs();
+      const known = new Set(list.map((job) => job.id));
+      for (const [id, tracked] of active) {
+        if (known.has(id)) {
+          missing.delete(id);
+          continue;
         }
-        active.delete(job.id);
-      } else if (job.phase === 'failed') {
-        await notify(tracked.chatId, tracked.query ? `Проверка по запросу: ${job.error}` : `${tracked.recordId}: ${job.error}`);
-        active.delete(job.id);
-        if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'ошибка', report: false });
+        const count = (missing.get(id) ?? 0) + 1;
+        if (count < LOST_AFTER_POLLS) {
+          missing.set(id, count);
+          continue;
+        }
+        missing.delete(id);
+        active.delete(id);
+        logger.warn('Задание проверки потеряно', {
+          chatId: tracked.chatId, jobId: id, recordId: tracked.recordId || '', query: tracked.query || '',
+        });
+        await notify(tracked.chatId, tracked.query
+          ? 'Проверка по запросу: задание потеряно — сервер демо перезапущен, повторите запрос'
+          : `${tracked.recordId}: задание потеряно — сервер демо перезапущен, запустите проверку снова`);
+        if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'задание потеряно', report: false });
+      }
+      for (const job of list) {
+        const tracked = active.get(job.id);
+        if (!tracked) continue;
+        if (job.phase === 'done') {
+          try {
+            await deliver(tracked, job);
+            if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
+            logger.info(tracked.query ? 'Проверка по запросу доставлена' : 'Проверка по ТЗ доставлена', {
+              chatId: tracked.chatId, jobId: job.id, recordId: tracked.recordId || '', query: tracked.query || '',
+              house: job.house || '', quarter: job.quarter || '',
+              verdict: tracked.query ? '' : verdictOf(job.answer),
+              reportPath: job.reportPath || '', reportName: job.reportName || '',
+            });
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            logger.error('Результат проверки не доставлен', {
+              chatId: tracked.chatId, jobId: job.id, recordId: tracked.recordId || '', query: tracked.query || '', error: reason,
+            });
+            await notify(tracked.chatId, tracked.query
+              ? `Проверка по запросу: результат не доставлен — ${reason}`
+              : `${tracked.recordId}: результат не доставлен — ${reason}`);
+            if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'результат не доставлен', report: false });
+          }
+          active.delete(job.id);
+        } else if (job.phase === 'failed') {
+          logger.error('Задание проверки завершилось ошибкой', {
+            chatId: tracked.chatId, jobId: job.id, recordId: tracked.recordId || '', query: tracked.query || '', error: job.error || '',
+          });
+          await notify(tracked.chatId, tracked.query ? `Проверка по запросу: ${job.error}` : `${tracked.recordId}: ${job.error}`);
+          active.delete(job.id);
+          if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'ошибка', report: false });
+        }
+      }
+      const busy = new Set([...active.values()].map((tracked) => tracked.chatId));
+      for (const [chatId, list2] of rows) {
+        if (busy.has(chatId) || !list2.length) continue;
+        for (const chunk of chunksOf(`Сводка по проверкам\n${summaryHtml(list2)}`)) {
+          await notify(chatId, chunk, 'HTML');
+        }
+        logger.info('Сводка по проверкам отправлена', { chatId, checks: list2.length });
+        rows.delete(chatId);
       }
     }
-    const busy = new Set([...active.values()].map((tracked) => tracked.chatId));
-    for (const [chatId, list2] of rows) {
-      if (busy.has(chatId) || !list2.length) continue;
-      for (const chunk of chunksOf(`Сводка по проверкам\n${summaryHtml(list2)}`)) {
-        await notify(chatId, chunk, 'HTML');
-      }
-      rows.delete(chatId);
+    for (const [documentId, pending] of [...pendingUploads.entries()]) {
+      await pollUpload(documentId, pending);
     }
   };
 
@@ -540,10 +907,30 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       return;
     }
     if (update.message) {
+      // PDF в сценарии добавления дома: принимается только на этапе ожидания PDF.
+      if (update.message.document) {
+        const add = pendingAdds.get(chatId);
+        if (add?.stage === 'pdf') await handlePdfDocument(chatId, update.message);
+        else if (add?.stage === 'parsing') await reply(chatId, 'Дождитесь окончания разбора PDF.');
+        else if (pendingQueries.has(chatId)) await reply(chatId, 'Введите запрос текстом.');
+        else await reply(chatId, 'PDF принимается при добавлении дома: «🏠 Дом» → «➕ Добавить дом».');
+        return;
+      }
       // Подписи кнопок нижней клавиатуры приходят текстом и ведут в те же обработчики, что команды.
       const menuButton = text === '🏠 Дом' || isChecksButton(text) || text === '▶️ Старт' || text === '🔎 Проверка по запросу';
       const command = text.startsWith('/');
       const cancel = text === '/cancel' || text === '/отмена';
+      if (pendingAdds.has(chatId) && !menuButton && !command) {
+        await handleAddText(chatId, text);
+        return;
+      }
+      if (pendingAdds.has(chatId)) {
+        pendingAdds.delete(chatId);
+        if (cancel) {
+          await reply(chatId, 'Добавление дома отменено.');
+          return;
+        }
+      }
       if (pendingQueries.has(chatId) && !menuButton && !command) {
         if (!text) {
           await reply(chatId, 'Введите запрос текстом.');
@@ -573,9 +960,12 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     }
     if (update.callback_query) {
       pendingQueries.delete(chatId);
+      pendingAdds.delete(chatId);
       await telegram.answerCallbackQuery({ id: update.callback_query.id });
       const { command, args } = parseCallback(update.callback_query.data);
       if (command === 'house') await showHouses(chatId);
+      else if (command === 'addhouse') await askAddHouse(chatId);
+      else if (command === 'aq') await chooseQuarter(chatId, args[0] ?? '');
       else if (command === 'checks') await showParts(chatId);
       else if (command === 'h') {
         sessions.patch(chatId, { quarter: args[0] ?? '', house: args[1] ?? '' });

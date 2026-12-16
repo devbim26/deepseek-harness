@@ -75,13 +75,27 @@ export const mainKeyboard = (checks = 0) => ({
 });
 
 /**
- * Клавиатура домов.
+ * Клавиатура домов: выбор дома и добавление нового дома с загрузкой PDF.
  * @param {Array<object>} houses кварталы с домами.
  * @returns {object} клавиатура.
  */
-export const housesKeyboard = (houses) => ({
-  inline_keyboard: houses.flatMap((quarter) => quarter.houses.map((house) => [button(house.name, `h:${quarter.quarter}|${house.name}`)])),
-});
+export const housesKeyboard = (houses) => {
+  const rows = houses.flatMap((quarter) => quarter.houses.map((house) => [button(house.name, `h:${quarter.quarter}|${house.name}`)]));
+  rows.push([button('➕ Добавить дом', 'addhouse')]);
+  return { inline_keyboard: rows };
+};
+
+/**
+ * Клавиатура кварталов при добавлении дома: кварталы «Чертежей» и новый квартал.
+ * @param {Array<object>} developments кварталы из drawing5 (development_id, name).
+ * @returns {object} клавиатура.
+ */
+export const quartersKeyboard = (developments) => {
+  const rows = developments.map((item) => [button(item.name, `aq:${item.development_id}`)]);
+  rows.push([button('➕ Новый квартал', 'aq:new')]);
+  rows.push([button('◀ Назад', 'house')]);
+  return { inline_keyboard: rows };
+};
 
 /**
  * Клавиатура частей дерева.

@@ -100,6 +100,34 @@ test('ответ на нажатие: идентификатор уходит в
   assert.deepEqual(JSON.parse(calls[0].body), { callback_query_id: 'cb-1', text: 'Готово' });
 });
 
+test('файл: getFile возвращает путь, downloadFile скачивает байты', async (t) => {
+  const { calls, baseUrl } = await server(t, (req, res) => {
+    if (req.url.includes('/getFile')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, result: { file_id: 'f1', file_path: 'documents/file_1.pdf', file_size: 3 } }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/pdf' });
+    res.end(Buffer.from([37, 80, 68]));
+  });
+  const telegram = createTelegram({ token: 'TOKEN', baseUrl: `${baseUrl}/` });
+  const info = await telegram.getFile({ fileId: 'f1' });
+  assert.equal(info.file_path, 'documents/file_1.pdf');
+  assert.deepEqual(JSON.parse(calls[0].body), { file_id: 'f1' });
+  const bytes = await telegram.downloadFile({ filePath: info.file_path });
+  assert.deepEqual([...bytes], [37, 80, 68]);
+  assert.match(calls[1].url, /\/file\/botTOKEN\/documents\/file_1\.pdf$/);
+});
+
+test('файл: ошибка скачивания — ошибка с описанием', async (t) => {
+  const { baseUrl } = await server(t, (req, res) => {
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, description: 'file not found' }));
+  });
+  const telegram = createTelegram({ token: 'TOKEN', baseUrl });
+  await assert.rejects(() => telegram.downloadFile({ filePath: 'documents/missing.pdf' }), /file not found/);
+});
+
 test('отказ Telegram: ok не true — ошибка с описанием', async (t) => {
   const { baseUrl } = await server(t, (req, res) => {
     res.writeHead(400, { 'content-type': 'application/json' });
