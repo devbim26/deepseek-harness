@@ -31,6 +31,7 @@ const INDEX = resolve(DEMO, 'TZ-control.html');
 const API = '/api/agent-tasks';
 const NW_API = '/api/nw';
 const JOBS_API = `${NW_API}/jobs`;
+const QUERY_API = `${NW_API}/query`;
 const SETTINGS_API = '/api/agent-settings';
 const RESTART_API = '/api/restart';
 // Задания агента: предел одновременных прогонов на сайте (TZ_DEMO_JOB_SLOTS), пауза опроса, срок ожидания
@@ -677,29 +678,38 @@ export function createDemoServer({
     }
   }
 
-  // Маршруты заданий агента: создание и список. Возвращает true, если путь относится к ним.
+  // Маршруты заданий агента: проверка записи (GET/POST /api/nw/jobs) и свободный запрос
+  // (POST /api/nw/query — без записи реестра). Возвращает true, если путь относится к ним.
   async function jobRoutes(req, res, pathname, recordsList) {
-    if (pathname !== JOBS_API) return false;
+    if (pathname !== JOBS_API && pathname !== QUERY_API) return false;
+    const queryJob = pathname === QUERY_API;
     try {
       assertSameHost(req);
       const method = req.method ?? 'GET';
-      if (method === 'GET') {
+      if (!queryJob && method === 'GET') {
         sendJson(res, 200, { jobs: [...jobs.values()].reverse().map(jobView) });
       } else if (method === 'POST') {
         const body = await readJsonBody(req);
-        if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями recordId, agentId, task, quarter, house');
+        if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+          throw new Reply(400, queryJob
+            ? 'ожидается JSON с полями agentId, task, quarter, house'
+            : 'ожидается JSON с полями recordId, agentId, task, quarter, house');
+        }
         // recordId проверяется по реестру — задание ссылается на живую запись; остальные поля — непустые
-        // строки, агента против каталога сайта проверяет плагин.
+        // строки, агента против каталога сайта проверяет плагин. Свободный запрос записи не имеет.
         const field = (name, limit) => {
           if (typeof body[name] !== 'string' || body[name].trim() === '' || body[name].length > limit) {
             throw new Reply(400, `поле «${name}» — непустая строка до ${limit} знаков`);
           }
           return body[name];
         };
-        const recordId = field('recordId', 64);
-        recordOf(recordId, recordsOf(recordsList));
-        for (const job of jobs.values()) {
-          if (job.recordId === recordId && JOB_ACTIVE_PHASES.has(job.phase)) throw new Reply(409, `запись ${recordId} уже проверяется — дождитесь ответа`);
+        let recordId = '';
+        if (!queryJob) {
+          recordId = field('recordId', 64);
+          recordOf(recordId, recordsOf(recordsList));
+          for (const job of jobs.values()) {
+            if (job.recordId === recordId && JOB_ACTIVE_PHASES.has(job.phase)) throw new Reply(409, `запись ${recordId} уже проверяется — дождитесь ответа`);
+          }
         }
         const job = {
           id: `job-${jobSeq += 1}`, recordId, agentId: field('agentId', 128), agentName: '',

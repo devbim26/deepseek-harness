@@ -56,6 +56,21 @@ test('задание: создаётся и доходит до готового
   assert.equal(job.reportPath, REPORT_PATH);
 });
 
+test('запрос: задание создаётся без записи реестра и доходит до готового', async (t) => {
+  const demo = await startDemo(t);
+  const created = await demo.createQuery({ agentId: AGENT, task: 'Запрос: найди все лючки', quarter: 'Квартал 7', house: '7.3' });
+  assert.equal(created.job.recordId, '');
+  const deadline = Date.now() + 10000;
+  let job = created.job;
+  while (job.phase !== 'done' && job.phase !== 'failed' && Date.now() < deadline) {
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+    const jobs = await demo.jobs();
+    job = jobs.find((item) => item.id === created.job.id) ?? job;
+  }
+  assert.equal(job.phase, 'done');
+  assert.equal(job.reportPath, REPORT_PATH);
+});
+
 test('отчёт: файл приходит байтами', async (t) => {
   const demo = await startDemo(t);
   const report = await demo.report(REPORT_PATH);

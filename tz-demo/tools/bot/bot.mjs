@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRecord } from './tree.mjs';
-import { PROMPT_LIMIT, buildPrompt } from './prompt.mjs';
+import { PROMPT_LIMIT, buildPrompt, buildQueryPrompt } from './prompt.mjs';
 import {
   mainKeyboard, housesKeyboard, partsKeyboard, recordsKeyboard, reportCardKeyboard, sectionsKeyboard, infoKeyboard,
 } from './keyboard.mjs';
@@ -23,6 +23,14 @@ export const parseCallback = (data) => {
   const tail = separator === -1 ? '' : text.slice(separator + 1);
   return { command, args: tail ? tail.split('|') : [] };
 };
+
+/**
+ * Признак кнопки «Проверки по ТЗ» в нижней клавиатуре: прежний текст «Проверки» тоже принимается.
+ * @param {string} text текст сообщения.
+ * @returns {boolean} true для кнопки проверок.
+ */
+const isChecksButton = (text) => text === '📋 Проверки' || text.startsWith('📋 Проверки (')
+  || text === '📋 Проверки по ТЗ' || text.startsWith('📋 Проверки по ТЗ (');
 
 /** Предел вердикта в сводке: длинная первая строка ответа усекается. */
 const VERDICT_LIMIT = 300;
@@ -114,6 +122,8 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   const active = new Map();
   const missing = new Map();
   const rows = new Map();
+  // Чаты, ожидающие текст свободного запроса после кнопки «Проверка по запросу».
+  const pendingQueries = new Set();
   // Белый список: числовые идентификаторы чатов и ники пользователей («@ник» или «ник», регистр не важен).
   const entries = allowedChats.map((entry) => String(entry).trim()).filter(Boolean);
   const allowed = new Set(entries.filter((entry) => /^-?\d+$/.test(entry)));
@@ -285,6 +295,46 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     await showReport(chatId, recordId, page, partId, number);
   };
 
+  // Кнопка «Проверка по запросу»: просит текст запроса; без выбранного дома запрос не принимается.
+  const askQuery = async (chatId) => {
+    const session = sessions.get(chatId);
+    if (!houseOf(session.house)) {
+      await reply(chatId, 'Сначала выберите дом.');
+      return;
+    }
+    pendingQueries.add(chatId);
+    await reply(chatId, 'Введите запрос для поиска по документации дома, например: «найди все лючки». Отмена — /cancel.');
+  };
+
+  // Свободный запрос уходит выбранному агенту NW отдельным заданием демо-сервера.
+  const submitQuery = async (chatId, query) => {
+    const session = sessions.get(chatId);
+    const house = houseOf(session.house);
+    if (!house) {
+      pendingQueries.delete(chatId);
+      await reply(chatId, 'Сначала выберите дом.');
+      return;
+    }
+    const prompt = buildQueryPrompt({ query, quarter: session.quarter, house });
+    if (prompt.length > PROMPT_LIMIT) {
+      await reply(chatId, `Запрос слишком длинный: текст задания длиннее ${PROMPT_LIMIT} знаков — сократите запрос.`);
+      return;
+    }
+    const busy = [...active.values()].filter((tracked) => tracked.chatId === chatId).length;
+    if (busy) {
+      await reply(chatId, `Дождитесь завершения текущей проверки: ${busy} заданий ещё выполняются.`);
+      return;
+    }
+    try {
+      const created = await demo.createQuery({ agentId, task: prompt, quarter: session.quarter, house: session.house });
+      active.set(created.job.id, { chatId, recordId: '', query });
+      pendingQueries.delete(chatId);
+      await reply(chatId, 'Проверка по запросу запущена.');
+    } catch (error) {
+      await reply(chatId, `Сервер демо недоступен — проверка не запущена: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
   const start = async (chatId, only = null) => {
     const session = sessions.get(chatId);
     if (!only && !session.marked.length) {
@@ -347,14 +397,17 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
   };
 
   const deliver = async (tracked, job) => {
-    const record = findRecord(tree, tracked.recordId);
+    const record = tracked.recordId ? findRecord(tree, tracked.recordId) : null;
     const session = sessions.get(tracked.chatId);
+    const title = tracked.query
+      ? `Проверка по запросу: ${tracked.query}`
+      : (record?.id ?? tracked.recordId);
     // Заголовок входит в предел сообщения: renderReport экранирует и усекает его вместе с ответом.
-    const rendered = renderReport(`${record?.id ?? tracked.recordId}\n${job.answer}`);
+    const rendered = renderReport(`${title}\n${job.answer}`);
     await reply(tracked.chatId, rendered.html, undefined, 'HTML');
     await deliverMedia(tracked, rendered.media);
     if (!job.reportPath) {
-      await reply(tracked.chatId, 'Отчёт не опубликован');
+      if (!tracked.query) await reply(tracked.chatId, 'Отчёт не опубликован');
       return;
     }
     const report = await demo.report(job.reportPath);
@@ -362,7 +415,9 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       chatId: tracked.chatId,
       bytes: report.bytes,
       fileName: job.reportName || report.name,
-      caption: `${record?.id ?? tracked.recordId} · дом ${job.house || session.house} · ${job.quarter || session.quarter}`,
+      caption: tracked.query
+        ? `Проверка по запросу · дом ${job.house || session.house} · ${job.quarter || session.quarter}`
+        : `${record?.id ?? tracked.recordId} · дом ${job.house || session.house} · ${job.quarter || session.quarter}`,
     });
   };
 
@@ -426,8 +481,10 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       }
       missing.delete(id);
       active.delete(id);
-      await notify(tracked.chatId, `${tracked.recordId}: задание потеряно — сервер демо перезапущен, запустите проверку снова`);
-      rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'задание потеряно', report: false });
+      await notify(tracked.chatId, tracked.query
+        ? 'Проверка по запросу: задание потеряно — сервер демо перезапущен, повторите запрос'
+        : `${tracked.recordId}: задание потеряно — сервер демо перезапущен, запустите проверку снова`);
+      if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'задание потеряно', report: false });
     }
     for (const job of list) {
       const tracked = active.get(job.id);
@@ -435,16 +492,18 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
       if (job.phase === 'done') {
         try {
           await deliver(tracked, job);
-          rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
+          if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: verdictOf(job.answer), report: Boolean(job.reportPath) });
         } catch (error) {
-          await notify(tracked.chatId, `${tracked.recordId}: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`);
-          rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'результат не доставлен', report: false });
+          await notify(tracked.chatId, tracked.query
+            ? `Проверка по запросу: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`
+            : `${tracked.recordId}: результат не доставлен — ${error instanceof Error ? error.message : String(error)}`);
+          if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'результат не доставлен', report: false });
         }
         active.delete(job.id);
       } else if (job.phase === 'failed') {
-        await notify(tracked.chatId, `${tracked.recordId}: ${job.error}`);
+        await notify(tracked.chatId, tracked.query ? `Проверка по запросу: ${job.error}` : `${tracked.recordId}: ${job.error}`);
         active.delete(job.id);
-        rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'ошибка', report: false });
+        if (!tracked.query) rows.get(tracked.chatId)?.push({ id: tracked.recordId, verdict: 'ошибка', report: false });
       }
     }
     const busy = new Set([...active.values()].map((tracked) => tracked.chatId));
@@ -482,15 +541,38 @@ export const createBot = ({ telegram, demo, tree, houses, sessions, agentId, all
     }
     if (update.message) {
       // Подписи кнопок нижней клавиатуры приходят текстом и ведут в те же обработчики, что команды.
+      const menuButton = text === '🏠 Дом' || isChecksButton(text) || text === '▶️ Старт' || text === '🔎 Проверка по запросу';
+      const command = text.startsWith('/');
+      const cancel = text === '/cancel' || text === '/отмена';
+      if (pendingQueries.has(chatId) && !menuButton && !command) {
+        if (!text) {
+          await reply(chatId, 'Введите запрос текстом.');
+          return;
+        }
+        await submitQuery(chatId, text);
+        return;
+      }
+      if (pendingQueries.has(chatId)) {
+        pendingQueries.delete(chatId);
+        if (cancel) {
+          await reply(chatId, 'Ввод запроса отменён.');
+          return;
+        }
+      } else if (cancel) {
+        await reply(chatId, 'Ввод запроса не ожидается.');
+        return;
+      }
       if (text === '/start' || text.startsWith('/start ') || text === '/menu') await showMenu(chatId);
       else if (text === '🏠 Дом' || text === '/house') await showHouses(chatId);
-      else if (text === '📋 Проверки' || text.startsWith('📋 Проверки (') || text === '/checks') await showParts(chatId);
+      else if (isChecksButton(text) || text === '/checks') await showParts(chatId);
       else if (text === '▶️ Старт' || text === '/run') await start(chatId);
+      else if (text === '🔎 Проверка по запросу' || text === '/query') await askQuery(chatId);
       else if (text === '/invite' || text === '/пригласить') await showInvite(chatId, update.message.from?.username ?? '');
       else await reply(chatId, 'Не понимаю команду. Выберите пункт меню.');
       return;
     }
     if (update.callback_query) {
+      pendingQueries.delete(chatId);
       await telegram.answerCallbackQuery({ id: update.callback_query.id });
       const { command, args } = parseCallback(update.callback_query.data);
       if (command === 'house') await showHouses(chatId);

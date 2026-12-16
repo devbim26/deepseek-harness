@@ -7,9 +7,12 @@ const PART = { id: 'R3-1', name: 'Глава 1. Архитектурные ре�
   { key: 'R3-1|1.3.10', title: 'Кондиционеры', records: [{ id: 'ТЗ5-0455', short: 'Кондиционеры' }] },
 ] };
 
-test('меню: постоянная клавиатура с домом, проверками и стартом', () => {
+test('меню: постоянная клавиатура с домом, проверками по ТЗ и проверкой по запросу', () => {
   const keyboard = mainKeyboard(863);
-  assert.deepEqual(keyboard.keyboard.map((row) => row.map((button) => button.text)), [['🏠 Дом', '📋 Проверки (863)'], ['▶️ Старт']]);
+  assert.deepEqual(keyboard.keyboard.map((row) => row.map((button) => button.text)), [
+    ['🏠 Дом', '📋 Проверки по ТЗ (863)'],
+    ['🔎 Проверка по запросу'],
+  ]);
   assert.equal(keyboard.resize_keyboard, true);
   assert.equal(keyboard.is_persistent, true);
 });

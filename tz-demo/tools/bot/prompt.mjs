@@ -6,15 +6,21 @@ import { partShort } from './tree.mjs';
 export const PROMPT_LIMIT = 4000;
 
 /**
+ * Строки комплектов разделов: при нескольких разделах марка ставится перед комплектом.
+ * @param {Array<object>} sections разделы дома или их часть.
+ * @returns {string[]} строки комплектов.
+ */
+const formatMaterials = (sections) => sections.map(
+  (section) => `${sections.length > 1 ? `${section.mark}: ` : ''}${section.files.map((file) => `${file.label} (${file.sheets} л.)`).join(', ')}`,
+);
+
+/**
  * Комплекты раздела дома по домену записи: «АР: выпуск (100 л.), изм. 1 (56 л.)».
  * @param {object} record запись реестра.
  * @param {object} house дом со разделами и файлами.
  * @returns {string[]} строки комплектов.
  */
-const materialsOf = (record, house) => {
-  const sections = (house.sections ?? []).filter((section) => section.domain === record.domain);
-  return sections.map((section) => `${sections.length > 1 ? `${section.mark}: ` : ''}${section.files.map((file) => `${file.label} (${file.sheets} л.)`).join(', ')}`);
-};
+const materialsOf = (record, house) => formatMaterials((house.sections ?? []).filter((section) => section.domain === record.domain));
 
 /**
  * Текст задачи агенту по записи реестра.
@@ -34,5 +40,21 @@ export const buildPrompt = ({ record, part, taskText, common, quarter, house }) 
     '',
     'Общая инструкция:',
     common,
+  ].join('\n');
+};
+
+/**
+ * Текст задания агенту по свободному запросу пользователя.
+ * @param {{query: string, quarter: string, house: object}} options запрос, квартал и дом.
+ * @returns {string} текст задания.
+ */
+export const buildQueryPrompt = ({ query, quarter, house }) => {
+  const files = formatMaterials(house.sections ?? []);
+  return [
+    `Запрос: ${query}`,
+    `Объект: ${quarter}, дом ${house.name}`,
+    `Материалы: ${files.length ? files.join('; ') : 'комплекты дома не загружены'}`,
+    '',
+    'Найди ответ на запрос в документации дома. Перечисли найденное с адресами (файл, лист, таблица или ось); если ничего не найдено — напиши, что не найдено.',
   ].join('\n');
 };

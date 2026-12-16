@@ -88,7 +88,10 @@ test('меню: /start присылает постоянную клавиату�
   await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, text: '/start' } });
   assert.equal(telegram.sent[0].text, 'Проверки NW');
   const keyboard = telegram.sent[0].replyMarkup;
-  assert.deepEqual(keyboard.keyboard.map((row) => row.map((item) => item.text)), [['🏠 Дом', '📋 Проверки (1)'], ['▶️ Старт']]);
+  assert.deepEqual(keyboard.keyboard.map((row) => row.map((item) => item.text)), [
+    ['🏠 Дом', '📋 Проверки по ТЗ (1)'],
+    ['🔎 Проверка по запросу'],
+  ]);
   assert.equal(keyboard.resize_keyboard, true);
   assert.equal(keyboard.is_persistent, true);
 });
@@ -99,10 +102,66 @@ test('кнопка Дом: текст с нижней клавиатуры от�
   assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Выберите дом'));
 });
 
-test('кнопка Проверки: текст с нижней клавиатуры открывает части дерева', async (t) => {
+test('кнопка Проверки по ТЗ: текст с нижней клавиатуры открывает части дерева', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: '📋 Проверки по ТЗ (1)' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Выберите раздел ТЗ'));
+});
+
+test('кнопка Проверки: старый текст с нижней клавиатуры тоже открывает части дерева', async (t) => {
   const { bot, telegram } = await startBot(t);
   await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: '📋 Проверки (1)' } });
   assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Выберите раздел ТЗ'));
+});
+
+test('проверка по запросу: без выбранного дома — просьба выбрать дом', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, text: '🔎 Проверка по запросу' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Сначала выберите дом.'));
+});
+
+test('проверка по запросу: запрос уходит агенту, ответ и PDF приходят в чат без сводки проверок', async (t) => {
+  const { bot, telegram, nw } = await startBot(t);
+  await press(bot, 'h:Квартал 7|7.3');
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 42 }, text: '🔎 Проверка по запросу' } });
+  assert.match(telegram.sent.at(-1).text, /Введите запрос/);
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: 'найди все лючки' } });
+  assert.ok(telegram.sent.some((item) => item.kind === 'message' && item.text === 'Проверка по запросу запущена.'));
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline && !telegram.sent.some((item) => item.kind === 'document')) {
+    await bot.jobs();
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  }
+  const started = nw.state.started.at(-1);
+  assert.ok(started, 'запрос не ушёл агенту');
+  assert.match(started.task, /^Запрос: найди все лючки$/m);
+  assert.equal(started.agents[0].id, AGENT);
+  assert.equal(started.quarter, 'Квартал 7');
+  assert.equal(started.house, '7.3');
+  const report = telegram.sent.find((item) => item.kind === 'message' && item.text.startsWith('Проверка по запросу:'));
+  assert.ok(report, 'сообщение с ответом не пришло');
+  assert.match(report.text, /Соответствует/);
+  assert.ok(telegram.sent.some((item) => item.kind === 'document' && /Проверка по запросу/.test(item.caption)));
+  assert.ok(!telegram.sent.some((item) => item.kind === 'message' && item.text.startsWith('Сводка')), 'сводка по проверкам не нужна');
+});
+
+test('проверка по запросу: /cancel отменяет ввод, следующий текст — обычная команда', async (t) => {
+  const { bot, telegram } = await startBot(t);
+  await press(bot, 'h:Квартал 7|7.3');
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, text: '🔎 Проверка по запросу' } });
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 42 }, text: '/cancel' } });
+  assert.match(telegram.sent.at(-1).text, /отмен/i);
+  await bot.handleUpdate({ update_id: 3, message: { chat: { id: 42 }, text: 'найди все лючки' } });
+  assert.equal(telegram.sent.at(-1).text, 'Не понимаю команду. Выберите пункт меню.');
+});
+
+test('проверка по запросу: слишком длинный запрос отклоняется с пояснением', async (t) => {
+  const { bot, telegram, nw } = await startBot(t);
+  await press(bot, 'h:Квартал 7|7.3');
+  await bot.handleUpdate({ update_id: 1, message: { chat: { id: 42 }, text: '🔎 Проверка по запросу' } });
+  await bot.handleUpdate({ update_id: 2, message: { chat: { id: 42 }, text: 'а'.repeat(5000) } });
+  assert.match(telegram.sent.at(-1).text, /Запрос слишком длинный/);
+  assert.equal(nw.state.started.length, 0);
 });
 
 test('список проверок: подпись без шифра, иконка статуса и открытие карточки', async (t) => {

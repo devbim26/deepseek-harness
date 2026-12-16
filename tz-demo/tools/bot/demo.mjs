@@ -29,6 +29,13 @@ export const createDemo = ({ baseUrl }) => {
         body: JSON.stringify({ recordId, agentId, task, quarter, house }),
       });
     },
+    async createQuery({ agentId, task, quarter, house }) {
+      return json('/api/nw/query', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentId, task, quarter, house }),
+      });
+    },
     async jobs() {
       const payload = await json('/api/nw/jobs');
       return Array.isArray(payload?.jobs) ? payload.jobs : [];

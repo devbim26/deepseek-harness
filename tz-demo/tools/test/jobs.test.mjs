@@ -184,6 +184,45 @@ test('задание: предел параллельности — вторая
   assert.equal(jobOf(jobs, 'ТЗ5-0002').phase, 'queued');
 });
 
+test('запрос: POST /api/nw/query создаёт задание без записи реестра и доходит до ответа', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base);
+  const created = await call('POST', '/api/nw/query', { agentId: AGENT, task: 'Запрос: найди все лючки', quarter: 'Квартал 7', house: '7.3' });
+  assert.equal(created.status, 201);
+  assert.equal(created.json.job.recordId, '');
+  assert.ok(['queued', 'sent'].includes(created.json.job.phase));
+  assert.ok(await waitFor(() => nw.state.started.length === 1));
+  assert.deepEqual(nw.state.started[0].agents, [{ id: AGENT }]);
+  assert.equal(nw.state.started[0].task, 'Запрос: найди все лючки');
+  assert.equal(nw.state.started[0].quarter, 'Квартал 7');
+  assert.equal(nw.state.started[0].house, '7.3');
+  assert.ok(await waitFor(async () => (await jobsOf(call)).find((job) => job.id === created.json.job.id)?.phase === 'done'));
+  const job = (await jobsOf(call)).find((item) => item.id === created.json.job.id);
+  assert.equal(job.answer, 'Соответствует: ширина 1,8 м — лист 7.');
+  assert.equal(job.reportPath, REPORT_PATH);
+});
+
+test('запрос: маршрут принимает только POST и проверяет поля', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call } = await startDemo(t, nw.base);
+  const body = { agentId: AGENT, task: 'Запрос: найди все лючки', quarter: 'Квартал 7', house: '7.3' };
+  const cases = [
+    ['не объект', '[1]', 400],
+    ['без задачи', { ...body, task: '' }, 400],
+    ['без агента', { ...body, agentId: '' }, 400],
+    ['без дома', { ...body, house: '' }, 400],
+    ['задача длиннее предела', { ...body, task: 'z'.repeat(8500) }, 400],
+    ['тело больше 16 КБ', { ...body, task: 'а'.repeat(17 * 1024) }, 413],
+  ];
+  for (const [name, payload, expected] of cases) {
+    const { status, json } = await call('POST', '/api/nw/query', payload);
+    assert.equal(status, expected, name);
+    assert.equal(typeof json.error, 'string', name);
+  }
+  assert.equal((await call('GET', '/api/nw/query')).status, 405);
+  assert.equal((await call('DELETE', '/api/nw/query')).status, 405);
+});
+
 test('задание: поля и методы маршрутов проверяются', async (t) => {
   const nw = await startFakeNw(t);
   const { call } = await startDemo(t, nw.base);
