@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 chcp 65001 >nul
 title Проверки NW (окно не закрывать)
 rem Telegram-бот «Проверки NW»: поднимает собственный сервер демо на порту 8767 и опрашивает Telegram.
@@ -51,6 +51,19 @@ if not defined TELEGRAM_ALLOWED_CHATS if exist "%~dp0.env.north-waterfront" (
 if not defined TELEGRAM_JOIN_LOG_CHAT_ID if exist "%~dp0.env.north-waterfront" (
   for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_JOIN_LOG_CHAT_ID=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_JOIN_LOG_CHAT_ID=%%B"
 )
+rem Локальный Telegram Bot API сервер (Docker) для PDF больше 20 МБ: api_id и api_hash из .env.north-waterfront.
+if not defined TELEGRAM_API_ID if exist "%~dp0.env.north-waterfront" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_API_ID=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_API_ID=%%B"
+)
+if not defined TELEGRAM_API_HASH if exist "%~dp0.env.north-waterfront" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_API_HASH=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_API_HASH=%%B"
+)
+if not defined TELEGRAM_BOT_API_URL if exist "%~dp0.env.north-waterfront" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_BOT_API_URL=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_BOT_API_URL=%%B"
+)
+if not defined TZ_BOT_LOG_PATH if exist "%~dp0.env.north-waterfront" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TZ_BOT_LOG_PATH=" "%~dp0.env.north-waterfront"`) do set "TZ_BOT_LOG_PATH=%%B"
+)
 if not defined TELEGRAM_BOT_TOKEN (
   echo Не найден TELEGRAM_BOT_TOKEN в .env.north-waterfront — задайте переменную и повторите.
   pause
@@ -67,7 +80,53 @@ rem демо держит порт — новый запуск падает. О�
 rem пути: чужие node-процессы, интерактивные демо на 8765/8766 и сайт NW не затрагиваются.
 powershell -NoProfile -Command "$stale = Get-CimInstance Win32_Process -Filter 'Name=''node.exe''' | Where-Object { $_.CommandLine -like '*tz-demo\tools\bot\*.mjs*' -or $_.CommandLine -like '*tz-demo/tools/bot/*.mjs*' }; $stale | ForEach-Object { Write-Host ('  остановлен прошлый экземпляр бота, PID ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; if ($stale) { $deadline = (Get-Date).AddSeconds(10); while ((Get-NetTCPConnection -LocalPort %TZ_BOT_DEMO_PORT% -State Listen -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Milliseconds 200 } }"
 
-rem Состояние чатов — у основного checkout, код и данные — из папки бота.
+rem Локальный Telegram Bot API сервер: контейнер Docker на 127.0.0.1:8081.
+rem Поднимается только когда в .env заданы TELEGRAM_API_ID и TELEGRAM_API_HASH и не задан TELEGRAM_BOT_API_URL.
+if defined TELEGRAM_API_ID if defined TELEGRAM_API_HASH if not defined TELEGRAM_BOT_API_URL (
+  where docker >nul 2>&1
+  if errorlevel 1 (
+    echo Docker не найден, а в .env заданы TELEGRAM_API_ID и TELEGRAM_API_HASH для локального Bot API сервера.
+    echo Установите Docker Desktop или уберите эти переменные, чтобы работать через api.telegram.org с лимитом 20 МБ.
+    pause
+    exit /b 1
+  )
+  docker info >nul 2>&1
+  if errorlevel 1 (
+    echo Docker не запущен — локальный Telegram Bot API сервер поднять нельзя. Запустите Docker Desktop и повторите.
+    pause
+    exit /b 1
+  )
+  set "TELEGRAM_BOT_API_URL=http://127.0.0.1:8081"
+  set "TG_API_CONTAINER=nw-telegram-bot-api"
+  set "TG_API_DATA=!USERPROFILE!\.north-waterfront-telegram-bot-api"
+  if not exist "!TG_API_DATA!" mkdir "!TG_API_DATA!"
+  set "TG_API_RUNNING="
+  for /f "usebackq delims=" %%S in (`docker inspect -f "{{.State.Running}}" !TG_API_CONTAINER! 2^>nul`) do set "TG_API_RUNNING=%%S"
+  if /i not "!TG_API_RUNNING!"=="true" (
+    docker rm -f !TG_API_CONTAINER! >nul 2>&1
+    echo Запускаю локальный Telegram Bot API сервер в Docker...
+    docker run -d --name !TG_API_CONTAINER! -p 127.0.0.1:8081:8081 -e TELEGRAM_API_ID=!TELEGRAM_API_ID! -e TELEGRAM_API_HASH=!TELEGRAM_API_HASH! -v "!TG_API_DATA!:/var/lib/telegram-bot-api" aiogram/telegram-bot-api:latest >nul
+    if errorlevel 1 (
+      echo Не удалось запустить контейнер локального Telegram Bot API сервера.
+      pause
+      exit /b 1
+    )
+  )
+  set "TG_API_READY="
+  for /l %%I in (1,1,60) do if not defined TG_API_READY (
+    curl -s -o nul --max-time 2 http://127.0.0.1:8081/ >nul 2>&1
+    if not errorlevel 1 set "TG_API_READY=1"
+    if not defined TG_API_READY ping -n 2 127.0.0.1 >nul
+  )
+  if not defined TG_API_READY (
+    echo Локальный Telegram Bot API сервер не ответил на 127.0.0.1:8081.
+    pause
+    exit /b 1
+  )
+)
+
+rem Состояние чатов и лог — у основного checkout, код и данные — из папки бота.
+if not defined TZ_BOT_LOG_PATH set "TZ_BOT_LOG_PATH=%~dp0logs\tz-bot.log"
 set "TZ_BOT_STATE_PATH=%~dp0.bot-state.json"
 pushd "%BOT_DIR%"
 node "tz-demo\tools\bot\run.mjs"
