@@ -59,10 +59,13 @@ native/system/test/bin/
 
 # TZ demo: локальная настройка агента проверки — привязана к агентам сайта NW этой машины.
 /tz-demo/data/agent-settings.json
-
 # TZ demo: состояние чатов Telegram-бота — вне tz-demo/, которую сервер демо раздаёт по HTTP.
 .bot-state.json
 .bot-state.json.tmp
+
+# TZ demo: состояние сервера — пишется при завершении проверок (метка анализа и сохранённые ответы).
+/tz-demo/data/last-analysis.json
+/tz-demo/data/analyses.json
 
 # TZ demo: лог Telegram-бота.
 /logs/

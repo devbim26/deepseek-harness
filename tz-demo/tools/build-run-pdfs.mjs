@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Полный сбор прогона: md-отчёты, проверки, приложение PDF, страницы отчётов, протокол PDF.
+// Полный сбор прогона: md-отчёты, проверки, приложение PDF, PDF проверок, страницы отчётов,
+// протокол PDF.
 //
 //   node tz-demo/tools/build-run-pdfs.mjs <папка прогона>
 //
 // Сначала работают проверки трассируемости (build-run-report.mjs) и читаемости вырезок
 // (crop-legibility.py). Приложение собирается дважды: после первой сборки берутся номера
-// страниц отчётов для граф «Стр.» протокола и состава приложения.
+// страниц отчётов для граф «Стр.» протокола и состава приложения. По устойчивому приложению
+// build-check-pdfs.mjs нарезает отчёт каждой проверки отдельным PDF.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -59,6 +61,7 @@ try {
     pages = after;
   }
   if (!stable) throw new Error(`номера страниц отчётов не стабилизировались за ${PASSES} прохода`);
+  step('PDF проверок', process.execPath, [join(TOOLS, 'build-check-pdfs.mjs'), runDir]);
   buildPdf(protocol, run.footers.protocol);
 } finally {
   rmSync(pagesFile, { force: true });

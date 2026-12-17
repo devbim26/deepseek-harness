@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
 
-const PUBLIC = 'nw-tz.dev-bim.com';
+const PUBLIC = 'tz-control2.dev-bim.com';
 const PASSWORD = '1111';
 
 // Запрос с заданными Host/cookie/origin: fetch подменить Host не даёт.
@@ -174,7 +174,6 @@ test('чужое имя хоста проходит мимо замка и от�
   assert.equal(page.status, 200);
 });
 
-
 test('статический PDF прогона отдаётся для просмотра и сохраняет сигнатуру', async (t) => {
   const { base } = await startDemo(t);
   const directory = '2026-11-26-7.3-demo';
@@ -185,4 +184,18 @@ test('статический PDF прогона отдаётся для прос
   assert.equal(response.headers.get('content-type'), 'application/pdf');
   const body = Buffer.from(await response.arrayBuffer());
   assert.equal(body.subarray(0, 4).toString('latin1'), '%PDF');
+});
+
+test('корень — страница structured, uploads раздаётся, адрес старой страницы ведёт на корень', async (t) => {
+  const { base } = await startDemo(t);
+  const root = await fetch(`${base}/`);
+  assert.equal(root.status, 200);
+  const rootText = await root.text();
+  assert.match(rootText, /Структурированное ТЗ/, 'корень отдаёт собранную TZ-structured.html');
+  const uploads = await fetch(`${base}/TZ-uploads.html`);
+  assert.equal(uploads.status, 200);
+  // fetch с manual не следует редирект сам — проверяем ответ сервера, а не страницу корня.
+  const old = await fetch(`${base}/TZ-control.html`, { redirect: 'manual' });
+  assert.equal(old.status, 303);
+  assert.equal(old.headers.get('location'), '/');
 });

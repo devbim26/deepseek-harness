@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NW · Структурированное ТЗ — Глава 1</title>
+<meta name="page-built-at" content="__BUILD_TIME__">
+<meta name="last-analysis-record" content="__LAST_ANALYSIS_RECORD__">
+<meta name="last-analysis-at" content="__LAST_ANALYSIS_AT__">
+<title>NW · Структурированное ТЗ</title>
 <style>
 :root {
   --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
@@ -14,6 +17,7 @@
   --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
   --na-bg: #eceff3; --na-ink: #4d5c70;
   --warn: #e07b39; --warn-strong: #c2611d;
+  --mark: #ffe066;
   --c-a-bg: #e6f2fd; --c-a-ink: #1565c0; --c-b-bg: #e2f5ee; --c-b-ink: #13835f;
   --c-c-bg: #eceff3; --c-c-ink: #56657a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
   --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
@@ -41,34 +45,94 @@ a { color: inherit; }
 .brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
 .brand-product { color: var(--ink-2); font-size: 14px; }
 .page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
-.page-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 10px; border-radius: 999px; color: var(--ink-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.page-nav a[aria-current="page"] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
-.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
+.page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.page-nav a[aria-current="page"] svg { color: #fff; }
+/* Загрузка документов — эмблема: только значок, название в подсказке. */
+.page-nav .nav-emblem { width: 34px; padding: 0; justify-content: center; }
+.page-nav .nav-emblem svg { color: var(--accent-strong); }
+.page-nav .nav-emblem[aria-current="page"] svg { color: #fff; }
+.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 104px; }
 .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-strong); }
+/* Заглавие страницы над главой крупнее подписи экрана на широком окне — те же пороги, что у «Обзора». */
+@media (min-width: 1280px) { #revision-label { font-size: 15px; } }
+@media (min-width: 1440px) { #revision-label { font-size: 16px; } }
 h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
-.lead { color: var(--ink-2); max-width: 65ch; }
-.summary { margin-top: var(--s2); color: var(--ink-3); font-size: 13px; letter-spacing: .01em; }
+/* Шапка документа: слайдер глав. */
+.document-header { margin-top: var(--s2); }
+.chapter-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+/* Объект проверки в шапке: квартал и дом выбираются здесь же. */
+.object-pick { display: flex; align-items: center; gap: var(--s4); }
+.object-field { display: inline-flex; align-items: center; gap: var(--s2); }
+.object-name { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
+.object-field select { min-height: 28px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.object-field select:hover { border-color: var(--accent); }
+.chapter-pos { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.build-stamp { margin-top: var(--s2); color: var(--ink-3); font-size: 12px; }
+.slide-btn { position: absolute; top: 50%; z-index: 2; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); box-shadow: 0 4px 12px rgba(15, 27, 45, .16); cursor: pointer; transform: translateY(-50%); }
+.slide-btn svg { width: 18px; height: 18px; }
+.slide-btn:disabled { opacity: .35; cursor: default; }
+.chapter-slider { position: relative; margin-top: var(--s3); }
+.chapter-track { display: flex; gap: var(--s4); overflow-x: auto; padding: 2px 0 var(--s3); scroll-snap-type: x mandatory; scrollbar-width: none; }
+.chapter-track::-webkit-scrollbar { display: none; }
+.chapter-card { display: grid; flex: 0 0 clamp(320px, 64vw, 1040px); grid-template-columns: minmax(150px, 22%) minmax(0, 1fr); min-height: 232px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; scroll-snap-align: start; transition: border-color .2s ease, box-shadow .2s ease; }
+.chapter-card.is-active { border-color: var(--accent); box-shadow: 0 10px 28px rgba(15, 27, 45, .1); cursor: default; }
+.chapter-cover { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: var(--s4); background-color: var(--ink-3); background-image: linear-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .08) 1px, transparent 1px); background-size: 100% 26px, 26px 100%; color: #fff; }
+.chapter-card.is-active .chapter-cover { background-color: var(--ink); }
+.chapter-cover::after { content: ''; position: absolute; top: 26%; right: -30%; width: 160%; height: 1px; background: var(--accent); opacity: .75; transform: rotate(-36deg); transform-origin: right top; }
+.chapter-cover-kicker { position: relative; z-index: 1; color: rgba(255, 255, 255, .62); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.chapter-cover-num { position: relative; z-index: 1; font-size: clamp(54px, 6vw, 92px); font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.04em; line-height: .9; }
+.chapter-body { display: flex; flex-direction: column; justify-content: center; gap: var(--s3); min-width: 0; padding: var(--s5) var(--s6); }
+.chapter-title { font-size: clamp(24px, 2.2vw, 36px); letter-spacing: -.02em; line-height: 1.15; }
+.chapter-select { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.chapter-card:not(.is-active) .chapter-select { color: var(--ink-2); }
+.chapter-details { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .24s ease, opacity .18s ease; visibility: hidden; }
+.chapter-card.is-active .chapter-details { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.chapter-details > div { display: grid; gap: var(--s2); min-height: 0; overflow: hidden; }
+.chapter-summary { display: grid; gap: var(--s3); }
+.chapter-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s3) var(--s5); }
+.chapter-metric { display: grid; gap: 2px; }
+.chapter-metric b { font-size: clamp(24px, 2vw, 30px); font-variant-numeric: tabular-nums; font-weight: 500; line-height: 1; }
+.chapter-metric span { color: var(--ink-3); font-size: 12px; letter-spacing: .01em; }
+.chapter-metric.is-accent b { color: var(--accent-strong); }
+.chapter-metric.is-muted b { color: var(--ink-2); }
+.chapter-status { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.chapter-status-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.chapter-status-chip b { font-variant-numeric: tabular-nums; font-weight: 500; }
+.chapter-status-chip.is-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.chapter-status-chip.is-partial { background: var(--manual-bg); color: var(--manual-ink); }
+.chapter-status-chip.is-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.chapter-status-chip.is-na, .chapter-status-chip.is-nd { background: var(--na-bg); color: var(--na-ink); }
+.chapter-status-chip.is-pending { background: var(--accent-tint); color: var(--accent-strong); }
+.chapter-empty { color: var(--ink-3); font-size: 13px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .toolbar { margin-top: var(--s5); padding: var(--s3); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); }
-.search { position: relative; flex: 1 1 280px; max-width: 460px; }
-.search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--ink-3); pointer-events: none; }
-.search input { width: 100%; min-height: 36px; padding: 8px 12px 8px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
-.search input::placeholder { color: var(--ink-3); }
-.filters { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; letter-spacing: .02em; cursor: pointer; }
-.chip small { color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); font-weight: 500; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-weight: 500; letter-spacing: .02em; cursor: pointer; }
 .btn-sm { min-height: 30px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 .btn-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .btn-ghost { margin-left: auto; border-color: transparent; background: transparent; color: var(--accent-strong); }
 .count { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.count b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.summary-status { font-weight: 500; white-space: nowrap; }
+.summary-status.is-pass { color: var(--pass-ink); }
+.summary-status.is-fail { color: var(--fail-ink); }
+.summary-status.is-partial { color: var(--manual-ink); }
+.summary-status.is-na, .summary-status.is-nd { color: var(--na-ink); }
+.summary-status.is-pending { color: var(--accent-strong); }
 .layout { position: relative; display: grid; grid-template-columns: var(--outline-w, 320px) var(--s4) minmax(0, 1fr); align-items: start; margin-top: var(--s4); }
 .split { position: sticky; top: 80px; align-self: start; display: grid; place-items: center; width: 24px; height: calc(100vh - 96px); min-height: 120px; margin-inline: -4px; padding: 0; border: 0; background: none; cursor: col-resize; touch-action: none; }
 .split::before { content: ''; width: 3px; height: 44px; border-radius: 2px; background: var(--ink-3); opacity: .6; }
 .split:focus-visible::before, .split.is-dragging::before { width: 4px; background: var(--accent); opacity: 1; }
 body.col-drag { cursor: col-resize; user-select: none; }
-.outline { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow: auto; padding: var(--s3) var(--s2); scrollbar-gutter: stable; }
+/* Левая колонка: вкладки «Проверки ТЗ» и «Свои» над одной из панелей во всю высоту стека. */
+.outline-stack { position: sticky; top: 80px; height: calc(100vh - 96px); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s2); align-self: start; }
+.left-tabs { display: flex; gap: var(--s1); padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.left-tab { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 5px 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 500; letter-spacing: .02em; cursor: pointer; }
+.left-tab:hover { color: var(--ink); }
+.left-tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.outline { display: flex; flex-direction: column; min-height: 0; overflow: clip; padding: 0; }
+.outline-scroll { flex: 1 1 auto; min-height: 0; max-height: inherit; overflow: auto; padding: var(--s3) var(--s2); scrollbar-gutter: stable; }
 .outline-title { padding: 0 var(--s2) var(--s2); font-size: 13px; font-weight: 500; }
 .outline-hints { display: grid; gap: 2px; padding: 0 var(--s2) var(--s3); }
 .outline-hint { color: var(--ink-3); font-size: 12px; line-height: 1.5; letter-spacing: .01em; }
@@ -87,7 +151,23 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .tree-link { flex: 1; min-width: 0; padding: 5px 2px; color: var(--ink-2); font-size: 13px; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere; }
 .tree-node[aria-selected="true"] > .tree-row .tree-link { color: var(--accent-strong); font-weight: 500; }
 .tree-num { margin-right: 4px; font-weight: 500; }
-.tree-count { flex: none; padding-right: 6px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tree-count { flex: none; padding-right: 6px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Кастомные проверки на вкладке «Свои»: заголовок с кнопкой добавления и список, прокручиваемый внутри панели. */
+.custom-checks { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s2); min-height: 0; overflow: hidden; padding: var(--s3); }
+.custom-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.custom-head h2 { font-size: 13px; font-weight: 500; }
+#custom-list { display: grid; align-content: start; gap: var(--s2); min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.custom-note { margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.custom-note.is-error { color: var(--fail-ink); }
+.custom-row { display: grid; gap: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.custom-row:first-child { padding-top: 0; border-top: 0; }
+.custom-row-title { padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+/* Зону состояния и запуска заполняет проверка; пустая зона не занимает место в строке. */
+.custom-row-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.custom-row-state .custom-note { flex: 1 1 auto; min-width: 0; }
+.custom-row-state:empty { display: none; }
+/* Ответ агента на кастомную проверку переносится целиком в общем окне отчёта. */
+.custom-answer { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .document { min-width: 0; display: grid; gap: var(--s4); scroll-margin-top: 80px; }
 /* Правая часть — зона сброса: занимает видимую колонку под шапкой и обводится рамкой при перетаскивании. */
 .doc-pane { min-height: calc(100vh - 96px); border-radius: var(--radius); }
@@ -99,35 +179,26 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .section-head h3 { font-size: 18px; line-height: 1.35; }
 .section-head h4 { font-size: 16px; line-height: 1.4; }
 .section-num { color: var(--accent-strong); font-weight: 500; }
-.section-count { flex: none; color: var(--ink-3); font-size: 12px; }
+.section-count { flex: none; color: var(--ink-2); font-size: 12px; }
+.count-configured { color: var(--accent-strong); font-weight: 500; }
 .doc-children { display: grid; gap: var(--s2); margin-left: var(--s4); }
 .requirements { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .requirement { min-width: 0; scroll-margin-top: 80px; }
 .requirement + .requirement { border-top: 1px solid var(--line); }
-/* Строка требования повторяет строку проверки из «Итогов»: id и название | факт | вердикт | дата прогона | действия. */
-.req-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto 96px auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); cursor: pointer; }
+/* Строка требования повторяет строку проверки из «Итогов»: id и название | факт | статус | действия. */
+.req-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); cursor: pointer; }
 .req-main { display: grid; gap: 2px; min-width: 0; }
 .req-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); min-width: 0; }
 .detail-id { color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
 .req-title { min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .req-sub { color: var(--ink-3); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .req-fact { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ink-3); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.req-date { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .req-actions { display: flex; align-items: center; gap: var(--s1); }
 .req-icon, .req-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
 .req-icon svg { width: 15px; height: 15px; }
 .req-toggle svg { width: 16px; height: 16px; transition: transform .2s ease; }
 .requirement.is-open .req-toggle svg { transform: rotate(180deg); }
 .req-detail { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--accent); background: var(--accent-tint); }
-.req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
-.req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
-.req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
-.req-facts { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--s2) var(--s3); margin: 0; font-size: 14px; line-height: 1.55; }
-.req-facts dt { color: var(--ink-3); font-size: 12px; }
-.req-facts dd { margin: 0; overflow-wrap: anywhere; }
-.req-quote { margin: 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--accent); background: var(--surface); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.req-quote-id { display: block; color: var(--ink-3); font: 12px/1.5 var(--mono); }
-code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .class-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
 .cls-badge { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; font-size: 13px; font-weight: 500; }
 .cls-a { background: var(--c-a-bg); color: var(--c-a-ink); }
@@ -141,7 +212,76 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .verdict-pass { background: var(--pass-bg); color: var(--pass-ink); }
 .verdict-fail { background: var(--fail-bg); color: var(--fail-ink); }
 .verdict-na { background: var(--na-bg); color: var(--na-ink); }
+.verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
 .verdict-nd { background: var(--na-bg); color: var(--na-ink); }
+/* Статус строки: вердикт, дата и время последней проверки, запуск новой проверки с сохранённым текстом задачи. */
+.req-status { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.req-check-time { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.req-run { min-width: 132px; min-height: 26px; padding: 2px 8px; font-size: 12px; }
+/* Идущая проверка: по кнопке бежит волна — виден ход размышления агента. Ширина не меняется при смене подписи. */
+.req-run.is-running { position: relative; overflow: hidden; }
+.req-run.is-running:disabled { border-color: var(--accent); background: var(--accent); color: #fff; opacity: 1; cursor: progress; }
+.req-run.is-running::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, .28) 30%, rgba(255, 255, 255, .85) 50%, rgba(255, 255, 255, .28) 70%, transparent 100%); pointer-events: none; transform: translateX(-100%); animation: req-run-wave 1.3s linear infinite; }
+@keyframes req-run-wave { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.req-run-note { max-width: 180px; color: var(--ink-3); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.req-run-note.is-running { color: var(--accent-strong); }
+.req-run-note.is-ok { color: var(--pass-ink); }
+.req-run-note.is-error { color: var(--fail-ink); }
+/* Пакетная проверка в панели выбранных проверок: запуск, остановка и счётчик хода. */
+.package-run { margin-left: auto; }
+.package-status { color: var(--ink-2); font-size: 13px; line-height: 1.4; min-width: 0; }
+.package-status:empty { display: none; }
+.package-status.is-error { color: var(--fail-ink); }
+.req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
+.req-answer { display: grid; gap: var(--s3); color: var(--ink-2); font-size: 15px; line-height: 1.55; }
+.req-answer b, .req-answer strong { color: var(--ink); font-weight: 500; }
+.req-answer-label { display: block; margin-bottom: var(--s1); color: var(--ink-2); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--s1) var(--s3); }
+.req-answer-head small { color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-job { display: inline-flex; align-items: baseline; gap: var(--s2); color: var(--ink-3); font-size: 12px; }
+.req-answer-job code { padding: 1px 6px; font-size: 11px; }
+/* Ответ агента приходит разметкой: блоки идут стопкой с общим шагом. */
+.md { display: grid; gap: var(--s3); }
+.md p { margin: 0; overflow-wrap: anywhere; }
+.md h4, .md h5, .md h6 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 500; }
+.md ul, .md ol { display: grid; gap: 4px; margin: 0; padding-left: 22px; }
+.md li::marker { color: var(--ink-3); }
+/* Жёлтый маркер ключевых слов: вердикт, отклонение, незакрытое условие, запрос, статус строки. */
+.md mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.md a { color: var(--accent-strong); }
+.md code { font-size: 13px; }
+.md pre { margin: 0; padding: var(--s3); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md pre code { padding: 0; background: none; }
+.md blockquote { margin: 0; padding-left: var(--s3); border-left: 3px solid var(--line-strong); }
+.md hr { margin: 0; border: 0; border-top: 1px solid var(--line-strong); }
+.md-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.md th, .md td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+/* Первая колонка таблицы — идентификатор строки: она не переносится по дефису. */
+.md td:first-child { white-space: nowrap; }
+.md thead th { background: var(--bg); color: var(--ink); font-weight: 500; white-space: nowrap; }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md figure { margin: 0; display: grid; gap: var(--s1); }
+.md img { display: block; width: 100%; max-height: 460px; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md figcaption { color: var(--ink-3); font-size: 13px; }
+.md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+/* Ссылка на PDF-отчёт — кнопка в «Итоги проверок», а не голый адрес файла. */
+.md-file { display: inline-flex; align-items: center; gap: var(--s2); max-width: 100%; padding: 3px 10px 3px 4px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; vertical-align: middle; }
+.md-file-icon { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--fail-bg); color: var(--fail-ink); font-size: 9px; font-weight: 500; letter-spacing: .02em; }
+.md-file-name { min-width: 0; max-width: 220px; overflow: hidden; color: var(--ink-3); font-family: var(--mono); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.md-file svg { flex: none; width: 14px; height: 14px; color: var(--ink-3); }
+code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.req-original { line-height: 1.55; overflow-wrap: anywhere; }
+.req-basis { display: grid; gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line-strong); }
+.req-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); color: var(--ink-2); font-size: 12px; }
+.req-note { color: var(--ink-2); font-size: 15px; }
+.req-crops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--s3); }
+.req-crops figure { margin: 0; display: grid; gap: var(--s1); }
+.req-crops img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.req-crops figcaption { color: var(--ink-2); font-size: 13px; }
+.req-crops figcaption span { display: block; color: var(--ink-3); }
 .report-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
 .report-dialog::backdrop { background: rgba(15, 27, 45, .35); }
 .report-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
@@ -152,105 +292,246 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .report-content dt { color: var(--ink-3); font-size: 12px; }
 .report-content dd { margin: 0; overflow-wrap: anywhere; }
 .report-content dl { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2) var(--s3); margin: 0; }
+/* Задача агенту: окно шире отчёта — текст задачи, собранный промпт и кнопки помещаются без тесной прокрутки. */
+.prompt-dialog { width: min(900px, calc(100vw - 32px)); }
+.prompt-dialog[open] { display: flex; flex-direction: column; }
+.prompt-body { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
+.prompt-context { display: grid; gap: var(--s2); color: var(--ink-2); font-size: 13px; line-height: 1.55; }
+.prompt-context p { margin: 0; overflow-wrap: anywhere; }
+.prompt-context small, .prompt-field span { display: block; color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.prompt-context blockquote { margin: 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--accent); background: var(--surface); color: var(--ink); font-size: 14px; }
+.prompt-field { display: grid; flex: 1 1 auto; grid-template-rows: auto minmax(140px, 1fr); gap: var(--s1); min-height: 140px; }
+.prompt-field textarea { width: 100%; height: 100%; min-height: 0; padding: var(--s3); resize: vertical; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 13px/1.55 var(--mono); }
+.prompt-field textarea:disabled { color: var(--ink-3); background: var(--bg); }
+/* Кастомная проверка: поле названия — та же рамка и отступы, что у текста задачи; высота поля — по содержимому. */
+.custom-field { flex: 0 0 auto; grid-template-rows: auto auto; min-height: 0; }
+.custom-field input { width: 100%; min-height: 36px; padding: 8px var(--s3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.custom-field input:disabled { color: var(--ink-3); background: var(--bg); }
+.prompt-count { margin: 0; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.prompt-count.is-over { color: var(--fail-ink); font-weight: 500; }
+.prompt-preview { flex: 1 1 auto; min-height: 120px; margin: 0; padding: var(--s3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-preview-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); margin: 0; color: var(--ink-3); font-size: 12px; }
+/* Просмотр собранного промпта: место в ТЗ и правило повторяются в его первых строках, поле задачи уступает высоту. */
+.prompt-dialog.has-preview .prompt-context { display: none; }
+.prompt-dialog.has-preview .prompt-field { flex: 0 0 auto; grid-template-rows: auto auto; min-height: 0; }
+.prompt-dialog.has-preview .prompt-field textarea { height: 120px; }
+.prompt-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); padding: var(--s3) var(--s5); border-top: 1px solid var(--line); background: var(--surface); }
+.prompt-actions-start, .prompt-actions-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.prompt-actions .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.prompt-status { min-height: 18px; margin: 0; color: var(--ink-3); font-size: 12px; }
+.prompt-status.is-ok { color: var(--pass-ink); }
+.prompt-status.is-error { color: var(--fail-ink); }
+.prompt-status.is-running { color: var(--accent-strong); }
 .empty-state { padding: 48px var(--s5); text-align: center; }
 .empty-state b { display: block; margin-bottom: var(--s2); font-size: 18px; font-weight: 500; }
 .empty-state span { display: block; margin-bottom: var(--s4); color: var(--ink-3); }
 .template-note { max-width: 720px; margin: 48px auto; padding: var(--s5); }
 .template-note p + p { margin-top: var(--s3); }
 @media (hover: hover) {
-  .page-nav a:hover { background: var(--bg); color: var(--accent-strong); }
-  .chip:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+  .page-nav a:hover svg { color: var(--accent-strong); }
+  .page-nav a[aria-current="page"]:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .page-nav a[aria-current="page"]:hover svg { color: #fff; }
   .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
   .btn-primary:hover { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
   .req-row:hover { background: var(--bg); }
   .requirement.is-open > .req-row { background: var(--accent-tint); }
   .req-toggle:hover { color: var(--accent-strong); }
+  .req-gear:hover { color: var(--accent-strong); }
   .req-trash:hover { color: var(--warn); }
   .tree-row:hover { background: var(--bg); }
+  .custom-row-title:hover { color: var(--accent-strong); }
   .split:hover::before { width: 4px; background: var(--accent); opacity: 1; }
+  .md-file:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .md-file:hover svg { color: var(--accent-strong); }
+  .chapter-card:not(.is-active):hover { border-color: var(--line-strong); }
+  .slide-btn:not(:disabled):hover { border-color: var(--accent); color: var(--accent-strong); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .req-toggle svg { transition: none; }
+  .req-run.is-running::after { animation: none; opacity: 0; }
+  .chapter-card, .chapter-details { transition: none; }
 }
 @media (pointer: coarse) { .search input { font-size: 16px; } }
 @media (max-width: 1180px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .layout > .split { display: none; }
   .outline { position: static; max-height: 320px; }
+  .outline-stack { position: static; height: auto; }
+  .custom-checks { max-height: 320px; }
+}
+@media (max-width: 900px) {
+  .chapter-card { flex-basis: min(100%, 82vw); grid-template-columns: minmax(110px, 20%) minmax(0, 1fr); min-height: 200px; }
+  .chapter-body { padding: var(--s4) var(--s5); }
+  .chapter-cover { padding: var(--s3); }
+  .chapter-cover-num { font-size: clamp(44px, 9vw, 64px); }
 }
 @media (max-width: 720px) {
   .topbar { padding: 0 var(--s4); gap: var(--s3); }
   .brand-name { font-size: 15px; }
   .brand-product, .brand-sep { display: none; }
-  .page { padding: var(--s4) var(--s3) 32px; }
-  .search { max-width: none; flex-basis: 100%; }
-  .count { order: 3; }
-  .btn-ghost { margin-left: 0; }
+  .page { padding: var(--s4) var(--s4) 144px; }
+  .chapter-head { align-items: flex-start; }
+  .chapter-card { flex-basis: min(100%, 88vw); grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .chapter-cover { flex-direction: row; align-items: flex-end; justify-content: space-between; min-height: 76px; padding: var(--s3) var(--s4); }
+  .chapter-cover-num { font-size: 42px; }
+  .chapter-cover::after { top: 34%; }
+  .chapter-body { gap: var(--s2); padding: var(--s4); }
+  .chapter-title { font-size: 22px; }
+  .chapter-metric b { font-size: 22px; }
+  .slide-btn { top: 38px; }
+  .package-run, .btn-ghost { margin-left: 0; }
   .doc-children { margin-left: 0; }
   .req-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s1) var(--s2); padding: var(--s3); }
   .req-main { grid-column: 1; grid-row: 1; }
-  .req-row .verdict { grid-column: 2; grid-row: 1; align-self: start; }
+  .req-status { grid-column: 2; grid-row: 1; align-items: flex-end; align-self: start; }
+  .req-run-note { max-width: 160px; text-align: right; }
   .req-fact { grid-column: 1 / -1; grid-row: 2; }
-  .req-date { grid-column: 1; grid-row: 3; }
   .req-actions { grid-column: 2; grid-row: 3; justify-self: end; }
   .req-detail { padding: var(--s3); }
-  .req-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .req-facts dd { margin-bottom: var(--s2); }
   .req-toolbar { align-items: stretch; }
   .req-toolbar-end { width: 100%; }
   .req-toolbar-end .btn { flex: 1 1 160px; }
   .report-content dl { grid-template-columns: minmax(0, 1fr); gap: 0 var(--s2); }
   .report-content dd { margin-bottom: var(--s2); }
+  .prompt-body { padding: var(--s3) var(--s4); }
+  .prompt-actions { padding: var(--s3) var(--s4); }
+  .prompt-actions-start, .prompt-actions-end { width: 100%; }
+  .prompt-actions-end .btn, .prompt-actions-start .btn { flex: 1 1 150px; }
+  .prompt-dialog.has-preview .prompt-field textarea { height: 96px; }
+  /* На узком экране у кнопки PDF-отчёта остаётся название: имя файла уводит её во вторую строку. */
+  .md-file-name { display: none; }
 }
 @media (max-width: 520px) {
   .brand-name { display: none; }
   .page-nav { gap: var(--s1); }
+  .page-nav a { padding: 0 10px; }
+  .page-nav a:not(.nav-emblem) svg { display: none; }
+  .slide-btn { width: 34px; height: 34px; }
+  .chapter-track { gap: var(--s3); }
 }
+/* Кнопка Harness — центр шапки, синий текст: переход на сайт NW. */
+.topbar { position: relative; }
+a.brand { text-decoration: none; }
+.harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 14px; border-radius: 999px; }
+.harness-link:hover { color: #fff; background: #1e88e5; }
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></div>
-  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page">Структурированное ТЗ</a><a href="TZ-reports.html">Итоги</a></nav>
+  <a class="brand" href="TZ-structured.html"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></a>
+  <a class="harness-link" href="https://north-waterfront.dev-bim.com/">Harness</a>
+  <nav class="page-nav" aria-label="Разделы демо"><a href="TZ-structured.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Структурированное ТЗ</a><a href="TZ-reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a><a class="nav-emblem" href="TZ-uploads.html" aria-label="Загрузка документов" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a></nav>
 </header>
 <main class="page">
-  <section aria-labelledby="part-title" data-od-id="document-header">
-    <p class="eyebrow" id="revision-label"></p>
-    <h1 id="part-title"></h1>
-    <p class="lead">Сначала — нормализованная формулировка и правило проверки. Дословная формулировка исходного ТЗ раскрывается у каждого требования.</p>
-    <p class="summary" id="part-summary"></p>
+  <h1 class="visually-hidden">Структурированное ТЗ</h1>
+  <section class="document-header" data-od-id="document-header">
+    <div class="chapter-head">
+      <p class="eyebrow" id="revision-label"></p>
+      <div class="object-pick">
+        <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
+        <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
+      </div>
+      <span class="chapter-pos" id="chapter-pos" aria-hidden="true"></span>
+    </div>
+    <div class="chapter-slider">
+      <button type="button" class="slide-btn slide-prev" id="chapter-prev" aria-label="Предыдущая глава">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-5 5 5 5"/></svg>
+      </button>
+      <div class="chapter-track" id="chapter-track" role="region" aria-roledescription="карусель" aria-label="Главы ТЗ"></div>
+      <button type="button" class="slide-btn slide-next" id="chapter-next" aria-label="Следующая глава">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
+    </div>
+    <p class="build-stamp" id="build-stamp" aria-live="polite"></p>
+    <p class="visually-hidden" id="chapter-live" aria-live="polite"></p>
   </section>
-  <div class="panel toolbar" aria-label="Поиск и фильтры" data-od-id="document-filters">
-    <label class="search">
-      <span class="visually-hidden">Поиск по структурированному ТЗ</span>
-      <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
-      <input id="search" type="search" placeholder="Поиск: текст, пункт, ID" autocomplete="off">
-    </label>
-    <div class="filters" id="class-filters" role="group" aria-label="Класс требования"></div>
+  <div class="panel toolbar" aria-label="Выбранные проверки" data-od-id="document-filters">
     <span class="count" id="result-count" aria-live="polite"></span>
-    <button type="button" class="btn btn-ghost" data-action="reset" title="Очистить правую часть и сбросить фильтры">Сбросить</button>
+    <span class="package-status" id="package-status" role="status" aria-live="polite"></span>
+    <button type="button" class="btn btn-sm btn-primary package-run" id="package-run" data-action="run-package">Запустить весь пакет</button>
+    <button type="button" class="btn btn-sm" id="package-stop" data-action="stop-package" hidden>Остановить пакет</button>
+    <button type="button" class="btn btn-ghost" data-action="reset" title="Очистить список проверок">Очистить список проверок</button>
   </div>
   <div class="layout">
-    <aside class="panel outline" id="outline" aria-label="Оглавление Главы 1" data-od-id="document-outline">
-      <div class="outline-title">Оглавление главы</div>
-      <div class="outline-hints">
-        <div class="outline-hint">Перетащите пункт в правую часть — появится его список.</div>
-        <div class="outline-hint">Enter — добавить с клавиатуры. Стрелки ↑ ↓ ← → работают в дереве.</div>
+    <div class="outline-stack">
+    <div class="left-tabs" role="tablist" aria-label="Разделы левой панели">
+      <button type="button" class="left-tab" id="left-tab-tz" role="tab" aria-selected="true" aria-controls="outline" tabindex="0" data-left-tab="tz">Проверки ТЗ</button>
+      <button type="button" class="left-tab" id="left-tab-custom" role="tab" aria-selected="false" aria-controls="custom-checks" tabindex="-1" data-left-tab="custom">Свои</button>
+    </div>
+    <aside class="panel outline" id="outline" role="tabpanel" aria-label="Оглавление главы 1" data-od-id="document-outline">
+      <div class="outline-scroll">
+        <div class="outline-title" id="outline-title">Оглавление главы 1</div>
+        <div class="outline-hints">
+          <div class="outline-hint">Перетащите пункт в правую часть — появятся его настроенные проверки.</div>
+          <div class="outline-hint">Enter — добавить с клавиатуры. Стрелки ↑ ↓ ← → работают в дереве.</div>
+        </div>
+        <div id="outline-tree" role="tree" aria-label="Пункты главы 1" aria-multiselectable="true"></div>
       </div>
-      <div id="outline-tree" role="tree" aria-label="Пункты Главы 1" aria-multiselectable="true"></div>
     </aside>
-    <div class="split" id="split-outline" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="outline" aria-label="Ширина оглавления" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
+    <section class="panel custom-checks" id="custom-checks" role="tabpanel" aria-labelledby="custom-title-heading" hidden>
+      <div class="custom-head">
+        <h2 id="custom-title-heading">Свои проверки</h2>
+        <button type="button" class="btn btn-sm" data-custom-action="add" aria-label="Добавить кастомную проверку" title="Добавить кастомную проверку">+</button>
+      </div>
+      <div id="custom-list" aria-live="polite"></div>
+    </section>
+    </div>
+    <div class="split" id="split-outline" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="outline custom-checks" aria-label="Ширина левой панели" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
     <div class="doc-pane" data-od-id="document-content">
       <div class="document" id="document"></div>
-      <div class="panel empty-state" id="drop-empty"><b>В правой части пока нет ни одной группы</b><span>Перетащите пункт из оглавления сюда — появится его список требований.</span></div>
-      <div class="panel empty-state" id="empty" hidden><b>По этим условиям требований нет</b><span>Измените запрос или сбросьте фильтры.</span><button type="button" class="btn" data-action="reset-filters">Сбросить фильтры</button></div>
+      <div class="panel empty-state" id="drop-empty"><b>В правой части пока нет ни одной группы</b><span>Перетащите пункт из оглавления сюда — появятся его настроенные проверки.</span></div>
+      <div class="panel empty-state" id="empty-unconfigured" hidden><b>В выбранных пунктах нет настроенных проверок</b><span>Число в скобках у пункта показывает, сколько проверок в нём настроено.</span><button type="button" class="btn" data-action="reset">Очистить список проверок</button></div>
+      <div class="panel empty-state" id="empty" hidden><b>Все проверки в выбранных пунктах скрыты</b><span>Верните скрытые строки, чтобы снова увидеть список проверок.</span><button type="button" class="btn" data-action="reset-filters">Показать проверки</button></div>
     </div>
   </div>
 </main>
 <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
-  <div class="report-head"><h2 id="report-title">Демо-отчёт</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
+  <div class="report-head"><h2 id="report-title">Отчёт проверки</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
   <div class="report-body report-content" id="report-body"></div>
+</dialog>
+<dialog class="report-dialog prompt-dialog" id="prompt-dialog" aria-labelledby="prompt-title">
+  <div class="report-head"><h2 id="prompt-title">Задача агенту</h2><button type="button" class="btn btn-sm" data-action="close-prompt">Закрыть</button></div>
+  <div class="prompt-body">
+    <div class="prompt-context" id="prompt-context"></div>
+    <label class="prompt-field"><span>Текст задачи агенту</span><textarea id="prompt-task-text" rows="10" spellcheck="false"></textarea></label>
+    <p class="prompt-count" id="prompt-count"></p>
+    <p class="prompt-preview-note" id="prompt-preview-note" hidden><span>Собранный промпт — только просмотр. Правится текст задачи выше.</span><button type="button" class="btn btn-sm" data-action="prompt-edit">Править текст задачи</button></p>
+    <pre class="prompt-preview" id="prompt-preview" hidden></pre>
+    <p class="prompt-status" id="prompt-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="prompt-actions">
+    <span class="prompt-actions-start">
+      <button type="button" class="btn btn-sm" data-action="prompt-typical">Типовая</button>
+      <button type="button" class="btn btn-sm" data-action="prompt-preview-toggle" aria-pressed="false">Что уйдёт агенту</button>
+    </span>
+    <span class="prompt-actions-end">
+      <button type="button" class="btn btn-sm" data-action="prompt-revert" id="prompt-revert" hidden>Отменить правки</button>
+      <button type="button" class="btn btn-sm btn-primary" data-action="prompt-save" id="prompt-save">Сохранить</button>
+    </span>
+  </div>
+</dialog>
+<dialog class="report-dialog prompt-dialog" id="custom-dialog" aria-labelledby="custom-dialog-title">
+  <div class="report-head"><h2 id="custom-dialog-title">Кастомная проверка</h2><button type="button" class="btn btn-sm" id="custom-close" data-custom-action="close">Закрыть</button></div>
+  <div class="prompt-body">
+    <div class="prompt-context" id="custom-context"></div>
+    <label class="prompt-field custom-field"><span>Название проверки</span><input id="custom-title" type="text" maxlength="120" autocomplete="off"></label>
+    <label class="prompt-field"><span>Текст задачи агенту</span><textarea id="custom-task" rows="10" spellcheck="false"></textarea></label>
+    <p class="prompt-count" id="custom-count"></p>
+    <pre class="prompt-preview" id="custom-preview" hidden></pre>
+    <p class="prompt-status" id="custom-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="prompt-actions">
+    <span class="prompt-actions-start">
+      <button type="button" class="btn btn-sm" data-custom-action="preview" aria-pressed="false">Что уйдёт агенту</button>
+      <button type="button" class="btn btn-sm" data-custom-action="copy">Скопировать</button>
+    </span>
+    <span class="prompt-actions-end">
+      <button type="button" class="btn btn-sm" data-custom-action="revert" id="custom-revert">Отменить правки</button>
+      <button type="button" class="btn btn-sm btn-primary" data-custom-action="save" id="custom-save">Сохранить</button>
+    </span>
+  </div>
 </dialog>
 <script>
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
@@ -266,13 +547,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const fold = (value) => String(value ?? '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
   const plural = (n, one, few, many) => {
     const m10 = n % 10;
     const m100 = n % 100;
     return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
   };
-  const CLASS_ORDER = ['A', 'B', 'C', 'D', 'E'];
   const CLASSES = {
     A: { name: 'Параметрические', short: 'параметры' },
     B: { name: 'Наличие и условия', short: 'наличие' },
@@ -283,101 +562,618 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const SEVERITY = { blocking: 'Обязательное', recommended: 'Рекомендательное', approval: 'Согласование' };
   const VERDICTS = {
     pass: { label: 'Соответствует', tone: 'pass' },
+    partial: { label: 'Соответствует частично', tone: 'partial' },
     fail: { label: 'Не соответствует', tone: 'fail' },
     na: { label: 'Неприменимо', tone: 'na' },
-    nd: { label: 'Нет данных', tone: 'nd' },
+    nd: { label: 'Не проверено', tone: 'nd' },
   };
+  // Объект проверки: квартал и дом выбираются в шапке страницы. Выбор хранится в адресе —
+  // он переживает перезагрузку и им можно поделиться ссылкой.
+  const BUILTIN_HOUSES = DATA.houses ?? [];
+  const HOUSES = BUILTIN_HOUSES.slice();
+  const QUARTERS = [];
+  const rebuildQuarters = () => {
+    QUARTERS.length = 0;
+    for (const house of HOUSES) {
+      const quarter = QUARTERS.find((item) => item.quarter === house.quarter);
+      if (quarter) quarter.houses.push(house);
+      else QUARTERS.push({ quarter: house.quarter, short: house.short, houses: [house] });
+    }
+  };
+  rebuildQuarters();
+  const wanted = new URLSearchParams(location.search);
+  const initialPick = { quarter: wanted.get('quarter'), house: wanted.get('house') };
+  let liveApplied = false;
+  let selected = HOUSES.find((item) => item.house === wanted.get('house') && (!wanted.get('quarter') || item.quarter === wanted.get('quarter')))
+    ?? QUARTERS.find((item) => item.quarter === wanted.get('quarter'))?.houses[0]
+    ?? HOUSES[0]
+    ?? null;
+  // Результат проверки принадлежит дому: у другого дома подтверждённых результатов нет.
+  const resultOf = (record) => (selected && record.result?.house === selected.house ? record.result : null);
+  // Шапка: список кварталов и домов — из данных демо и живых «Чертежей», выбранный дом — в адресе страницы.
+  function renderObjectPick() {
+    const quarterSelect = $('#quarter-select');
+    const houseSelect = $('#house-select');
+    if (!quarterSelect || !houseSelect) return;
+    quarterSelect.innerHTML = QUARTERS.map((item) => `<option value="${esc(item.quarter)}"${item.quarter === selected?.quarter ? ' selected' : ''}>${esc(item.short)}</option>`).join('');
+    const houses = QUARTERS.find((item) => item.quarter === selected?.quarter)?.houses ?? [];
+    houseSelect.innerHTML = houses.map((item) => `<option value="${esc(item.house)}"${item.house === selected?.house ? ' selected' : ''}>${esc(item.house)}</option>`).join('');
+  }
+  // Смена дома меняет объект проверки: результаты и сводка главы собираются заново.
+  function selectHouse(house) {
+    if (!house || (house.house === selected?.house && house.quarter === selected?.quarter)) return;
+    liveApplied = true;
+    selected = house;
+    // Объект проверки сменился: место в редакторе кастомной проверки и список со состояниями собираются заново.
+    renderCustomContext();
+    renderCustomChecks();
+    updateCustomEditor();
+    const url = new URL(location.href);
+    url.searchParams.set('quarter', house.quarter);
+    url.searchParams.set('house', house.house);
+    history.replaceState(null, '', url);
+    renderObjectPick();
+    chapterTrack.innerHTML = CHAPTERS.map((chapter) => chapterCardHtml(chapter)).join('');
+    loadChapter(activePartId);
+    refreshMaterials();
+  }
+  function initObjectPick() {
+    renderObjectPick();
+    $('#quarter-select').addEventListener('change', (event) => {
+      selectHouse(QUARTERS.find((item) => item.quarter === event.target.value)?.houses[0]);
+    });
+    $('#house-select').addEventListener('change', (event) => {
+      selectHouse(HOUSES.find((item) => item.house === event.target.value && item.quarter === selected?.quarter));
+    });
+    refreshMaterials();
+  }
+  // Живые кварталы и дома «Чертежей NW»: шапка показывает все дома, а не только встроенные в сборку.
+  function applyLiveQuarters(liveQuarters) {
+    const previous = selected ? { quarter: selected.quarter, house: selected.house } : null;
+    const seen = new Set(BUILTIN_HOUSES.map((house) => `${house.quarter}|${house.house}`));
+    const extras = [];
+    for (const quarter of Array.isArray(liveQuarters) ? liveQuarters : []) {
+      const name = String(quarter?.name ?? '').trim();
+      const houses = Array.isArray(quarter?.houses)
+        ? quarter.houses.map((item) => String(item ?? '').trim()).filter(Boolean)
+        : [];
+      if (!name || !houses.length) continue;
+      const short = String(quarter.short ?? '').trim() || (/^Квартал\s+(.+)$/i.exec(name)?.[1] ?? name);
+      for (const house of houses) {
+        const key = `${name}|${house}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        extras.push({ quarter: name, short, house, materials: {} });
+      }
+    }
+    HOUSES.length = 0;
+    for (const house of [...BUILTIN_HOUSES, ...extras]) HOUSES.push(house);
+    rebuildQuarters();
+    const targetQuarter = !liveApplied && initialPick.quarter ? initialPick.quarter : previous?.quarter;
+    const targetHouse = !liveApplied && initialPick.house ? initialPick.house : previous?.house;
+    liveApplied = true;
+    const next = HOUSES.find((item) => item.quarter === targetQuarter && item.house === targetHouse)
+      ?? HOUSES.find((item) => item.quarter === previous?.quarter && item.house === previous?.house)
+      ?? QUARTERS.find((item) => item.quarter === previous?.quarter)?.houses[0]
+      ?? HOUSES[0]
+      ?? null;
+    if (!next) {
+      selected = null;
+      renderObjectPick();
+      return;
+    }
+    if (!previous || next.quarter !== previous.quarter || next.house !== previous.house) {
+      selectHouse(next);
+    } else {
+      selected = next;
+      renderObjectPick();
+      if (!selected.materials || Object.keys(selected.materials).length === 0) refreshMaterials();
+    }
+  }
+  async function loadLiveQuarters() {
+    try {
+      const response = await fetch('/api/uploads/houses', { cache: 'no-store' });
+      if (!response.ok) return;
+      const body = await response.json();
+      if (Array.isArray(body?.quarters)) applyLiveQuarters(body.quarters);
+    } catch (error) {
+      // Сервер демо недоступен — остаётся список домов из сборки.
+      void error;
+    }
+  }
+  // Запись настроена, но подтверждённого результата ещё нет.
+  const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
+  const statusOf = (record) => { const result = resultOf(record); return result ? VERDICTS[result.verdict] : PENDING; };
+
+  /* ---------- Штамп сборки и автообновление ---------- */
+
+  // Штампы встроены мета-тегами при сборке; сервер отдаёт момент последней сборки — вкладка
+  // перезагружается сама, когда надзорник пересобрал страницы с новыми данными.
+  const metaContent = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
+  const buildMs = Date.parse(metaContent('page-built-at')) || 0;
+  const lastAnalysisMs = Date.parse(metaContent('last-analysis-at')) || 0;
+  const pad2 = (value) => String(value).padStart(2, '0');
+  const stampText = (ms) => {
+    const date = new Date(ms);
+    return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  };
+  const stampNode = $('#build-stamp');
+  if (stampNode) {
+    const parts = [];
+    if (buildMs) parts.push(`Страница собрана: ${stampText(buildMs)}`);
+    if (lastAnalysisMs) parts.push(`последний анализ: ${stampText(lastAnalysisMs)}`);
+    stampNode.textContent = parts.join(' · ');
+  }
+  const PAGE_POLL_MS = 15000;
+  async function pollPageState() {
+    try {
+      const answer = await fetch('/api/page-state', { cache: 'no-store' });
+      if (!answer.ok) return;
+      const state = await answer.json();
+      if (typeof state.builtAt === 'number' && buildMs && state.builtAt > buildMs + 1000) {
+        if (stampNode) stampNode.textContent = 'Страницы обновились — перезагружаю…';
+        location.reload();
+      }
+    } catch (error) {
+      // Сервер перезапускается или страница открыта без него — следующий такт повторит опрос.
+      void error;
+    }
+  }
+  setInterval(pollPageState, PAGE_POLL_MS);
   const CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
+  const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
-  const records = DATA.records;
-  const root = DATA.outline;
-  // added — пункты оглавления, перетащенные в правую часть; пустой набор — правая часть пуста.
-  const state = { classes: new Set(), removed: new Set(), query: '', open: new Set([root.key]), added: new Set(), focus: root.key };
+
+  /* ---------- Разметка ответа агента ---------- */
+
+  // Ответ агента приходит в markdown: заголовки, списки, таблицы, цитаты, код, ссылки и картинки.
+  // Текст агента недоверенный — HTML в нём экранируется, адреса ограничены http(s) и файлами вложений сайта.
+  const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+  const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  const MD_QUOTE = /^>\s?(.*)$/;
+  const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+
+  // Файл вложения на диске сайта NW: путь вида <корень>/attachments/v1/objects/<папка>/<файл>.
+  const attachmentSource = (value) => {
+    const text = String(value ?? '').trim().replace(/\\/g, '/');
+    const at = text.lastIndexOf('/attachments/v1/objects/');
+    if (at < 0) return '';
+    const rest = text.slice(at + '/attachments/v1/objects/'.length);
+    return /^[^\/]+\/[^\/]+$/.test(rest) ? text : '';
+  };
+  // Адрес сервера целиком: отчёт открывается и отдельным blob-документом, где пути от корня
+  // не разрешаются. Без http(s) адрес остаётся от корня — так разметку проверяют тесты в Node.
+  const serverOrigin = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin : '';
+  // Адрес файла вложения в демо: сервер отдаёт файл вложения в браузер.
+  const attachmentUrl = (file) => `${serverOrigin}/api/nw/attachment?path=${encodeURIComponent(file)}`;
+  // «Итоги проверок» рядом со страницей: адрес считается от текущей страницы, поэтому работает и из file://, и с сервера.
+  const reportsHref = (() => {
+    const href = typeof location === 'undefined' ? '' : location.href;
+    return href ? new URL('TZ-reports.html', href).href : 'TZ-reports.html';
+  })();
+
+  // Жирный и курсив в уже экранированном тексте.
+  const mdEmphasis = (text) => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<em>$2</em>');
+
+  // Ключевые слова ответа под жёлтый маркер: вердикт, отклонение, незакрытое условие и запрос.
+  // Основы слов — без привязки к окончанию.
+  const MD_MARK = /(соответствует\s+частично|не\s+соответствует|соответствует|несоответств\p{L}*|отклонени\p{L}*|противоречи\p{L}*|не\s+подтвержд\p{L}*|не\s+применим\p{L}*|неприменим\p{L}*|не\s+проверен\p{L}*|не\s+закрыт\p{L}*|не\s+признан\p{L}*|не\s+установлен\p{L}*|ниже\s+требовани\p{L}*|выше\s+требовани\p{L}*|запросить|ограничение)/giu;
+  // Статус строки таблицы: в ячейке отмечаются статусы в верхнем регистре — OK, NO, НЕТ, PART…;
+  // слово «нет» в тексте статусом не считается.
+  const MD_STATUS = /(PART\([^)]*\)|(?<![A-Za-zА-Яа-яЁё])(?:OK|NO|НЕТ)(?![A-Za-zА-Яа-яЁё]))/g;
+  const MD_STATUS_ONLY = /^(?:PART\([^)]*\)|OK|NO|НЕТ)$/;
+
+  // Маркер ставится в тексте между тегами: код, ссылки и разметка вложений остаются как есть.
+  const mdMark = (html) => html.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(MD_MARK, '<mark>$1</mark>'))).join('');
+  // Ячейка таблицы: статус отмечается целиком и не разбирается как текст — иначе маркер попал бы внутрь скобок PART(…).
+  const mdCell = (text) => String(text ?? '').split(MD_STATUS).map((part) => (MD_STATUS_ONLY.test(part) ? `<mark>${esc(part)}</mark>` : mdInline(part))).join('');
+
+  // Адрес в ссылке: в угловых скобках — с пробелами, без них — до пробела или закрывающей скобки.
+  const mdTarget = (raw) => {
+    const text = String(raw ?? '').trim();
+    const angled = /^<([^<>]*)>$/.exec(text);
+    return (angled ? angled[1] : text).trim();
+  };
+
+  // PDF-отчёт прогона: подпись ссылки остаётся текстом, файл показывается кнопкой и открывается в «Итогах проверок».
+  // Имя файла не повторяет подпись, если ссылка подписана самим именем.
+  const mdFile = (label, address) => {
+    const name = label.trim() === address ? '' : `<span class="md-file-name">${esc(address)}</span>`;
+    return `<a class="md-file" href="${esc(reportsHref)}" target="_blank" rel="noopener" title="PDF-отчёт прогона — «Итоги проверок»"><span class="md-file-icon" aria-hidden="true">PDF</span><span>${mdEmphasis(esc(label))}</span>${name}${OPEN_ICON}</a>`;
+  };
+
+  // Ссылка-чип на PDF в ответе агента: открывает отчёт самой записи, а не страницу реестра.
+  const reportChips = (html, report) => {
+    const href = report?.ready ? report.href : '';
+    if (!href) return html;
+    return html.replace(/(<a class="md-file" href=")[^"]*(")/g, (_, open, close) => `${open}${esc(href)}${close}`)
+      .replace(/(<span class="md-file-name">)[^<]*/g, (_, open) => `${open}${esc(report.name ?? '')}`)
+      .replace(/title="PDF-отчёт прогона — «Итоги проверок»"/g, 'title="PDF-отчёт по задаче"');
+  };
+
+  // Ссылка: http(s) открывается в новой вкладке, файл вложения — через сервер демо, PDF-отчёт — кнопкой,
+  // иной адрес остаётся текстом с путём.
+  const mdLink = (label, target) => {
+    const text = mdEmphasis(esc(label));
+    const address = mdTarget(target);
+    if (/^https?:\/\//i.test(address)) return `<a href="${esc(address)}" target="_blank" rel="noopener">${text}</a>`;
+    const file = attachmentSource(address);
+    if (file) return `<a href="${attachmentUrl(file)}" target="_blank" rel="noopener">${text}</a>`;
+    if (/\.pdf$/i.test(address)) return mdFile(label, address);
+    const hint = label.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Адрес картинки: файл вложения отдаёт сервер демо, http(s) — как есть, иной адрес не показывается.
+  const mdImageSource = (target) => {
+    const address = mdTarget(target);
+    const file = attachmentSource(address);
+    return file ? attachmentUrl(file) : /^https?:\/\//i.test(address) ? address : '';
+  };
+
+  // Картинка в строке: иной адрес остаётся текстом с путём.
+  const mdImage = (alt, target) => {
+    const source = mdImageSource(target);
+    if (source) return `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    const text = mdEmphasis(esc(alt));
+    const hint = alt.trim() === mdTarget(target) ? '' : `<span class="md-path">${esc(mdTarget(target))}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+
+  // Картинка отдельным блоком: подпись (alt) выносится под неё названием рисунка.
+  const mdFigure = (alt, target) => {
+    const source = mdImageSource(target);
+    if (!source) return '';
+    const picture = `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    return alt.trim() ? `<figure class="md-figure">${picture}<figcaption>${mdEmphasis(esc(alt))}</figcaption></figure>` : `<figure class="md-figure">${picture}</figure>`;
+  };
+
+  // Разбор строки: код, картинки, ссылки, жирный и курсив.
+  const mdInline = (text) => {
+    const codes = [];
+    const images = [];
+    const links = [];
+    let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}c\u0000`;
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+      images.push({ alt, target });
+      return `\u0000${images.length - 1}i\u0000`;
+    });
+    out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+      links.push({ label, target });
+      return `\u0000${links.length - 1}l\u0000`;
+    });
+    out = mdEmphasis(esc(out));
+    out = mdMark(out);
+    return out.replace(/\u0000(\d+)([cil])\u0000/g, (_, index, kind) => {
+      const at = Number(index);
+      if (kind === 'c') return `<code>${esc(codes[at])}</code>`;
+      if (kind === 'i') return mdImage(images[at].alt, images[at].target);
+      return mdLink(links[at].label, links[at].target);
+    });
+  };
+
+  // Ячейки строки таблицы: крайние вертикальные черты не входят в ячейки.
+  const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  // Выравнивание колонок из строки разделителя: по краям — двоеточия.
+  const mdAlign = (line) => mdCells(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+
+  // Таблица: заголовок, выравнивание и строки тела.
+  const mdTable = (head, align, rows) => {
+    const th = head.map((cell, index) => `<th${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(cell)}</th>`).join('');
+    const body = rows.map((row) => `<tr>${head.map((_, index) => `<td${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(row[index] ?? '')}</td>`).join('')}</tr>`).join('');
+    return `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+
+  // Список: строки с отступом — вложенные пункты; нумерация и маркер задают вид списка.
+  const mdList = (rows) => {
+    let index = 0;
+    const build = (level) => {
+      const out = [];
+      while (index < rows.length) {
+        const row = rows[index];
+        if (row.indent > level) {
+          // Вложенный список без своей строки — показывается отдельным списком.
+          out.push(build(row.indent));
+          continue;
+        }
+        if (row.indent < level) break;
+        // Маркер и нумерация задают вид списка; смена вида на том же уровне начинает новый список.
+        const tag = row.ordered ? 'ol' : 'ul';
+        const items = [];
+        while (index < rows.length && rows[index].indent === level && rows[index].ordered === row.ordered) {
+          const item = { text: rows[index].text, sub: '' };
+          index += 1;
+          if (index < rows.length && rows[index].indent > level) item.sub = build(rows[index].indent);
+          items.push(item);
+        }
+        out.push(`<${tag}>${items.map((item) => `<li>${mdInline(item.text)}${item.sub}</li>`).join('')}</${tag}>`);
+      }
+      return out.join('');
+    };
+    return rows.length ? build(rows[0].indent) : '';
+  };
+
+  // Ответ агента в разметке: блоки по очереди — код, заголовок, разделитель, цитата, таблица, список, абзац.
+  const renderMarkdownBlocks = (text) => {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      if (!line.trim()) {
+        index += 1;
+        continue;
+      }
+      if (/^```/.test(line.trim())) {
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index].trim())) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        index += 1;
+        out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const heading = MD_HEADING.exec(line);
+      if (heading) {
+        const level = Math.min(heading[1].length + 3, 6);
+        out.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+        index += 1;
+        continue;
+      }
+      if (MD_RULE.test(line)) {
+        out.push('<hr>');
+        index += 1;
+        continue;
+      }
+      if (MD_QUOTE.test(line)) {
+        const quote = [];
+        while (index < lines.length && MD_QUOTE.test(lines[index])) {
+          quote.push(MD_QUOTE.exec(lines[index])[1]);
+          index += 1;
+        }
+        out.push(`<blockquote>${mdInline(quote.join(' '))}</blockquote>`);
+        continue;
+      }
+      if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+        const head = mdCells(line);
+        const align = mdAlign(lines[index + 1]);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+          rows.push(mdCells(lines[index]));
+          index += 1;
+        }
+        out.push(mdTable(head, align, rows));
+        continue;
+      }
+      if (MD_ITEM.test(line)) {
+        const rows = [];
+        while (index < lines.length) {
+          const item = MD_ITEM.exec(lines[index]);
+          if (item) {
+            rows.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) break;
+          if (rows.length && /^\s+/.test(lines[index])) {
+            rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+            index += 1;
+            continue;
+          }
+          break;
+        }
+        out.push(mdList(rows));
+        continue;
+      }
+      const paragraph = [];
+      while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+        && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+        && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+        paragraph.push(lines[index].trim());
+        index += 1;
+      }
+      if (paragraph.length) {
+        const source = paragraph.join(' ');
+        // Картинка отдельной строкой — рисунок с подписью, а не картинка внутри абзаца.
+        const picture = /^!\[([^\]]*)\]\(([^)]*)\)$/.exec(source.trim());
+        const figure = picture ? mdFigure(picture[1], picture[2]) : '';
+        out.push(figure || `<p>${mdInline(source)}</p>`);
+      } else index += 1;
+    }
+    return out;
+  };
+  const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
+
+  /* ---------- Детали записи ---------- */
+
+  // Битая картинка вложения: вместо картинки — подпись файла и его путь.
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.dataset.attachment) return;
+    const label = document.createElement('span');
+    label.className = 'md-path';
+    label.textContent = image.alt || 'файл вложения';
+    const link = image.closest('a');
+    if (link) link.replaceChildren(label);
+    else image.replaceWith(label);
+  }, true);
+
+  // Главы ТЗ: слайдер в шапке переключает оглавление, документ и фильтры.
+  const CHAPTERS = DATA.chapters;
+  const CHAPTER_BY_ID = new Map(CHAPTERS.map((chapter) => [chapter.part.id, chapter]));
   const nodeAnchor = (node) => `node-${node.key}`;
   const recordAnchor = (record) => `record-${record.id}`;
-  const NODES = [];
-  const NODE_BY_KEY = new Map();
-  const PARENT = new Map();
-  const COUNTS = new Map();
-  const OWN = new Map();
+  // added — пункты оглавления, перетащенные в правую часть; пустой набор — правая часть пуста.
+  const state = { removed: new Set(), open: new Set(), added: new Set(), focus: '' };
+  let activePartId = DATA.defaultPart;
+  let records = [];
+  let configured = [];
+  let root = null;
+  let NODES = [];
+  let NODE_BY_KEY = new Map();
+  let PARENT = new Map();
+  let OWN = new Map();
+  let COUNTS = new Map();
+  let ARTICLES = [];
+  let SECTIONS = [];
+  // Счётчики «всего (настроено)» считает сборка по всему поддереву узла; страница их только показывает.
+  const COUNT_TITLE = 'Всего требований (с настройкой проверки)';
+  const countHtml = (key) => `${COUNTS.get(key).total} <span class="count-configured">(${COUNTS.get(key).configured})</span>`;
 
-  for (const record of records) {
-    const key = `${DATA.part.id}|${record.section}`;
-    if (!OWN.has(key)) OWN.set(key, []);
-    OWN.get(key).push(record);
+  // Владельцы узлов и записей для ссылок из других страниц: по ним слайдер открывает нужную главу.
+  const NODE_OWNER = new Map();
+  const RECORD_OWNER = new Map();
+  const NODE_BY_HASH = new Map();
+  for (const chapter of CHAPTERS) {
+    const walk = (node) => {
+      NODE_OWNER.set(node.key, chapter.part.id);
+      const id = nodeAnchor(node);
+      NODE_BY_HASH.set(id, node.key);
+      NODE_BY_HASH.set(encodeURIComponent(id), node.key);
+      for (const child of node.children) walk(child);
+    };
+    walk(chapter.outline);
+    for (const record of chapter.records) RECORD_OWNER.set(record.id, chapter.part.id);
   }
+
   function indexTree(node, parent = null) {
     NODES.push(node);
     NODE_BY_KEY.set(node.key, node);
     PARENT.set(node.key, parent);
     for (const child of node.children) indexTree(child, node.key);
   }
-  function countTree(node) {
-    const count = (OWN.get(node.key)?.length ?? 0) + node.children.reduce((sum, child) => sum + countTree(child), 0);
-    COUNTS.set(node.key, count);
-    return count;
+
+  // Сводка главы для выбранного дома: требования и настройки — свойства главы, исходы проверок — свойства дома.
+  function statsFor(chapter) {
+    const house = chapter.stats.byHouse?.[selected?.house ?? ''] ?? {};
+    const checked = house.checked ?? 0;
+    return {
+      total: chapter.stats.total,
+      configured: chapter.stats.configured,
+      unchecked: chapter.stats.unchecked,
+      checked,
+      pending: chapter.stats.configured - checked,
+      pass: house.pass ?? 0,
+      partial: house.partial ?? 0,
+      fail: house.fail ?? 0,
+      na: house.na ?? 0,
+      nd: house.nd ?? 0,
+    };
   }
-  indexTree(root);
-  countTree(root);
-  const NODE_BY_HASH = new Map(NODES.flatMap((node) => {
-    const id = nodeAnchor(node);
-    return [[id, node.key], [encodeURIComponent(id), node.key]];
-  }));
+  function summaryText(stats) {
+    return `${stats.total} ${plural(stats.total, 'требование', 'требования', 'требований')}; проверено ${stats.checked}; без проверки ${stats.unchecked}`;
+  }
+  function summaryHtml(stats) {
+    const metrics = [
+      { value: stats.total, label: plural(stats.total, 'требование', 'требования', 'требований'), tone: '' },
+      { value: stats.checked, label: 'проверено', tone: 'accent' },
+      { value: stats.unchecked, label: 'без проверки', tone: 'muted' },
+    ];
+    const statuses = [
+      { tone: 'pass', label: 'соответствует', value: stats.pass },
+      { tone: 'partial', label: 'частично', value: stats.partial },
+      { tone: 'fail', label: 'не соответствует', value: stats.fail },
+      { tone: 'na', label: 'неприменимо', value: stats.na },
+      { tone: 'nd', label: 'нет данных', value: stats.nd },
+      { tone: 'pending', label: 'ожидает', value: stats.pending },
+    ].filter((status) => status.value > 0 || status.tone === 'pass');
+    return `<div class="chapter-summary">
+      <div class="chapter-metrics">${metrics.map((metric) => `<div class="chapter-metric${metric.tone ? ` is-${metric.tone}` : ''}"><b>${metric.value}</b><span>${metric.label}</span></div>`).join('')}</div>
+      ${stats.configured
+        ? `<div class="chapter-status">${statuses.map((status) => `<span class="chapter-status-chip is-${status.tone}"><b>${status.value}</b> ${status.label}</span>`).join('')}</div>`
+        : '<p class="chapter-empty">Проверки ещё не настроены</p>'}
+    </div>`;
+  }
+  function chapterCardHtml(chapter) {
+    const active = chapter.part.id === activePartId;
+    const number = (chapter.part.short.match(/\d+/) ?? [''])[0];
+    return `<article class="chapter-card${active ? ' is-active' : ''}" data-part="${esc(chapter.part.id)}">
+      <div class="chapter-cover" aria-hidden="true"><span class="chapter-cover-kicker">Глава</span><span class="chapter-cover-num">${esc(number ? number.padStart(2, '0') : '—')}</span></div>
+      <div class="chapter-body">
+        <h2 class="chapter-title"><button type="button" class="chapter-select" data-part="${esc(chapter.part.id)}"${active ? ' aria-current="true"' : ''}>${esc(chapter.part.short)}. ${esc(chapter.part.topic)}</button></h2>
+        <div class="chapter-details"><div>${summaryHtml(statsFor(chapter))}</div></div>
+      </div>
+    </article>`;
+  }
 
-  $('#revision-label').textContent = `${DATA.revision.name} · ревизия ${DATA.revision.n} от ${DATA.revision.date}`;
-  $('#part-title').textContent = `${DATA.part.short}. ${DATA.part.topic}`;
-  const sections = new Set(records.map((record) => record.section)).size;
-  const firstPage = Math.min(...records.map((record) => record.page));
-  const lastPage = Math.max(...records.map((record) => record.page));
-  $('#part-summary').textContent = `${records.length} ${plural(records.length, 'требование', 'требования', 'требований')} · ${sections} ${plural(sections, 'пункт', 'пункта', 'пунктов')} · страницы ${firstPage}–${lastPage}`;
+  // Заглавие страницы над главой: «Система контроля проектной документации согласно ТЗ (rev5 от 06.08.2026)».
+  $('#revision-label').textContent = `Система контроля проектной документации согласно ТЗ (rev${DATA.revision.n} от ${DATA.revision.date})`;
 
-  $('#class-filters').innerHTML = [
-    '<button type="button" class="chip" data-class="" aria-pressed="true">Все</button>',
-    ...CLASS_ORDER.map((cls) => {
-      const count = records.filter((record) => record.cls === cls).length;
-      return `<button type="button" class="chip" data-class="${cls}" aria-pressed="false">${cls} · ${CLASSES[cls].short}<small>${count}</small></button>`;
-    }),
-  ].join('');
+  function cropsHtml(result) {
+    if (!result?.crops.length) return '';
+    return `<div class="req-crops">${result.crops.map((crop) => `<figure><img src="${esc(crop.image)}" alt="${esc(crop.caption)}" loading="lazy"><figcaption>${esc(crop.caption)}<span>${esc(crop.source)}</span></figcaption></figure>`).join('')}</div>`;
+  }
 
   function recordHtml(record) {
     const cls = CLASSES[record.cls];
-    const demo = record.demo;
-    const verdict = VERDICTS[demo?.verdict ?? 'nd'];
+    const result = resultOf(record);
+    const status = statusOf(record);
     const resultId = `result-${record.id}`;
+    // Отчёт записи — PDF проверки прогона; без него остаётся локальная HTML-сводка.
+    const report = record.report;
+    const reportActions = report?.ready
+      ? `<a class="btn btn-sm" href="${esc(report.href)}" target="_blank" rel="noopener" title="Открыть PDF-отчёт по записи ${esc(record.id)} в новой вкладке">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${esc(report.href)}" download="${esc(report.name)}" title="Скачать PDF-отчёт по записи ${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`
+      : `<button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}" title="Открыть локальную HTML-сводку проверки">${OPEN_ICON}<span>Открыть HTML</span></button><button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}" title="Скачать локальную HTML-сводку проверки">${DOWNLOAD_ICON}<span>Скачать HTML</span></button>`;
+    // Дата и время последней проверки записи; у результата без времени — прочерк.
+    const checkedMs = result?.checkedAt ? Date.parse(result.checkedAt) : 0;
+    const checkedText = checkedMs ? stampText(checkedMs) : (record.lastCheck || '—');
+    const checkedTitle = checkedMs ? 'Дата и время последней проверки' : record.lastCheck ? 'Дата последнего прогона' : 'Дата последней проверки не сохранена';
     return `<article class="requirement" id="${esc(recordAnchor(record))}" data-record="${esc(record.id)}">
       <div class="req-row">
         <span class="req-main">
           <span class="req-head"><span class="detail-id">${esc(record.id)}</span><span class="req-title">${esc(record.short)}</span></span>
           <!-- У проверенной записи вторая строка — источник факта (комплект и листы), как в развёрнутом виде; у непроверенной — реквизиты ТЗ. -->
-          <span class="req-sub" title="${esc(demo?.evidence ?? '')}">${demo?.evidence ? esc(demo.evidence) : `${esc(SEVERITY[record.severity])} · ${esc(record.domain)} · п. ${esc(record.section)} · стр. ${record.page}`}${record.approval ? ' · <span class="tag approval">Требует согласования</span>' : ''}</span>
+          <span class="req-sub" title="${esc(result?.evidence ?? '')}">${result ? esc(result.evidence) : `${esc(SEVERITY[record.severity])} · ${esc(record.domain)} · п. ${esc(record.section)} · стр. ${record.page}`}${record.approval ? ' · <span class="tag approval">Требует согласования</span>' : ''}</span>
         </span>
-        <span class="req-fact${demo ? '' : ' req-fact-none'}"${demo ? ` title="${esc(demo.fact)}"` : ''}>${demo ? esc(demo.fact) : '—'}</span>
-        <span class="verdict verdict-${verdict.tone}">${verdict.label}</span>
-        <span class="req-date" title="Дата последнего прогона, в котором проверялась запись">${record.lastCheck ? esc(record.lastCheck) : '—'}</span>
+        <span class="req-fact" title="${esc(result ? result.fact : status.text)}">${esc(result ? result.fact : status.text)}</span>
+        <span class="req-status">
+          <span class="verdict verdict-${status.tone}">${status.label}</span>
+          <span class="req-check-time" title="${esc(checkedTitle)}">${esc(checkedText)}</span>
+          <button type="button" class="btn btn-sm btn-primary req-run" data-action="run-task" data-id="${esc(record.id)}" title="Запустить новую проверку с сохранённым текстом задачи">Запустить проверку</button>
+          <span class="req-run-note" data-run-note="${esc(record.id)}" role="status" aria-live="polite"></span>
+        </span>
         <span class="req-actions">
+          <button type="button" class="req-icon req-gear" data-action="show-prompt" data-id="${esc(record.id)}" aria-label="Задача агенту ${esc(record.id)}: ${esc(record.short)}" title="Задача агенту: прочитать, сохранить, запустить проверку">${GEAR_ICON}</button>
           <button type="button" class="req-icon req-trash" data-action="remove" data-id="${esc(record.id)}" aria-label="Скрыть требование ${esc(record.id)} до сброса" title="Скрыть требование до сброса">${TRASH_ICON}</button>
-          <button type="button" class="req-toggle" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" aria-label="Результат проверки ${esc(record.id)}: ${esc(record.short)}" title="Показать записанный демонстрационный результат">${CHEVRON_ICON}</button>
+          <button type="button" class="req-toggle" data-action="check" data-id="${esc(record.id)}" aria-expanded="false" aria-controls="${esc(resultId)}" aria-label="${result ? 'Результат' : 'Состояние'} проверки ${esc(record.id)}: ${esc(record.short)}" title="Показать состояние или сохранённый результат проверки">${CHEVRON_ICON}</button>
         </span>
       </div>
       <div class="req-detail" id="${esc(resultId)}" hidden>
-        <div class="req-toolbar">
+        ${result ? `<div class="req-toolbar">
           <button type="button" class="btn btn-sm" data-action="show-report" data-id="${esc(record.id)}">Показать отчёт</button>
-          <span class="req-toolbar-end">
-            <button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}">${OPEN_ICON}<span>Открыть отчёт</span></button>
-            <button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать отчёт</span></button>
-          </span>
+          <span class="req-toolbar-end">${reportActions}</span>
+        </div>` : ''}
+        <div class="req-answer">
+          ${result ? `<div class="req-answer-head"><small>Ответ агента</small><span class="req-answer-job">Задание <code>${esc(result.jobId)}</code></span></div>
+          <div class="md">${reportChips(renderMarkdown(result.answer), record.report)}</div>
+          ${cropsHtml(result)}` : `<p class="req-note">${status.text}</p>`}
+          <div class="req-basis">
+            ${result?.evidence ? `<div><span class="req-answer-label">Источник факта</span>${esc(result.evidence)}</div>` : ''}
+            <div><span class="req-answer-label">Правило проверки</span><code>${esc(record.rule)}</code></div>
+            <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
+            ${result?.note ? `<p class="req-note"><span class="req-answer-label">Примечание</span>${esc(result.note)}</p>` : ''}
+            <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
+          </div>
         </div>
-        <dl class="req-facts">
-          <dt>Установлено</dt><dd>${demo ? esc(demo.fact) : 'Демонстрационный результат не задан'}</dd>
-          ${demo?.evidence ? `<dt>Источник факта</dt><dd>${esc(demo.evidence)}</dd>` : ''}
-          <dt>Вывод</dt><dd>${verdict.label}</dd>
-          <dt>Класс</dt><dd><span class="class-label"><span class="cls-badge cls-${record.cls.toLowerCase()}">${record.cls}</span>${esc(cls.name)}</span></dd>
-          <dt>Правило</dt><dd><code>${esc(record.rule)}</code></dd>
-          ${demo?.note ? `<dt>Примечание</dt><dd>${esc(demo.note)}</dd>` : ''}
-        </dl>
-        <blockquote class="req-quote"><span class="req-quote-id">${esc(record.id)} · п. ${esc(record.section)} · стр. ${record.page}</span>«${esc(record.quote)}»</blockquote>
       </div>
     </article>`;
   }
@@ -386,15 +1182,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const tag = depth === 0 ? 'h2' : depth === 1 ? 'h3' : 'h4';
     const own = OWN.get(node.key) ?? [];
     return `<section class="doc-section" id="${esc(nodeAnchor(node))}" data-section="${esc(node.key)}" data-od-id="${esc(node.key)}">
-      <div class="section-head"><${tag}><span class="section-num">${esc(node.num)}</span> ${esc(node.title)}</${tag}><span class="section-count">${COUNTS.get(node.key)}</span></div>
+      <div class="section-head"><${tag}><span class="section-num">${esc(node.num)}</span> ${esc(node.title)}</${tag}><span class="section-count" title="${COUNT_TITLE}">${countHtml(node.key)}</span></div>
       ${own.length ? `<div class="requirements">${own.map(recordHtml).join('')}</div>` : ''}
       ${node.children.length ? `<div class="doc-children">${node.children.map((child) => sectionHtml(child, depth + 1)).join('')}</div>` : ''}
     </section>`;
   }
 
   const documentNode = $('#document');
-  documentNode.id = nodeAnchor(root);
-  documentNode.innerHTML = `${(OWN.get(root.key) ?? []).map(recordHtml).join('')}${root.children.map((node) => sectionHtml(node, 0)).join('')}`;
 
   function treeNodeHtml(node, level) {
     const branch = node.children.length > 0;
@@ -403,7 +1197,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="tree-row" title="${esc(`${node.num} ${node.title}`)}">
         ${branch ? `<button type="button" class="twisty" tabindex="-1" data-toggle="${esc(node.key)}" aria-label="${expanded ? 'Свернуть' : 'Развернуть'}: ${esc(node.num)} ${esc(node.title)}">${expanded ? '▾' : '▸'}</button>` : '<span class="twisty-spacer" aria-hidden="true"></span>'}
         <a class="tree-link" tabindex="${state.focus === node.key ? 0 : -1}" data-node="${esc(node.key)}"><span class="tree-num">${esc(node.num)}</span>${esc(node.title)}</a>
-        <span class="tree-count">${COUNTS.get(node.key)}</span>
+        <span class="tree-count" title="${COUNT_TITLE}">${countHtml(node.key)}</span>
       </div>
       ${branch && expanded ? `<div class="tree-group" role="group">${node.children.map((child) => treeNodeHtml(child, level + 1)).join('')}</div>` : ''}
     </div>`;
@@ -425,7 +1219,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderOutline();
     focusNode(key);
   }
-  renderOutline();
 
   // Оглавление: значок сворачивает или раскрывает ветку; клик по названию ничего не меняет — пункт добавляется перетаскиванием.
   outlineNode.addEventListener('click', (event) => {
@@ -621,22 +1414,41 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   initSplitter($('#split-outline'), {
-    pane: $('#outline'), grid: $('.layout'), prop: '--outline-w', min: 240,
+    pane: $('.outline-stack'), grid: $('.layout'), prop: '--outline-w', min: 240,
     // Документ сохраняет не меньше 480 px; наборный предел повторяет разделитель текущего «Реестра».
     max: () => Math.min(560, $('.layout').clientWidth - 16 - 480),
   });
 
-  const ARTICLES = records.map((record) => {
-    const key = `${DATA.part.id}|${record.section}`;
-    const node = NODE_BY_KEY.get(key);
-    return {
-      record,
-      key,
-      node: document.getElementById(recordAnchor(record)),
-      text: fold([record.id, record.section, node?.num, node?.title, record.title, record.short, record.rule, record.quote, record.domain].join(' ')),
-    };
+  // Вкладки левой колонки: «Проверки ТЗ» показывают оглавление, «Свои» — кастомные проверки.
+  const leftTabs = $('.left-tabs');
+  const leftTabButtons = [...leftTabs.querySelectorAll('[data-left-tab]')];
+  function selectLeftTab(name, { focus = false } = {}) {
+    for (const button of leftTabButtons) {
+      const active = button.dataset.leftTab === name;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+      const panel = document.getElementById(button.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !active;
+      if (active && focus) button.focus();
+    }
+  }
+  leftTabs.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-left-tab]');
+    if (button) selectLeftTab(button.dataset.leftTab);
   });
-  const SECTIONS = [...documentNode.querySelectorAll('[data-section]')].reverse();
+  leftTabs.addEventListener('keydown', (event) => {
+    const current = leftTabButtons.findIndex((button) => button.getAttribute('aria-selected') === 'true');
+    if (current < 0) return;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (current + 1) % leftTabButtons.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + leftTabButtons.length) % leftTabButtons.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = leftTabButtons.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    selectLeftTab(leftTabButtons[next].dataset.leftTab, { focus: true });
+  });
+  selectLeftTab('tz');
 
   // Запись или пункт входят в правую часть, если их узел или один из его родителей добавлен перетаскиванием.
   const inAdded = (key) => {
@@ -644,56 +1456,237 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return false;
   };
 
-  function applyFilters() {
-    const query = fold(state.query);
-    let visible = 0;
-    for (const item of ARTICLES) {
-      const show = inAdded(item.key) && !state.removed.has(item.record.id) && (!state.classes.size || state.classes.has(item.record.cls)) && (!query || item.text.includes(query));
-      item.node.hidden = !show;
-      if (show) visible += 1;
+  // Сводка по выбранным проверкам: при наличии сохранённых результатов показываем разбивку по вердиктам.
+  function selectionSummaryHtml(selectedRecords, total) {
+    const base = `Выбрано <b>${selectedRecords.length}</b> из ${total} ${plural(total, 'проверки', 'проверок', 'проверок')}`;
+    const counts = { pass: 0, partial: 0, fail: 0, na: 0, nd: 0 };
+    let checked = 0;
+    for (const record of selectedRecords) {
+      const result = resultOf(record);
+      if (!result) continue;
+      checked += 1;
+      if (counts[result.verdict] !== undefined) counts[result.verdict] += 1;
     }
-    for (const section of SECTIONS) section.hidden = !inAdded(section.dataset.section) || !section.querySelector('.requirement:not([hidden])');
-    // Пока ни один пункт не добавлен, вместо документа — поле для сброса; при фильтрах без совпадений — подсказка про фильтры.
-    const blank = state.added.size === 0;
-    documentNode.hidden = blank || visible === 0;
-    $('#drop-empty').hidden = !blank;
-    $('#empty').hidden = blank || visible !== 0;
-    $('#result-count').textContent = `Показано ${visible} из ${records.length}`;
-    for (const button of $('#class-filters').querySelectorAll('[data-class]')) {
-      const cls = button.dataset.class;
-      button.setAttribute('aria-pressed', String(cls ? state.classes.has(cls) : state.classes.size === 0));
-    }
+    if (!checked) return base;
+    const passed = counts.pass + counts.partial;
+    const statusSpan = (tone, text) => `<span class="summary-status is-${tone}">${text}</span>`;
+    const parts = [
+      statusSpan('fail', `${counts.fail} ${plural(counts.fail, 'не пройдена', 'не пройдены', 'не пройдены')}`),
+      `${statusSpan('pass', `${passed} ${plural(passed, 'пройдена', 'пройдены', 'пройдены')}`)} (${statusSpan('pass', `${counts.pass} — ок`)}, ${statusSpan('partial', `${counts.partial} — частично`)})`,
+    ];
+    if (counts.na) parts.push(statusSpan('na', `${counts.na} — неприменимо`));
+    if (counts.nd) parts.push(statusSpan('nd', `${counts.nd} — нет данных`));
+    if (selectedRecords.length > checked) parts.push(statusSpan('pending', `${selectedRecords.length - checked} без проверки`));
+    return `${base} · из них ${parts.join(', ')}`;
   }
 
-  $('#class-filters').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-class]');
-    if (!button) return;
-    const cls = button.dataset.class;
-    if (!cls) state.classes.clear();
-    else if (state.classes.has(cls)) state.classes.delete(cls);
-    else state.classes.add(cls);
+  function applyFilters() {
+    let visible = 0;
+    const selectedRecords = [];
+    for (const item of ARTICLES) {
+      const show = inAdded(item.key) && !state.removed.has(item.record.id);
+      item.node.hidden = !show;
+      if (show) {
+        visible += 1;
+        selectedRecords.push(item.record);
+      }
+    }
+    // Раздел виден, если добавлен сам или добавлен один из его вложенных пунктов: скрытый родитель прятал бы добавленный пункт.
+    const shown = new Set();
+    for (const section of SECTIONS) {
+      const hasShownChild = [...section.querySelectorAll(':scope > .doc-children > [data-section]')].some((child) => shown.has(child.dataset.section));
+      const show = hasShownChild || (inAdded(section.dataset.section) && Boolean(section.querySelector('.requirement:not([hidden])')));
+      section.hidden = !show;
+      if (show) shown.add(section.dataset.section);
+    }
+    // Пока ни один пункт не добавлен, вместо документа — поле для сброса; в добавленных пунктах без настроенных проверок — подсказка об этом; при скрытых строках — подсказка о скрытых проверках.
+    const blank = state.added.size === 0;
+    const addedConfigured = ARTICLES.filter((item) => inAdded(item.key)).length;
+    documentNode.hidden = blank || visible === 0;
+    $('#drop-empty').hidden = !blank;
+    $('#empty-unconfigured').hidden = blank || addedConfigured !== 0;
+    $('#empty').hidden = blank || addedConfigured === 0 || visible !== 0;
+    $('#result-count').innerHTML = selectionSummaryHtml(selectedRecords, configured.length);
+    syncPackageBar();
+  }
+
+  // Переключение главы: состояние правой части начинается заново, оглавление и документ пересобираются.
+  function loadChapter(partId) {
+    const chapter = CHAPTER_BY_ID.get(partId) ?? CHAPTERS[0];
+    const part = chapter.part;
+    activePartId = part.id;
+    records = chapter.records;
+    // В правую часть переносятся только настроенные проверки: у ненастроенной записи нет задачи агента.
+    configured = records.filter((record) => record.configured);
+    root = chapter.outline;
+    NODES = [];
+    NODE_BY_KEY = new Map();
+    PARENT = new Map();
+    OWN = new Map();
+    for (const record of configured) {
+      const key = `${part.id}|${record.section}`;
+      if (!OWN.has(key)) OWN.set(key, []);
+      OWN.get(key).push(record);
+    }
+    indexTree(root);
+    COUNTS = new Map(Object.entries(chapter.counts));
+    state.open = new Set([root.key]);
+    state.focus = root.key;
+    state.added.clear();
+    state.removed.clear();
+
+    const number = (part.short.match(/\d+/) ?? [''])[0];
+    const label = number ? `главы ${number}` : part.short.toLocaleLowerCase('ru');
+    $('#outline-title').textContent = `Оглавление ${label}`;
+    $('#outline').setAttribute('aria-label', `Оглавление ${label}`);
+    $('#outline-tree').setAttribute('aria-label', `Пункты ${label}`);
+    document.title = `NW · Структурированное ТЗ — ${part.short}`;
+
+    documentNode.id = nodeAnchor(root);
+    documentNode.innerHTML = `${(OWN.get(root.key) ?? []).map(recordHtml).join('')}${root.children.map((node) => sectionHtml(node, 0)).join('')}`;
+    ARTICLES = configured.map((record) => {
+      const key = `${part.id}|${record.section}`;
+      return {
+        record,
+        key,
+        node: document.getElementById(recordAnchor(record)),
+      };
+    });
+    SECTIONS = [...documentNode.querySelectorAll('[data-section]')].reverse();
+
+    renderOutline();
     applyFilters();
-  });
-  $('#search').addEventListener('input', (event) => {
-    state.query = event.target.value;
-    applyFilters();
-  });
+    syncRunButtons();
+    syncChapterCards();
+    $('#chapter-live').textContent = `${part.short}. ${part.topic}. ${summaryText(statsFor(chapter))}`;
+  }
+
+  const chapterTrack = $('#chapter-track');
+  const chapterSlider = $('.chapter-slider');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const chapterIndex = () => CHAPTERS.findIndex((chapter) => chapter.part.id === activePartId);
+
+  function syncChapterCards() {
+    for (const card of chapterTrack.querySelectorAll('.chapter-card')) {
+      const active = card.dataset.part === activePartId;
+      card.classList.toggle('is-active', active);
+      const button = card.querySelector('.chapter-select');
+      if (active) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+    const index = chapterIndex();
+    $('#chapter-pos').textContent = `${index + 1} / ${CHAPTERS.length}`;
+    $('#chapter-prev').disabled = index === 0;
+    $('#chapter-next').disabled = index === CHAPTERS.length - 1;
+    positionChapterArrows();
+  }
+
+  // Левая стрелка стоит у левого края активной карточки, правая — у правого края видимой полосы.
+  function positionChapterArrows() {
+    const card = chapterTrack.querySelector(`.chapter-card[data-part="${CSS.escape(activePartId)}"]`);
+    if (!card) return;
+    const slider = chapterSlider.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    const prev = $('#chapter-prev');
+    const next = $('#chapter-next');
+    const width = prev.offsetWidth;
+    const inset = 12;
+    const clamp = (value) => Math.max(0, Math.min(value, slider.width - width));
+    prev.style.left = `${clamp(rect.left - slider.left + inset)}px`;
+    next.style.left = `${clamp(slider.width - width - inset)}px`;
+  }
+
+  // Прокрутка к активной карточке: начало карточки встаёт к левому краю полосы, следующая остаётся видимой.
+  function animateChapterScroll(left, animate) {
+    if (!animate || reduceMotion.matches) {
+      chapterTrack.scrollLeft = left;
+      return;
+    }
+    const from = chapterTrack.scrollLeft;
+    const distance = left - from;
+    if (!distance) return;
+    const started = performance.now();
+    const step = (now) => {
+      const progress = Math.min((now - started) / 240, 1);
+      chapterTrack.scrollLeft = from + distance * (1 - (1 - progress) ** 3);
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function scrollChapterCard(animate = true) {
+    const card = chapterTrack.querySelector(`.chapter-card[data-part="${CSS.escape(activePartId)}"]`);
+    if (!card) return;
+    const offset = card.getBoundingClientRect().left - chapterTrack.getBoundingClientRect().left;
+    animateChapterScroll(chapterTrack.scrollLeft + offset, animate);
+  }
+
+  function selectChapter(partId, { scroll = true } = {}) {
+    if (!CHAPTER_BY_ID.has(partId) || partId === activePartId) return;
+    loadChapter(partId);
+    if (scroll) scrollChapterCard();
+  }
+
+  function stepChapter(delta) {
+    const next = CHAPTERS[chapterIndex() + delta];
+    if (next) selectChapter(next.part.id);
+  }
+
+  // Слайдер: карточки листаются стрелками, кликом и прокруткой; после прокрутки выбирается ближайшая карточка.
+  function initChapterSlider() {
+    chapterTrack.innerHTML = CHAPTERS.map((chapter) => chapterCardHtml(chapter)).join('');
+    $('#chapter-prev').addEventListener('click', () => stepChapter(-1));
+    $('#chapter-next').addEventListener('click', () => stepChapter(1));
+    chapterTrack.addEventListener('click', (event) => {
+      const card = event.target.closest('.chapter-card');
+      if (card) selectChapter(card.dataset.part);
+    });
+    chapterTrack.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      stepChapter(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    let settle = 0;
+    chapterTrack.addEventListener('scroll', () => {
+      positionChapterArrows();
+      clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        const middle = chapterTrack.scrollLeft + chapterTrack.clientWidth / 2;
+        let nearest = null;
+        let distance = Infinity;
+        for (const card of chapterTrack.querySelectorAll('.chapter-card')) {
+          const delta = Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle);
+          if (delta < distance) {
+            distance = delta;
+            nearest = card;
+          }
+        }
+        if (nearest && nearest.dataset.part !== activePartId) selectChapter(nearest.dataset.part, { scroll: false });
+      }, 160);
+    }, { passive: true });
+  }
+
   function reportContent(record) {
-    const verdict = VERDICTS[record.demo?.verdict ?? 'nd'];
+    const result = resultOf(record);
+    const status = statusOf(record);
     return `<h3>${esc(record.short)}</h3><dl>
       <dt>ID</dt><dd>${esc(record.id)}</dd>
-      <dt>Вердикт</dt><dd>${verdict.label} · демонстрационные данные</dd>
-      <dt>Факт</dt><dd>${esc(record.demo?.fact ?? 'Демонстрационный результат не задан')}</dd>
-      <dt>Источник факта</dt><dd>${esc(record.demo?.evidence ?? '—')}</dd>
+      <dt>Вердикт</dt><dd>${status.label}</dd>
+      <dt>Факт</dt><dd>${esc(result?.fact ?? status.text)}</dd>
+      <dt>Источник факта</dt><dd>${esc(result?.evidence ?? '—')}</dd>
+      <dt>Задание агента</dt><dd>${esc(result?.jobId ?? '—')}</dd>
       <dt>Требование</dt><dd>п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</dd>
       <dt>Правило</dt><dd><code>${esc(record.rule)}</code></dd>
       <dt>Дословно в ТЗ</dt><dd>«${esc(record.quote)}»</dd>
-      ${record.demo?.note ? `<dt>Примечание</dt><dd>${esc(record.demo.note)}</dd>` : ''}
-    </dl>`;
+      ${result?.note ? `<dt>Примечание</dt><dd>${esc(result.note)}</dd>` : ''}
+    </dl>
+    <h3>Ответ агента</h3>
+    <div class="md">${reportChips(renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен'), record.report)}</div>
+    ${cropsHtml(result)}`;
   }
 
   function reportDocument(record) {
-    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Демо-отчёт · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Демо-отчёт · ${esc(record.id)}</h1><p>Сформирован локально из демонстрационных данных structured-страницы; это не отчёт агента.</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+    return `<!DOCTYPE html><html lang="ru" data-zcode-design><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${resultOf(record) ? `Сформирован локально из сохранённого ответа агента (задание ${esc(resultOf(record).jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
   }
 
   const reportUrls = new Set();
@@ -706,8 +1699,41 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     for (const url of reportUrls) URL.revokeObjectURL(url);
   });
 
+  // Опубликованный PDF агента по записи заменяет статический PDF прогона: он собран по задаче.
+  // Отчёт запоминается в DATA, чтобы переключение главы не вернуло старый файл.
+  function applyPdfReport(recordId, reportPath, reportName) {
+    if (!reportPath) return;
+    const href = `/api/nw/report?path=${encodeURIComponent(reportPath)}`;
+    const record = DATA.chapters.flatMap((chapter) => chapter.records).find((item) => item.id === recordId);
+    if (record) record.report = { href, name: reportName || 'отчёт.pdf', ready: true, size: record.report?.size ?? 0, live: true };
+    const card = [...document.querySelectorAll('.requirement')].find((item) => item.dataset.record === recordId);
+    const slot = card?.querySelector('.req-toolbar-end');
+    if (!slot) return;
+    slot.innerHTML = `<a class="btn btn-sm" href="${href}" target="_blank" rel="noopener" title="Открыть PDF-отчёт агента по записи">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${href}&amp;download=1" download="${esc(reportName || 'отчёт.pdf')}" title="Скачать PDF-отчёт агента по записи">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`;
+    // Чип в тексте ответа ведёт на тот же опубликованный отчёт, что и кнопки.
+    const answer = card?.querySelector('.req-answer .md');
+    if (answer && resultOf(record)) answer.innerHTML = reportChips(renderMarkdown(resultOf(record).answer), record.report);
+  }
+
+  // Сохранённые анализы: у записи уже есть опубликованный PDF — кнопки открывают его.
+  async function restoreRecordReports() {
+    let list;
+    try {
+      const body = await readJson(await fetch('/api/nw/analyses', { cache: 'no-store' }));
+      list = Array.isArray(body?.analyses) ? body.analyses : [];
+    } catch (error) {
+      // Страница открыта без сервера демо или он перезапускается: остаются PDF проверок прогона.
+      void error;
+      return;
+    }
+    for (const item of list) {
+      if (typeof item?.recordId !== 'string' || typeof item?.reportPath !== 'string') continue;
+      applyPdfReport(item.recordId, item.reportPath, item.reportName);
+    }
+  }
+
   function showReport(record) {
-    $('#report-title').textContent = `Демо-отчёт · ${record.id}`;
+    $('#report-title').textContent = `Отчёт проверки · ${record.id}`;
     $('#report-body').innerHTML = reportContent(record);
     $('#report-dialog').showModal();
   }
@@ -715,8 +1741,976 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
 
+  /* ---------- Задача агенту: чтение, сохранение, новая проверка ---------- */
+
+  // Задачи читаются из data/agent-tasks.md сервером демо: текст задачи правится и сохраняется,
+  // собранный промпт уходит заданием на сайт NW, а завершённый ответ обновляет результат записи.
+  const JOB_POLL_MS = 2000;
+  const JOB_PHASE_TEXT = { queued: 'Задание в очереди…', sent: 'Задание отправлено на сайт NW…', running: 'Агент проверяет документацию…' };
+  const tasksState = { status: 'loading', message: '', data: null };
+  const settingsState = { status: 'loading', message: '', agentId: '' };
+  const taskDrafts = new Map();
+  let promptRecord = null;
+  let promptKey = '';
+  let promptPreviewOpen = false;
+  let promptSaving = false;
+  // Запись, проверка которой идёт: её статус обновляется, другой записи — нет.
+  let promptRunning = '';
+  // Пакетная проверка показанных записей: задания создаются сразу и ждут в очереди сервера, страница опрашивает
+  // список до терминальной фазы последнего и пересобирает страницы один раз. packageStatus — сообщение панели
+  // пакета: причина отказа или итог; пока пакет идёт, к нему добавляется счётчик хода.
+  let packageRun = null;
+  let packageStatus = { text: '', tone: '' };
+
+  const readJson = async (response) => {
+    try {
+      return await response.json();
+    } catch (error) {
+      return null; // причина отказа — в коде ответа; тело страницы ошибки не разбирается
+    }
+  };
+  const taskOf = (id) => tasksState.data?.tasks[id] ?? null;
+  const savedTaskText = (id) => taskOf(id)?.text ?? '';
+  const fmtCount = (n) => n.toLocaleString('ru-RU');
+
+  // Материалы дома из живого дерева страницы «Загрузка документов»: загруженные там файлы попадают в промпт
+  // проверки. Сервер не ответил — остаются комплекты сборки.
+  let liveMaterials = null;
+  async function refreshMaterials() {
+    if (!selected) return;
+    try {
+      const response = await fetch(`/api/uploads/materials?quarter=${encodeURIComponent(selected.quarter)}&house=${encodeURIComponent(selected.house)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      liveMaterials = response.ok && body?.materials && typeof body.materials === 'object' ? body.materials : null;
+    } catch (error) {
+      liveMaterials = null; // сервер демо недоступен — промпт собирается из данных сборки
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+  }
+
+  // Промпт, который уходит агенту: адрес записи в ТЗ, объект, требование, материалы, текст задачи и общая инструкция.
+  function promptOf(record, taskText = '') {
+    if (!record || !taskText.trim()) return '';
+    const part = CHAPTER_BY_ID.get(RECORD_OWNER.get(record.id))?.part;
+    const materials = liveMaterials?.[record.domain] ?? selected?.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    return [
+      `Задача: ${record.id} · ${record.short}`,
+      `Объект: ${selected?.quarter ?? '?'}, дом ${selected?.house ?? '?'}`,
+      `Требование ТЗ (${part?.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`,
+      `Правило: ${record.rule}`,
+      `Материалы: ${record.domain} — ${materials}`,
+      '',
+      taskText.trim(),
+      '',
+      'Общая инструкция:',
+      tasksState.data?.common ?? '',
+    ].join('\n');
+  }
+
+  async function loadTasks() {
+    tasksState.status = 'loading';
+    try {
+      const response = await fetch('/api/agent-tasks', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !body?.tasks) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      tasksState.status = 'ready';
+      tasksState.message = '';
+      tasksState.data = body;
+    } catch (error) {
+      tasksState.status = 'error';
+      tasksState.message = error instanceof TypeError ? 'сервер демо не отвечает — откройте демо через TZ2.bat' : error.message;
+      tasksState.data = null;
+    }
+    // Пока шёл запрос, окно задачи могло открыться: поле получает сохранённый текст без правок.
+    if ($('#prompt-dialog').open && promptKey && !taskDrafts.has(promptKey)) {
+      $('#prompt-task-text').value = savedTaskText(promptKey);
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+    syncRunButtons();
+    updateCustomEditor();
+    // Доступность запуска кастомных проверок зависит от загруженных задач: строки собираются заново.
+    renderCustomChecks();
+  }
+
+  async function loadSettings() {
+    settingsState.status = 'loading';
+    try {
+      const response = await fetch('/api/agent-settings', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      settingsState.status = 'ready';
+      settingsState.agentId = typeof body?.agentId === 'string' ? body.agentId : '';
+      settingsState.message = '';
+    } catch (error) {
+      settingsState.status = 'error';
+      settingsState.message = error instanceof TypeError ? 'сервер демо не отвечает' : error.message;
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+    syncRunButtons();
+    updateCustomEditor();
+    // Доступность запуска кастомных проверок зависит от выбранного агента: строки собираются заново.
+    renderCustomChecks();
+  }
+
+  function setPromptStatus(message, tone = '') {
+    const node = $('#prompt-status');
+    node.textContent = message;
+    node.className = `prompt-status${tone ? ` is-${tone}` : ''}`;
+  }
+
+  // Строка «источник задачи» в окне: типовая или своя задача и путь файла задач.
+  function updatePromptSource() {
+    const node = $('#prompt-source');
+    if (!node) return;
+    if (tasksState.status === 'loading') node.textContent = 'задачи загружаются…';
+    else if (tasksState.status === 'error') node.textContent = `недоступны: ${tasksState.message}`;
+    else node.textContent = taskOf(promptKey) ? `${taskOf(promptKey).typical ? 'типовая' : 'своя'} · ${tasksState.data.file}` : 'задача не составлена';
+  }
+
+  // Причина, по которой проверку записи запустить нельзя из-за её задачи, агента или объекта; пустая строка — можно.
+  function taskBlockReasonFor(record, text) {
+    if (!record) return 'Запись не найдена';
+    if (tasksState.status === 'loading') return 'Задачи агенту загружаются';
+    if (tasksState.status === 'error') return `Задачи агенту недоступны: ${tasksState.message}`;
+    const draft = taskDrafts.get(record.id);
+    if (draft !== undefined && draft !== savedTaskText(record.id)) return 'Есть несохранённая правка задачи — сохраните её в окне задачи';
+    if (!taskOf(record.id)) return 'Задача агенту не составлена';
+    if (!text.trim()) return 'Текст задачи пуст';
+    const { limits } = tasksState.data;
+    if (text.trim().length > limits.task) return 'Текст задачи длиннее предела';
+    if (promptOf(record, text).length > limits.prompt) return 'Собранный промпт длиннее предела';
+    if (settingsState.status === 'loading') return 'Настройка агента загружается';
+    if (settingsState.status === 'error') return `Настройка агента недоступна: ${settingsState.message}`;
+    if (!settingsState.agentId) return 'Агент проверки не выбран';
+    if (!selected?.quarter || !selected?.house) return 'Страница не привязана к кварталу и дому — пересоберите демо';
+    return '';
+  }
+
+  // Причина, по которой проверку записи запустить нельзя с этой страницы; пустая строка — можно.
+  function runBlockReasonFor(record, text) {
+    if (!record) return 'Запись не найдена';
+    if (promptRunning === record.id) return 'Проверка этой записи уже идёт';
+    if (promptRunning) return `Идёт проверка записи ${promptRunning} — дождитесь ответа`;
+    if (packageRun) return 'Идёт пакетная проверка — дождитесь ответа';
+    return taskBlockReasonFor(record, text);
+  }
+
+  // Кнопки запуска в строках требований: причина выключения та же, что у окна задачи; у идущей записи меняется подпись.
+  function syncRunButtons() {
+    for (const button of document.querySelectorAll('[data-action="run-task"]')) {
+      const record = records.find((item) => item.id === button.dataset.id);
+      if (!record) continue;
+      const running = promptRunning === record.id;
+      const reason = runBlockReasonFor(record, savedTaskText(record.id));
+      button.disabled = Boolean(reason);
+      button.title = reason || 'Запустить новую проверку с сохранённым текстом задачи';
+      button.textContent = running ? 'Проверка идёт…' : 'Запустить проверку';
+      button.classList.toggle('is-running', running);
+      button.setAttribute('aria-busy', String(running));
+    }
+    syncPackageBar();
+  }
+
+  // Строка состояния под кнопкой запуска: ход проверки, отказ или итог.
+  function reportRow(record, message, tone = '') {
+    const note = document.querySelector(`[data-run-note="${CSS.escape(record.id)}"]`);
+    if (!note) return;
+    note.textContent = message;
+    note.className = `req-run-note${tone ? ` is-${tone}` : ''}`;
+  }
+
+  function updatePromptState() {
+    const field = $('#prompt-task-text');
+    if (!field) return;
+    const text = field.value;
+    const ready = tasksState.status === 'ready';
+    const dirty = ready && text !== savedTaskText(promptKey);
+    const prompt = ready ? promptOf(promptRecord, text) : '';
+    const limits = tasksState.data?.limits;
+    const overTask = limits ? text.trim().length > limits.task : false;
+    const overPrompt = limits ? prompt.length > limits.prompt : false;
+    const count = $('#prompt-count');
+    count.textContent = limits
+      ? `Текст задачи: ${fmtCount(text.trim().length)} / ${fmtCount(limits.task)} · собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`
+      : 'Пределы длины станут известны после загрузки задач';
+    count.classList.toggle('is-over', Boolean(limits) && (overTask || overPrompt));
+    const editable = ready && !promptSaving;
+    field.disabled = !editable;
+    $('#prompt-save').disabled = !editable || !dirty || !text.trim() || overTask || overPrompt;
+    $('#prompt-revert').hidden = !dirty;
+    updatePromptSource();
+    const preview = $('#prompt-preview');
+    if (!preview.hidden) preview.textContent = prompt;
+  }
+
+  // Текст в поле — правка записи: живёт в памяти до сохранения или отмены.
+  function setPromptDraft(text) {
+    if (text === savedTaskText(promptKey)) taskDrafts.delete(promptKey);
+    else taskDrafts.set(promptKey, text);
+    setPromptStatus('');
+    updatePromptState();
+    syncRunButtons();
+  }
+
+  function setPromptField(text) {
+    $('#prompt-task-text').value = text;
+    setPromptDraft(text);
+  }
+
+  // Просмотр собранного промпта: текст задачи уступает место, подсказка объясняет, что править нужно поле выше.
+  function setPromptPreview(open) {
+    promptPreviewOpen = open;
+    $('#prompt-dialog [data-action="prompt-preview-toggle"]').setAttribute('aria-pressed', String(open));
+    $('#prompt-preview').hidden = !open;
+    $('#prompt-preview-note').hidden = !open;
+    $('#prompt-dialog').classList.toggle('has-preview', open);
+    updatePromptState();
+  }
+
+  // Окно задачи записи: место в ТЗ, требование и правило, текст задачи, собранный промпт и действия.
+  function openPrompt(record) {
+    promptRecord = record;
+    promptKey = record.id;
+    $('#prompt-title').textContent = `Задача агенту · ${record.id}`;
+    const chapter = CHAPTER_BY_ID.get(RECORD_OWNER.get(record.id));
+    $('#prompt-context').innerHTML = `
+      <p><small>Место в ТЗ</small>${esc(chapter?.part.short ?? '')}. ${esc(chapter?.part.topic ?? '')} · п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</p>
+      <p><small>Требование</small></p>
+      <blockquote>«${esc(record.quote)}»</blockquote>
+      <p><small>Правило</small><code>${esc(record.rule)}</code></p>
+      <p><small>Источник задачи</small><span id="prompt-source"></span></p>`;
+    $('#prompt-task-text').value = taskDrafts.has(record.id) ? taskDrafts.get(record.id) : savedTaskText(record.id);
+    setPromptPreview(false);
+    $('.prompt-body').scrollTop = 0;
+    setPromptStatus(promptRunning === record.id ? 'Проверка этой записи уже идёт — дождитесь ответа' : promptRunning ? `Идёт проверка записи ${promptRunning} — дождитесь ответа` : '', promptRunning ? 'running' : '');
+    updatePromptState();
+    if (tasksState.status === 'error') setPromptStatus(`Задачи агенту недоступны: ${tasksState.message}`, 'error');
+    $('#prompt-dialog').showModal();
+    // Курсор сразу в поле задачи: видно, где править текст; начало правки — в конце текста.
+    const field = $('#prompt-task-text');
+    if (!field.disabled) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }
+
+  // «Типовая»: заменяет текст в поле типовым текстом записи с сервера; правка остаётся несохранённой.
+  async function insertTypicalTask() {
+    if (promptSaving) return;
+    try {
+      const response = await fetch(`/api/agent-tasks/typical/${encodeURIComponent(promptKey)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      if ($('#prompt-dialog').open && promptKey) setPromptField(body.text);
+    } catch (error) {
+      setPromptStatus(`Типовая задача не получена: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+    }
+  }
+
+  // Сохранение текста задачи: версия файла сверяется сервером, ответ целиком заменяет задачи страницы.
+  async function savePromptTask() {
+    if (promptSaving || tasksState.status !== 'ready') return false;
+    const field = $('#prompt-task-text');
+    const id = promptKey;
+    const sent = field.value;
+    promptSaving = true;
+    updatePromptState();
+    setPromptStatus('Сохранение…', 'running');
+    let status = 0;
+    try {
+      const response = await fetch(`/api/agent-tasks/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: sent, version: tasksState.data.version }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      tasksState.data = body;
+      // Черновик снят, только если с момента отправки он не менялся.
+      if (taskDrafts.get(id) === sent) taskDrafts.delete(id);
+      promptSaving = false;
+      // Пока шёл запрос, окно могло перейти к другой записи: поле и статус принадлежат только своей.
+      if (promptKey === id) field.value = savedTaskText(id);
+      updatePromptState();
+      syncRunButtons();
+      if (promptKey === id && $('#prompt-dialog').open) setPromptStatus('Сохранено в agent-tasks.md', 'ok');
+      return true;
+    } catch (error) {
+      promptSaving = false;
+      updatePromptState();
+      if (promptKey === id && $('#prompt-dialog').open) {
+        setPromptStatus(status === 409 ? 'Файл изменён вне окна — перезагрузите страницу' : `Не сохранено: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  // Пересборка страниц после ответа агента: надзорник встраивает новый результат, вкладка перезагрузится
+  // сама по опросу /api/page-state.
+  async function rebuildPages() {
+    try {
+      await fetch('/api/restart', { method: 'POST', cache: 'no-store' });
+    } catch (error) {
+      // Сервер без надзорника: новый результат появится после пересборки вручную.
+      void error;
+    }
+  }
+
+  // Опрос задания до терминальной фазы: report — строка состояния записи в строке требования.
+  async function followJob(jobId, report) {
+    for (;;) {
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
+      const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      const job = body.jobs.find((item) => item.id === jobId);
+      if (!job) continue;
+      if (JOB_PHASE_TEXT[job.phase]) {
+        report(JOB_PHASE_TEXT[job.phase], 'running');
+      } else if (job.phase === 'done') {
+        const result = job.recordUpdated
+          ? `Проверка завершена · результат записи обновлён${job.updateNote ? ` (${job.updateNote})` : ''}`
+          : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`;
+        applyPdfReport(job.recordId, job.reportPath, job.reportName);
+        report(`${result} · страницы пересобираются…`, job.recordUpdated ? 'ok' : 'error');
+        await rebuildPages();
+        return;
+      } else if (job.phase === 'failed') {
+        report(`Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
+        return;
+      }
+    }
+  }
+
+  // Новая проверка записи: собранный из сохранённого текста задачи промпт уходит заданием серверу демо.
+  async function startJobFor(record, report) {
+    promptRunning = record.id;
+    syncRunButtons();
+    report('Запускаю проверку…', 'running');
+    await refreshMaterials();
+    let jobId;
+    try {
+      const response = await fetch('/api/nw/jobs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: selected.quarter, house: selected.house }),
+      });
+      const body = await readJson(response);
+      if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      jobId = body.job.id;
+    } catch (error) {
+      promptRunning = '';
+      syncRunButtons();
+      report(`Проверка не запустилась: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+      return;
+    }
+    try {
+      await followJob(jobId, report);
+    } catch (error) {
+      // Задание продолжает жить на сервере; страница обновит результат после пересборки.
+      report(`Опрос проверки прерван: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+    }
+    promptRunning = '';
+    syncRunButtons();
+  }
+
+  // Кнопка «Запустить проверку» строки: причина отказа видна там же, где ход проверки.
+  async function startRowCheck(record) {
+    const reason = runBlockReasonFor(record, savedTaskText(record.id));
+    if (reason) {
+      reportRow(record, reason, 'error');
+      return;
+    }
+    await startJobFor(record, (message, tone) => reportRow(record, message, tone));
+  }
+
+  /* ---------- Кастомные проверки: список, редактор, сохранение ---------- */
+
+  // Свои проверки документации хранит сервер демо отдельным файлом; страница держит снимок списка,
+  // состояние редактора, известные задания своих проверок и единственный таймер их опроса.
+  // Состояние не смешивается с DATA и состоянием реестра.
+  const CUSTOM_TITLE_LIMIT = 120; // предел названия — тот же, что у хранилища custom-checks.mjs
+  const customState = { status: 'loading', message: '', version: '', checks: [], editingId: null, preview: false, saving: false, jobs: new Map(), starting: new Set(), pollTimer: 0 };
+  const savedCustomCheck = () => customState.checks.find((check) => check.id === customState.editingId) ?? null;
+
+  // Подписи фаз задания в строке проверки: активный ход и терминальный итог.
+  const CUSTOM_PHASE_TEXT = { queued: 'В очереди', sent: 'Отправлено', running: 'Выполняется', done: 'Готово', failed: 'Ошибка' };
+
+  // Активное задание ещё ждёт или выполняется: новый запуск той же проверки недоступен, опрос продолжается.
+  const customJobActive = (job) => job.phase === 'queued' || job.phase === 'sent' || job.phase === 'running';
+
+  // Последнее по времени задание проверки выбранного дома; задания другого квартала и дома не учитываются.
+  function latestCustomJob(id) {
+    let latest = null;
+    for (const job of customState.jobs.values()) {
+      if (job.recordId !== id || job.quarter !== selected?.quarter || job.house !== selected?.house) continue;
+      if (latest === null || job.at > latest.at) latest = job;
+    }
+    return latest;
+  }
+
+  // Причина, по которой кастомную проверку запустить нельзя; пустая строка — можно.
+  function customRunBlockReason(check, job) {
+    if (!selected) return 'Выберите объект проверки';
+    if (customState.starting.has(check.id)) return 'Запуск уже отправлен, жду ответ сервера';
+    if (job !== null && customJobActive(job)) return 'Проверка уже выполняется для этого дома';
+    if (tasksState.status === 'loading') return 'Задачи агенту загружаются';
+    if (tasksState.status === 'error') return `Задачи агенту недоступны: ${tasksState.message}`;
+    if (settingsState.status === 'loading') return 'Настройки агента загружаются';
+    if (settingsState.status === 'error') return `Настройки агента недоступны: ${settingsState.message}`;
+    if (!settingsState.agentId) return 'Агент не выбран в настройках';
+    if (!check.task.trim()) return 'Текст задачи пуст — откройте проверку и заполните его';
+    const limits = tasksState.data?.limits;
+    if (limits && customPromptOf(check).length > limits.prompt) return `Собранный промпт длиннее предела ${fmtCount(limits.prompt)} знаков — сократите текст задачи`;
+    return '';
+  }
+
+  // Зона состояния строки: фаза последнего задания дома или нейтральная подпись, кнопка ответа у терминального
+  // задания и кнопка запуска с причиной недоступности в подсказке.
+  function customRowStateHtml(check) {
+    const job = latestCustomJob(check.id);
+    const reason = customRunBlockReason(check, job);
+    const status = job === null
+      ? '<span class="custom-note">Ещё не запускалась для этого дома</span>'
+      : `<span class="custom-note${job.phase === 'failed' ? ' is-error' : ''}">${esc(CUSTOM_PHASE_TEXT[job.phase] ?? job.phase)}</span>`;
+    const result = job !== null && (job.phase === 'done' || job.phase === 'failed')
+      ? `<button type="button" class="btn btn-sm" data-custom-action="result" data-custom-id="${esc(check.id)}">Ответ</button>`
+      : '';
+    const run = `<button type="button" class="btn btn-sm btn-primary" data-custom-action="run" data-custom-id="${esc(check.id)}"${reason ? ` disabled title="${esc(reason)}"` : ''}>Проверить</button>`;
+    return `${status}${result}${run}`;
+  }
+
+  // Список панели: загрузка, отказ с кнопкой повтора, пустое состояние и строки с кнопкой названия.
+  // Зона состояния строки собирается здесь же: перерисовка при сохранении и смене дома не теряет ход проверки.
+  function renderCustomChecks() {
+    const list = $('#custom-list');
+    if (!list) return;
+    if (customState.status === 'loading') {
+      list.innerHTML = '<p class="custom-note">Загружаю кастомные проверки…</p>';
+    } else if (customState.status === 'error') {
+      list.innerHTML = `<p class="custom-note is-error">${esc(customState.message)}</p><button type="button" class="btn btn-sm" data-custom-action="retry">Повторить</button>`;
+    } else {
+      // Отказ сохранения, пришедший после закрытия окна, показывается над списком, а не исчезает молча.
+      const notice = customState.message ? `<p class="custom-note is-error">${esc(customState.message)}</p>` : '';
+      const rows = customState.checks.length ? customState.checks.map((check) => `<div class="custom-row">
+        <button type="button" class="custom-row-title" data-custom-action="edit" data-custom-id="${esc(check.id)}">${esc(check.title)}</button>
+        <div class="custom-row-state" data-custom-state="${esc(check.id)}">${customRowStateHtml(check)}</div>
+      </div>`).join('') : '<p class="custom-note">Дополнительная проверка появится здесь после сохранения</p>';
+      list.innerHTML = `${notice}${rows}`;
+    }
+  }
+
+  // Снимок списка с сервера: версия нужна для сохранения, при отказе панель показывает причину и кнопку повтора.
+  async function loadCustomChecks() {
+    customState.status = 'loading';
+    renderCustomChecks();
+    try {
+      const response = await fetch('/api/custom-checks', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.checks)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      customState.status = 'ready';
+      customState.message = '';
+      customState.version = typeof body.version === 'string' ? body.version : '';
+      customState.checks = body.checks;
+    } catch (error) {
+      customState.status = 'error';
+      customState.message = error instanceof TypeError ? 'Сервер демо не отвечает — откройте TZ control 2 через TZ2.bat' : error.message;
+      customState.version = '';
+      customState.checks = [];
+    }
+    renderCustomChecks();
+  }
+
+  // Промпт кастомной проверки: название, выбранный объект, текст задачи и общая инструкция из загруженных задач.
+  function customPromptOf(check) {
+    const common = tasksState.data?.common ?? '';
+    return [
+      `Задача: ${check.title.trim()}`,
+      `Объект: ${selected?.quarter ?? '?'}, дом ${selected?.house ?? '?'}`,
+      '', check.task.trim(), '', 'Общая инструкция:', common,
+    ].join('\n');
+  }
+
+  // Запуск кастомной проверки: промпт уходит заданием серверу демо для выбранного дома.
+  // Метка starting закрывает окно между кликом и ответом POST, поэтому двойной клик не создаёт два задания.
+  // HTTP 409 после гонки заменяется чтением списка заданий, а не повторным POST.
+  async function startCustomRun(id) {
+    const check = customState.checks.find((item) => item.id === id);
+    if (!check || !selected || customState.starting.has(id) || tasksState.status !== 'ready' || settingsState.status !== 'ready' || !settingsState.agentId) return;
+    customState.starting.add(id);
+    customState.message = '';
+    renderCustomChecks();
+    try {
+      const response = await fetch('/api/nw/jobs', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          recordId: id, agentId: settingsState.agentId, task: customPromptOf(check),
+          quarter: selected.quarter, house: selected.house,
+        }),
+      });
+      const body = await readJson(response);
+      if (response.status === 409) await restoreCustomJobs();
+      else if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      else customState.jobs.set(body.job.id, body.job);
+    } catch (error) {
+      customState.message = error instanceof TypeError ? 'Сервер демо не отвечает' : error.message;
+    } finally {
+      customState.starting.delete(id);
+      renderCustomChecks();
+      ensureCustomPolling();
+    }
+  }
+
+  // Задания своих проверок из списка сервера: страница восстанавливает ход проверок после перезагрузки.
+  // Временный сбой чтения оставляет последнее известное состояние; опрос повторит чтение.
+  async function restoreCustomJobs() {
+    try {
+      const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (response.ok && Array.isArray(body?.jobs)) applyCustomJobs(body.jobs);
+    } catch (error) {
+      // Сервер демо недоступен: показанные состояния не портятся, следующий опрос повторит чтение.
+      void error;
+    }
+    renderCustomChecks();
+    ensureCustomPolling();
+  }
+
+  // Снимок заданий сервера: хранятся по id задания только задания сохранённых кастомных проверок;
+  // задания записей реестра страница не трогает — их ведёт свой опрос.
+  function applyCustomJobs(jobs) {
+    const ids = new Set(customState.checks.map((check) => check.id));
+    for (const job of jobs) {
+      if (ids.has(job.recordId)) customState.jobs.set(job.id, job);
+    }
+  }
+
+  // Один таймер опроса на все активные задания: повторный вызов не создаёт параллельный таймер,
+  // а без активных заданий таймер не ставится — терминальные задания останавливают опрос.
+  function ensureCustomPolling() {
+    if (customState.pollTimer !== 0) return;
+    if (![...customState.jobs.values()].some(customJobActive)) return;
+    customState.pollTimer = setTimeout(pollCustomJobs, JOB_POLL_MS);
+  }
+
+  // Шаг опроса: таймер сбрасывается до чтения, следующий шаг решает ensureCustomPolling по свежим фазам.
+  async function pollCustomJobs() {
+    customState.pollTimer = 0;
+    await restoreCustomJobs();
+  }
+
+  // Ответ последнего задания проверки для текущего дома — в общем окне отчёта.
+  // Ссылки на PDF появляются только у завершённого задания с опубликованным файлом отчёта.
+  function showCustomResult(id) {
+    const check = customState.checks.find((item) => item.id === id);
+    const job = latestCustomJob(id);
+    if (!check || !job) return;
+    $('#report-title').textContent = check.title;
+    const meta = `<p class="custom-note">Квартал: ${esc(job.quarter)} · дом ${esc(job.house)} · агент: ${esc(job.agentName || job.agentId)} · фаза: ${esc(CUSTOM_PHASE_TEXT[job.phase] ?? job.phase)}</p>`;
+    const outcome = job.phase === 'failed'
+      ? `<p class="custom-note is-error">${esc(job.error || 'ошибка сайта')}</p>`
+      : `<pre class="custom-answer">${esc(job.answer ?? '')}</pre>`;
+    let links = '';
+    if (job.phase === 'done' && job.reportPath) {
+      const reportHref = `/api/nw/report?path=${encodeURIComponent(job.reportPath)}`;
+      const reportLinks = `<a class="btn btn-sm" href="${esc(reportHref)}" target="_blank" rel="noopener">Открыть отчёт</a><a class="btn btn-sm btn-primary" href="${esc(reportHref)}&download=1">Скачать отчёт</a>`;
+      links = `<p>${reportLinks}</p>`;
+    }
+    $('#report-body').innerHTML = `${meta}${outcome}${links}`;
+    $('#report-dialog').showModal();
+  }
+
+  // Место выбранного объекта в окне: меняется вместе с кварталом и домом страницы.
+  function renderCustomContext() {
+    const node = $('#custom-context');
+    if (!node) return;
+    node.innerHTML = `<p><small>Объект проверки</small>${esc(selected?.quarter ?? '—')}, дом ${esc(selected?.house ?? '—')}</p>`;
+  }
+
+  function setCustomStatus(message, tone = '') {
+    const node = $('#custom-status');
+    node.textContent = message;
+    node.className = `prompt-status${tone ? ` is-${tone}` : ''}`;
+  }
+
+  // Состояние редактора: счётчик длин, доступность сохранения и текст предпросмотра.
+  // Сохранение выключено у неизменённой записи, пустых полей, превышения пределов и на время запроса.
+  function updateCustomEditor() {
+    const dialog = $('#custom-dialog');
+    if (!dialog) return;
+    const title = $('#custom-title').value;
+    const task = $('#custom-task').value;
+    const saved = savedCustomCheck();
+    const limits = tasksState.data?.limits;
+    const prompt = customPromptOf({ title, task });
+    const overTitle = title.trim().length > CUSTOM_TITLE_LIMIT;
+    const overTask = Boolean(limits) && task.trim().length > limits.task;
+    const overPrompt = Boolean(limits) && prompt.length > limits.prompt;
+    const unchanged = Boolean(saved) && title.trim() === saved.title && task.trim() === saved.task;
+    const count = $('#custom-count');
+    count.textContent = limits
+      ? `Название: ${fmtCount(title.trim().length)} / ${fmtCount(CUSTOM_TITLE_LIMIT)} · текст задачи: ${fmtCount(task.trim().length)} / ${fmtCount(limits.task)} · собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`
+      : `Название: ${fmtCount(title.trim().length)} / ${fmtCount(CUSTOM_TITLE_LIMIT)} · пределы текста задачи и промпта станут известны после загрузки задач`;
+    count.classList.toggle('is-over', overTitle || overTask || overPrompt);
+    const editable = !customState.saving;
+    $('#custom-title').disabled = !editable;
+    $('#custom-task').disabled = !editable;
+    $('#custom-save').disabled = !editable || unchanged || !title.trim() || !task.trim() || overTitle || overTask || overPrompt;
+    $('#custom-revert').disabled = !editable || unchanged;
+    // Закрытие недоступно, пока идёт запрос: исход сохранения показывается в открытом окне.
+    $('#custom-close').disabled = !editable;
+    if (customState.preview) $('#custom-preview').textContent = prompt;
+  }
+
+  // Предпросмотр собранного промпта: место объекта уступает место тексту промпта.
+  function setCustomPreview(open) {
+    customState.preview = open;
+    $('#custom-dialog [data-custom-action="preview"]').setAttribute('aria-pressed', String(open));
+    $('#custom-preview').hidden = !open;
+    $('#custom-dialog').classList.toggle('has-preview', open);
+    updateCustomEditor();
+  }
+
+  // Окно кастомной проверки: новая — с пустыми полями, существующая — с сохранёнными названием и задачей.
+  function openCustomEditor(id = null) {
+    if (customState.saving) return;
+    const check = id === null ? null : customState.checks.find((item) => item.id === id);
+    if (id !== null && !check) return;
+    customState.editingId = check?.id ?? null;
+    $('#custom-title').value = check?.title ?? '';
+    $('#custom-task').value = check?.task ?? '';
+    renderCustomContext();
+    setCustomStatus('');
+    setCustomPreview(false);
+    $('#custom-dialog .prompt-body').scrollTop = 0;
+    $('#custom-dialog').showModal();
+    const field = $('#custom-title');
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+
+  // «Отменить правки»: поля возвращаются к сохранённым значениям, у новой проверки — к пустым.
+  function revertCustomEditor() {
+    if (customState.saving) return;
+    const saved = savedCustomCheck();
+    $('#custom-title').value = saved?.title ?? '';
+    $('#custom-task').value = saved?.task ?? '';
+    updateCustomEditor();
+  }
+
+  // Копирование собранного промпта: без доступа к буферу обмена остаётся ручное копирование из предпросмотра.
+  async function copyCustomPrompt() {
+    const prompt = customPromptOf({ title: $('#custom-title').value, task: $('#custom-task').value });
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCustomStatus('Собранный промпт скопирован в буфер обмена', 'ok');
+    } catch (error) {
+      setCustomStatus('Буфер обмена недоступен — откройте «Что уйдёт агенту» и скопируйте текст вручную', 'error');
+    }
+  }
+
+  // Сохранение: новая проверка создаётся POST, существующая заменяется PUT; ответ — полный снимок хранилища.
+  // Отказ оставляет окно открытым с введённым текстом; 409 означает, что файл изменён вне окна.
+  async function saveCustomEditor() {
+    if (customState.saving) return;
+    customState.saving = true;
+    updateCustomEditor();
+    setCustomStatus('Сохранение…', 'running');
+    let status = 0;
+    try {
+      const creating = customState.editingId === null;
+      const response = await fetch(creating ? '/api/custom-checks' : `/api/custom-checks/${encodeURIComponent(customState.editingId)}`, {
+        method: creating ? 'POST' : 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          title: $('#custom-title').value,
+          task: $('#custom-task').value,
+          version: customState.version,
+        }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.checks)) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      customState.status = 'ready';
+      customState.message = '';
+      customState.version = typeof body.version === 'string' ? body.version : '';
+      customState.checks = body.checks;
+      customState.saving = false;
+      renderCustomChecks();
+      $('#custom-dialog').close();
+    } catch (error) {
+      customState.saving = false;
+      updateCustomEditor();
+      const reason = status === 409 ? 'Файл изменён вне окна — повторите загрузку списка' : `Не сохранено: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`;
+      if ($('#custom-dialog').open) setCustomStatus(reason, 'error');
+      else {
+        // Окно закрыто до ответа: отказ виден в панели над списком, а не исчезает молча.
+        customState.message = reason;
+        renderCustomChecks();
+      }
+      if (status === 409) {
+        // Список обновляется сам, окно и введённый текст остаются: следующая попытка уйдёт со свежей версией.
+        void loadCustomChecks().then(() => updateCustomEditor());
+      }
+    }
+  }
+
+  $('#custom-checks').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-custom-action]');
+    if (!action) return;
+    const name = action.dataset.customAction;
+    if (name === 'add') openCustomEditor();
+    else if (name === 'retry') void loadCustomChecks();
+    else if (name === 'edit') openCustomEditor(action.dataset.customId);
+    else if (name === 'run') void startCustomRun(action.dataset.customId);
+    else if (name === 'result') showCustomResult(action.dataset.customId);
+  });
+  $('#custom-dialog').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-custom-action]');
+    if (!action) {
+      if (event.target === event.currentTarget && !customState.saving) event.currentTarget.close();
+      return;
+    }
+    const name = action.dataset.customAction;
+    if (name === 'close') $('#custom-dialog').close();
+    else if (name === 'preview') setCustomPreview(!customState.preview);
+    else if (name === 'copy') copyCustomPrompt();
+    else if (name === 'revert') revertCustomEditor();
+    else if (name === 'save') saveCustomEditor();
+  });
+  // Esc не закрывает окно на время сохранения: исход запроса показывается в открытом окне.
+  $('#custom-dialog').addEventListener('cancel', (event) => { if (customState.saving) event.preventDefault(); });
+  $('#custom-dialog').addEventListener('input', () => updateCustomEditor());
+
+  /* ---------- Пакетная проверка показанных требований ---------- */
+
+  const visibleRecords = () => ARTICLES.filter((item) => !item.node.hidden).map((item) => item.record);
+
+  function setPackageStatus(text, tone = '') {
+    packageStatus = { text, tone };
+    syncPackageBar();
+  }
+
+  // Счётчики пакета: фазы заданий плюс записи, которые запустить не удалось.
+  function packageCounts(run) {
+    const counts = { done: 0, active: 0, queued: 0, cancelled: 0, failed: run.notStarted };
+    for (const entry of run.jobs.values()) {
+      if (entry.phase === 'done') counts.done += 1;
+      else if (entry.phase === 'queued') counts.queued += 1;
+      else if (entry.phase === 'cancelled') counts.cancelled += 1;
+      else if (entry.phase === 'failed' || entry.phase === 'lost') counts.failed += 1;
+      else counts.active += 1;
+    }
+    return counts;
+  }
+
+  function packageProgress(run) {
+    const counts = packageCounts(run);
+    const parts = [`${run.stopped ? 'Пакет остановлен' : 'Проверяем пакет'} · готово ${counts.done} из ${run.total}`];
+    if (counts.active) parts.push(`в работе ${counts.active}`);
+    if (counts.queued) parts.push(`в очереди ${counts.queued}`);
+    if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
+    if (counts.failed) parts.push(`ошибок ${counts.failed}`);
+    return parts.join(' · ');
+  }
+
+  // Нижняя панель пакета: состав запуска, счётчик хода и кнопки; причина отказа — в подсказке кнопки.
+  function syncPackageBar() {
+    const runButton = $('#package-run');
+    const stopButton = $('#package-stop');
+    const status = $('#package-status');
+    if (!runButton || !stopButton || !status) return;
+    const visible = visibleRecords().length;
+    status.textContent = packageRun ? [packageProgress(packageRun), packageStatus.text].filter(Boolean).join(' · ') : packageStatus.text;
+    status.className = `package-status${packageStatus.tone ? ` is-${packageStatus.tone}` : ''}`;
+    stopButton.hidden = !packageRun;
+    if (!packageRun) {
+      const reason = promptRunning ? `Идёт проверка записи ${promptRunning} — дождитесь ответа` : visible ? '' : 'В правой части нет настроенных проверок';
+      runButton.disabled = Boolean(reason);
+      runButton.title = reason || 'Запустить проверку всех показанных требований';
+      runButton.textContent = visible ? `Запустить весь пакет (${visible})` : 'Запустить весь пакет';
+      return;
+    }
+    const queued = packageCounts(packageRun).queued;
+    runButton.disabled = true;
+    runButton.title = 'Пакетная проверка идёт — дождитесь ответа';
+    runButton.textContent = 'Пакет идёт…';
+    stopButton.disabled = packageRun.stopping || queued === 0;
+    stopButton.title = queued === 0 ? 'Ждущих задач нет — идущие демо прервать не может' : 'Убрать ждущие задачи пакета из очереди';
+  }
+
+  // «Запустить весь пакет»: задание каждой показанной записи уходит в очередь сервера; запись без задачи
+  // или с несохранённой правкой в пакет не входит, причина видна в её строке.
+  async function startPackage() {
+    if (packageRun || promptRunning) return;
+    const list = visibleRecords();
+    if (!list.length) return;
+    const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false };
+    packageRun = run;
+    packageStatus = { text: '', tone: '' };
+    syncRunButtons();
+    await refreshMaterials();
+    for (const record of list) {
+      const reason = taskBlockReasonFor(record, savedTaskText(record.id));
+      if (reason) {
+        run.notStarted += 1;
+        reportRow(record, reason, 'error');
+        continue;
+      }
+      reportRow(record, 'Запускаю проверку…', 'running');
+      try {
+        const response = await fetch('/api/nw/jobs', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: selected.quarter, house: selected.house }),
+        });
+        const body = await readJson(response);
+        if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+        run.jobs.set(record.id, { id: body.job.id, record, phase: body.job.phase, done: false });
+      } catch (error) {
+        run.notStarted += 1;
+        reportRow(record, `Проверка не запустилась: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+      }
+      syncPackageBar();
+    }
+    await followPackage(run);
+  }
+
+  // Опрос пакета: фазы заданий обновляют строки требований; пакет закрывается, когда все задания терминальны.
+  async function followPackage(run) {
+    let misses = 0;
+    let complete = true;
+    while (run.jobs.size) {
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
+      let jobs;
+      try {
+        const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+        const body = await readJson(response);
+        if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+        jobs = body.jobs;
+      } catch (error) {
+        // Сервер мог перезапускаться: три сбоя подряд — опрос прекращается, задания продолжают идти на сервере.
+        misses += 1;
+        setPackageStatus(`Опрос пакета прерван: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+        if (misses >= 3) {
+          complete = false;
+          break;
+        }
+        continue;
+      }
+      misses = 0;
+      let active = 0;
+      for (const entry of run.jobs.values()) {
+        if (entry.done) continue;
+        const job = jobs.find((item) => item.id === entry.id);
+        if (!job) {
+          entry.done = true;
+          entry.phase = 'lost';
+          reportRow(entry.record, 'Задание не найдено — демо перезапускалось', 'error');
+          continue;
+        }
+        entry.phase = job.phase;
+        if (JOB_PHASE_TEXT[job.phase]) {
+          active += 1;
+          reportRow(entry.record, JOB_PHASE_TEXT[job.phase], 'running');
+          continue;
+        }
+        entry.done = true;
+        if (job.phase === 'done') {
+          applyPdfReport(job.recordId, job.reportPath, job.reportName);
+          reportRow(entry.record, job.recordUpdated
+            ? 'Проверка завершена · результат записи обновлён'
+            : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`, job.recordUpdated ? 'ok' : 'error');
+        } else if (job.phase === 'cancelled') {
+          reportRow(entry.record, 'Проверка отменена');
+        } else {
+          reportRow(entry.record, `Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
+        }
+      }
+      syncPackageBar();
+      if (!active) break;
+    }
+    finishPackage(run, complete);
+  }
+
+  // Пакет закрыт: итог в панели, страницы пересобираются один раз — по результатам завершённых проверок.
+  // Незавершённый пакет не перезапускает демо: перезапуск потерял бы задания, которые ещё идут на сервере.
+  function finishPackage(run, complete) {
+    const counts = packageCounts(run);
+    packageRun = null;
+    if (!complete) {
+      packageStatus = {
+        text: `Опрос пакета прерван · проверено ${counts.done} из ${run.total} — задания продолжают идти на сервере, обновите страницу позже`,
+        tone: 'error',
+      };
+      syncRunButtons();
+      return;
+    }
+    const parts = [`${run.stopped ? 'Пакет остановлен' : 'Пакет завершён'} · проверено ${counts.done} из ${run.total}`];
+    if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
+    if (counts.failed) parts.push(`ошибок ${counts.failed}`);
+    if (counts.done) parts.push('страницы пересобираются…');
+    packageStatus = { text: parts.join(' · '), tone: counts.failed ? 'error' : '' };
+    syncRunButtons();
+    if (counts.done) void rebuildPages();
+  }
+
+  // «Остановить пакет»: ждущие задания убираются из очереди, идущие на сайте доходят до ответа.
+  async function stopPackage() {
+    const run = packageRun;
+    if (!run || run.stopping) return;
+    const ids = [...run.jobs.values()].filter((entry) => !entry.done && entry.phase === 'queued').map((entry) => entry.id);
+    if (!ids.length) return;
+    run.stopping = true;
+    syncPackageBar();
+    try {
+      const response = await fetch('/api/nw/jobs/cancel', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jobs: ids }),
+      });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      for (const job of body.jobs) {
+        const entry = [...run.jobs.values()].find((item) => item.id === job.id);
+        if (entry && !entry.done) entry.phase = job.phase;
+      }
+      run.stopped = true;
+      packageStatus = { text: '', tone: '' };
+    } catch (error) {
+      setPackageStatus(`Остановка не удалась: ${error instanceof TypeError ? 'сервер демо не отвечает' : error.message}`, 'error');
+    }
+    run.stopping = false;
+    syncPackageBar();
+  }
+
+  $('#prompt-dialog').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]');
+    if (!action) {
+      if (event.target === event.currentTarget) event.currentTarget.close();
+      return;
+    }
+    const name = action.dataset.action;
+    if (name === 'close-prompt') $('#prompt-dialog').close();
+    else if (name === 'prompt-typical') insertTypicalTask();
+    else if (name === 'prompt-preview-toggle') setPromptPreview(!promptPreviewOpen);
+    else if (name === 'prompt-edit') {
+      setPromptPreview(false);
+      const field = $('#prompt-task-text');
+      if (!field.disabled) {
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      }
+    } else if (name === 'prompt-revert') setPromptField(savedTaskText(promptKey));
+    else if (name === 'prompt-save') savePromptTask();
+  });
+  $('#prompt-dialog').addEventListener('input', (event) => {
+    if (event.target.id === 'prompt-task-text') setPromptDraft(event.target.value);
+  });
+
   // Раскрытие строки повторяет строку проверки из «Итогов»: шеврон и клик по строке
-  // показывают и прячут записанный демонстрационный результат.
+  // показывают и прячут состояние или сохранённый результат проверки.
   function setDetailOpen(card, open) {
     const toggle = card.querySelector('[data-action="check"]');
     const detail = card.querySelector('.req-detail');
@@ -736,11 +2730,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const action = event.target.closest('[data-action]');
     if (!action) return;
     if (action.dataset.action === 'reset' || action.dataset.action === 'reset-filters') {
-      state.classes.clear();
       state.removed.clear();
-      state.query = '';
-      $('#search').value = '';
-      // «Сбросить» в панели фильтров очищает и правую часть; кнопка пустого списка возвращает только фильтры.
+      // «Очистить список проверок» очищает и правую часть; кнопка пустого списка возвращает скрытые строки.
       if (action.dataset.action === 'reset') {
         state.added.clear();
         renderOutline();
@@ -750,6 +2741,24 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
     if (action.dataset.action === 'close-report') {
       $('#report-dialog').close();
+      return;
+    }
+    if (action.dataset.action === 'show-prompt') {
+      const item = records.find((entry) => entry.id === action.dataset.id);
+      if (item) openPrompt(item);
+      return;
+    }
+    if (action.dataset.action === 'run-task') {
+      const item = records.find((entry) => entry.id === action.dataset.id);
+      if (item) startRowCheck(item);
+      return;
+    }
+    if (action.dataset.action === 'run-package') {
+      startPackage();
+      return;
+    }
+    if (action.dataset.action === 'stop-package') {
+      stopPackage();
       return;
     }
     const card = action.closest('.requirement');
@@ -768,7 +2777,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (action.dataset.action === 'download-report') {
       const link = document.createElement('a');
       link.href = reportUrl(record);
-      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_демо-отчёт.html`;
+      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_отчёт-проверки.html`;
       document.body.append(link);
       link.click();
       link.remove();
@@ -796,6 +2805,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const key = NODE_BY_HASH.get(hash) ?? NODE_BY_HASH.get(safeDecode(hash));
     if (key) {
       const restoreFocus = outlineNode.contains(document.activeElement);
+      const owner = NODE_OWNER.get(key);
+      if (owner && owner !== activePartId) {
+        loadChapter(owner);
+        scrollChapterCard(false);
+      }
       // Ссылка на пункт главы показывает его список в правой части, как перетаскивание.
       state.added.add(key);
       state.focus = key;
@@ -805,23 +2819,46 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       if (restoreFocus) focusNode(key);
       return;
     }
-    // Ссылка на запись реестра открывает её пункт и прокручивает к карточке требования.
-    const recordHash = /^record-(.+)$/.exec(safeDecode(hash));
-    if (!recordHash) return;
-    const record = records.find((item) => item.id === recordHash[1]);
-    if (!record) return;
-    const sectionKey = `${DATA.part.id}|${record.section}`;
-    if (!NODE_BY_KEY.has(sectionKey)) return;
-    state.added.add(sectionKey);
-    state.focus = sectionKey;
-    openBranch(sectionKey);
-    renderOutline();
-    applyFilters();
-    document.getElementById(recordAnchor(record))?.scrollIntoView({ block: 'start' });
+    // Ссылка на запись из «Итогов проверок» открывает её главу, пункт и карточку.
+    if (hash.startsWith('record-')) {
+      const id = safeDecode(hash.slice('record-'.length));
+      const owner = RECORD_OWNER.get(id);
+      if (!owner) return;
+      if (owner !== activePartId) {
+        loadChapter(owner);
+        scrollChapterCard(false);
+      }
+      const record = records.find((item) => item.id === id);
+      if (!record) return;
+      const recordKey = `${owner}|${record.section}`;
+      state.added.add(recordKey);
+      state.focus = recordKey;
+      openBranch(recordKey);
+      renderOutline();
+      applyFilters();
+      document.getElementById(recordAnchor(record))?.scrollIntoView({ block: 'start' });
+    }
   }
   window.addEventListener('hashchange', syncHash);
-  applyFilters();
+  initChapterSlider();
+  initObjectPick();
+  void loadLiveQuarters();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void loadLiveQuarters();
+  });
+  loadChapter(DATA.defaultPart);
   syncHash();
+  void loadTasks();
+  void loadSettings();
+  void restoreRecordReports();
+  // Задания восстанавливаются после списка проверок: фильтрация по recordId не обгоняет загрузку списка.
+  void loadCustomChecks().then(restoreCustomJobs);
+  window.addEventListener('resize', positionChapterArrows);
+  // Ссылка на пункт другой главы открывает её слайд после раскладки: до неё ширина полосы ещё нулевая.
+  window.addEventListener('load', () => {
+    scrollChapterCard(false);
+    positionChapterArrows();
+  }, { once: true });
 })();
 </script>
 </body>

@@ -27,6 +27,7 @@ function validateRun(data, directory) {
   if (!object(run.outputs)) fail(`${label}: нет объекта run.outputs`);
   if (!Array.isArray(run.statuses) || !run.statuses.length || run.statuses.some((status) => typeof status !== 'string' || !status.trim()) || new Set(run.statuses).size !== run.statuses.length) fail(`${label}: run.statuses должен быть непустым списком уникальных строк`);
   if (!Array.isArray(data.checks) || !data.checks.length) fail(`${label}: checks должен быть непустым массивом`);
+  if (data.hidden !== undefined && typeof data.hidden !== 'boolean') fail(`${label}: hidden должен быть булевым`);
   const ids = new Set();
   for (const [index, check] of data.checks.entries()) {
     if (!object(check) || !run.statuses.includes(check.status)) fail(`${label}: проверка ${index + 1} имеет неизвестный status ${check?.status}`);
@@ -66,6 +67,15 @@ export function reportOutputFiles(data, directory) {
   return outputFiles(run, `прогон ${directory}`);
 }
 
+/** Отбрасывает прогоны, скрытые флагом hidden: они не попадают на страницу отчётов.
+ * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
+ * @returns {Array<object>} Записи видимых прогонов.
+ */
+export function visibleRuns(inputs) {
+  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
+  return inputs.filter((input) => object(input) && input.data?.hidden !== true);
+}
+
 /** Возвращает дату последнего прогона, в котором упоминается запись реестра.
  * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
  * @returns {Map<string, string>} Даты в формате ДД.ММ.ГГГГ по идентификаторам записей.
@@ -73,7 +83,7 @@ export function reportOutputFiles(data, directory) {
 export function lastCheckDates(inputs) {
   if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
   const latest = new Map();
-  for (const input of inputs) {
+  for (const input of visibleRuns(inputs)) {
     const { directory, data } = object(input) ? input : {};
     const label = `прогон ${directory ?? '?'}`;
     const { run, checks } = validateRun(data, directory);
@@ -108,8 +118,19 @@ function checkRegistry(check, label) {
 function validateContext(context) {
   const registry = context?.registry ?? [];
   const configuredIds = context?.configuredIds ?? [];
+  const buildings = context?.buildings ?? [];
   if (!Array.isArray(registry)) fail('registry должен быть массивом записей');
   if (!Array.isArray(configuredIds) || configuredIds.some((id) => typeof id !== 'string')) fail('configuredIds должен быть массивом строк');
+  if (!Array.isArray(buildings)) fail('buildings должен быть массивом кварталов');
+  const quarterByHouse = new Map();
+  for (const quarter of buildings) {
+    if (!object(quarter) || typeof quarter.name !== 'string' || !quarter.name) fail('квартал без имени');
+    if (!Array.isArray(quarter.houses)) fail(`квартал ${quarter.name}: houses должен быть массивом`);
+    for (const house of quarter.houses) {
+      if (!object(house) || typeof house.name !== 'string' || !house.name) fail(`квартал ${quarter.name}: дом без имени`);
+      quarterByHouse.set(house.name, quarter.name);
+    }
+  }
   const byId = new Map();
   for (const record of registry) {
     if (!object(record) || typeof record.id !== 'string' || !record.id) fail('запись реестра без id');
@@ -118,7 +139,7 @@ function validateContext(context) {
     if (record.topic !== undefined && (typeof record.topic !== 'string' || !record.topic)) fail(`запись реестра ${record.id}: некорректное название части документа`);
     byId.set(record.id, record);
   }
-  return { byId, configuredIds };
+  return { byId, configuredIds, quarterByHouse };
 }
 
 /** Проецирует все ссылки проверки на страницы документа, где находится ответ.
@@ -275,16 +296,43 @@ function cropOf(crop, directory, cropFiles, label) {
   };
 }
 
-function projectCheck(check, label, directory, cropFiles, context) {
+// Имя скачиваемого PDF проверки: «П-03_Нумерация секций_7.3.pdf». Знаки пути и служебные
+// символы имени файла заменяются дефисом; подпись из check.title необязательна.
+function checkReportName(check, title, houseKey) {
+  const raw = `${check.id}_${title || 'проверка'}_${houseKey}.pdf`;
+  return raw.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+}
+
+// Отчёт проверки — отдельный PDF из приложения прогона (checks/<id>.pdf). Отсутствие файла
+// оставляет кнопки выключенными: общее приложение под проверкой не открывается.
+function reportOf(check, label, directory, checkReports, title, houseKey) {
+  const file = checkReports[check.id];
+  if (file === undefined) return { name: null, href: null, ready: false, size: null };
+  if (!object(file) || typeof file.name !== 'string' || !file.name || /[\\/]/.test(file.name)) {
+    fail(`${label}: отчёт проверки ${check.id} имеет некорректное имя файла`);
+  }
+  if (!Number.isInteger(file.size) || file.size < 0) fail(`${label}: отчёт проверки ${check.id} имеет некорректный size`);
+  if (file.signature !== '%PDF') fail(`${label}: отчёт проверки ${check.id} не начинается с %PDF`);
+  return {
+    name: checkReportName(check, title, houseKey),
+    href: `runs/${encodeURIComponent(directory)}/checks/${encodeURIComponent(file.name)}`,
+    ready: true,
+    size: file.size,
+  };
+}
+
+function projectCheck(check, label, directory, cropFiles, context, checkReports, houseKey) {
   const facts = checkFacts(check, label).map((fact) => ({
     ...fact,
     crops: fact.crops.map((crop) => cropOf(crop, directory, cropFiles, label)),
   }));
+  const texts = Object.fromEntries(CHECK_TEXT_FIELDS.map((field) => [field, checkText(check, field, label)]));
   return {
     id: check.id,
     status: check.status,
     tone: toneOf(check.status),
-    ...Object.fromEntries(CHECK_TEXT_FIELDS.map((field) => [field, checkText(check, field, label)])),
+    ...texts,
+    report: reportOf(check, label, directory, checkReports, texts.title, houseKey),
     facts,
     comparison: comparisonOf(check, label),
     ...Object.fromEntries(CHECK_LIST_FIELDS.map((field) => [field, checkStrings(check, field, label)])),
@@ -320,6 +368,19 @@ function sectionsOf(checkItems) {
   });
 }
 
+// Время обновления данных прогона: метка каталога прогона. Того же дня — только «ЧЧ:ММ» под датой;
+// другого — «ДД.ММ.ГГГГ ЧЧ:ММ», чтобы время чужого дня не читалось как время прогона.
+function timeOf(dirTime, runDate) {
+  if (!Number.isFinite(dirTime)) return null;
+  const date = new Date(dirTime);
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(runDate);
+  if (!match) return null;
+  const pad = (value) => String(value).padStart(2, '0');
+  const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const sameDay = date.getDate() === Number(match[1]) && date.getMonth() + 1 === Number(match[2]) && date.getFullYear() === Number(match[3]);
+  return sameDay ? clock : `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${clock}`;
+}
+
 function projectRun(input, context) {
   if (!object(input)) fail('запись прогона не является объектом');
   const { directory, data, files, crops } = input;
@@ -342,19 +403,54 @@ function projectRun(input, context) {
       ready: file !== undefined, size: file?.size ?? null,
     };
   });
-  const checkItems = checks.map((check) => projectCheck(check, label, directory, cropFiles, context));
+  // Ключ дома в id прогона: «2026-11-26-7.3-demo» → «7.3»; по нему из buildings.json проецируются
+  // имена квартала и дома — задание повторного анализа отправляет их плагину сайта. Дом вне buildings.json
+  // оставляет пару пустой: кнопка анализа на странице сообщает об отсутствии привязки.
+  const houseKey = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(run.id)?.[1];
+  const checkReports = input.checkReports ?? {};
+  if (!object(checkReports)) fail(`${label}: checkReports должен быть объектом PDF проверок`);
+  const checkItems = checks.map((check) => projectCheck(check, label, directory, cropFiles, context, checkReports, houseKey ?? run.id));
+  const quarter = houseKey !== undefined && context.quarterByHouse.has(houseKey) ? context.quarterByHouse.get(houseKey) : null;
   return {
     order: dateOrder(run.date, label),
     value: {
-      id: run.id, date: run.date, rev: run.rev, object: run.object, complex: run.complex, tz: run.tz,
+      id: run.id, date: run.date, time: timeOf(input.dirTime, run.date), rev: run.rev, object: run.object, complex: run.complex, tz: run.tz,
       checks: checks.length, hasRemarks: checks.some((check) => check.status !== 'соответствует'),
       statusCounts: run.statuses.map((label) => ({ label, count: checks.filter((check) => check.status === label).length, tone: toneOf(label) })),
       checkItems,
       sections: sectionsOf(checkItems),
       ...summaryOf(checks, context, label),
       documents,
+      quarter,
+      house: quarter === null ? null : houseKey,
     },
   };
+}
+
+/** Отдельные PDF проверок по записям реестра: поздний прогон перекрывает ранний.
+ * Проверка попадает на каждую запись, которую она проверяет; отчёт без файла не проецируется.
+ * @param {Array<object>} inputs Проверенные записи прогонов с данными checks.json.
+ * @returns {Map<string, {name: string, href: string, ready: true, size: number}>} PDF по идентификатору записи.
+ */
+export function recordCheckPdfs(inputs) {
+  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
+  const ordered = visibleRuns(inputs).map((input) => {
+    const label = `прогон ${input.directory}`;
+    const { run, checks } = validateRun(input.data, input.directory);
+    return { input, run, checks, label, order: dateOrder(run.date, label) };
+  }).sort((a, b) => a.order - b.order || a.run.id.localeCompare(b.run.id, 'ru'));
+  const reports = new Map();
+  for (const { input, run, checks, label } of ordered) {
+    const checkReports = input.checkReports ?? {};
+    if (!object(checkReports)) fail(`${label}: checkReports должен быть объектом PDF проверок`);
+    const houseKey = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(run.id)?.[1] ?? run.id;
+    for (const check of checks) {
+      const report = reportOf(check, label, input.directory, checkReports, typeof check.title === 'string' ? check.title : '', houseKey);
+      if (!report.ready) continue;
+      for (const item of checkRegistry(check, label)) reports.set(item.id, report);
+    }
+  }
+  return reports;
 }
 
 /** Встраивает минимальную проекцию прогонов и итогов в автономный шаблон.
@@ -367,7 +463,7 @@ export function reportsHtml(template, inputs, context = {}) {
   if (typeof template !== 'string' || !template.includes(REPORTS_MARKER)) fail(`в шаблоне нет маркера ${REPORTS_MARKER}`);
   if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
   const checkedContext = validateContext(context);
-  const runs = inputs.map((input) => projectRun(input, checkedContext))
+  const runs = visibleRuns(inputs).map((input) => projectRun(input, checkedContext))
     .sort((a, b) => b.order - a.order || a.value.id.localeCompare(b.value.id, 'ru'))
     .map((entry) => entry.value);
   const json = JSON.stringify({ runs }).replace(/</g, '\\u003c');

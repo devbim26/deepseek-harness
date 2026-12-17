@@ -2,10 +2,10 @@
 // Надзор демо TZ control: TZ.bat запускает этот модуль вместо самого сервера. Надзорник поднимает
 // serve.mjs, открывает браузер, когда сервер уже отвечает, а когда тот завершается с файлом
 // перезапуска (кнопка «Перезапустить демо» на странице — POST /api/restart), пересобирает страницу
-// build.mjs, перезапускает туннель nw-tz и поднимает сервер снова — окно TZ.bat остаётся тем же.
+// build.mjs, перезапускает туннель tz-control2 и поднимает сервер снова — окно TZ.bat остаётся тем же.
 // Второй запуск при уже работающем демо ничего у него не отбирает: окно сообщает о дубле и
 // закрывается само. Без файла перезапуска любое завершение сервера останавливает надзор.
-// Туннель: общий tunnel.mjs (в корне репозитория) гасит лишние коннекторы nw-tz, ждёт
+// Туннель: общий tunnel.mjs (в корне репозитория) гасит лишние коннекторы tz-control2, ждёт
 // готовности сервера и стартует скрытый фоновый cloudflared — при старте и перезапусках.
 // Использование: node tz-demo/tools/supervise.mjs (порт и пароль — переменные PORT и TZ_DEMO_PASSWORD,
 // как у serve.mjs; TZ.bat их задаёт).
@@ -21,9 +21,9 @@ const BUILD = join(DEMO, 'tools', 'build.mjs');
 const RESTART_FLAG = join(DEMO, 'data', 'restart.flag');
 // Общий помощник туннелей машины; правила — в заголовке tunnel.mjs.
 const TUNNEL_SCRIPT = join(ROOT, 'tunnel.mjs');
-const PUBLIC_HOST = 'nw-tz.dev-bim.com';
+const PUBLIC_HOST = 'tz-control2.dev-bim.com';
 const NODE = process.execPath;
-const PORT = Number(process.env.PORT ?? 8765);
+const PORT = Number(process.env.PORT ?? 8766);
 const DEMO_URL = `http://127.0.0.1:${PORT}/`;
 
 // Опрос готовности сервера и срок ожидания страницы: браузер открывается, когда сервер уже отвечает.
@@ -49,11 +49,11 @@ function openBrowser() {
 }
 
 // Перезапуск туннеля: скрытый фоновый запуск общего tunnel.mjs. Он сам гасит старые
-// коннекторы nw-tz и ждёт готовности сервера — публичный адрес не отдаёт 502, пока
+// коннекторы tz-control2 и ждёт готовности сервера — публичный адрес не отдаёт 502, пока
 // демо грузится; сообщение здесь, потому что сам фоновый процесс молчит.
 function restartTunnel() {
-  console.log('Перезапускаю туннель nw-tz — поднимется, когда сервер демо будет готов.');
-  const tunnel = spawn(NODE, [TUNNEL_SCRIPT, 'run', 'nw-tz', '--force'], {
+  console.log('Перезапускаю туннель tz-control2 — поднимется, когда сервер демо будет готов.');
+  const tunnel = spawn(NODE, [TUNNEL_SCRIPT, 'run', 'tz-control2', '--force'], {
     detached: true, stdio: 'ignore', windowsHide: true,
   });
   tunnel.on('error', (error) => console.error(`Туннель не запущен (${error.message}) — публичный адрес молчит, локальный работает.`));

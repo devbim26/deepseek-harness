@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо, структурированная Глава 1 и реестр PDF-отчётов.
+// Внедряет данные в шаблоны → автономные HTML-файлы: рабочее демо, структурированные главы ТЗ и реестр PDF-отчётов.
 // Для рабочего демо по каждой ревизии ТЗ манифеста — реестр с деревом оглавления,
 // фрагментами оригинала, демонстрационными результатами и согласованиями; общие для ревизий — манифест и данные здания.
 // Вход: data/tz-revisions.json, data/buildings.json, data/revisions/<ревизия>/{config.json, registry.json, orig.json,
@@ -7,10 +7,12 @@
 // Использование: node tz-demo/tools/build.mjs
 import { closeSync, existsSync, openSync, readFileSync, readdirSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { readTasks } from './agent-tasks.mjs';
-import { STRUCTURED_PART, structuredHtml } from './structured.mjs';
-import { lastCheckDates, reportOutputFiles, reportsHtml } from './reports.mjs';
+import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
+import { loadStructuredResults } from './structured-results.mjs';
+import { structuredHtml } from './structured.mjs';
+import { lastCheckDates, recordCheckPdfs, reportOutputFiles, reportsHtml, visibleRuns } from './reports.mjs';
+import { UPLOADS_REGISTRY, uploadsHtml, uploadsSeed } from './uploads.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
@@ -19,7 +21,11 @@ const STRUCTURED_TEMPLATE = resolve(DEMO, 'src', 'structured.html');
 const STRUCTURED_OUTPUT = resolve(DEMO, 'TZ-structured.html');
 const REPORTS_TEMPLATE = resolve(DEMO, 'src', 'reports.html');
 const REPORTS_OUTPUT = resolve(DEMO, 'TZ-reports.html');
+const UPLOADS_TEMPLATE = resolve(DEMO, 'src', 'uploads.html');
+const UPLOADS_OUTPUT = resolve(DEMO, 'TZ-uploads.html');
+const RAW_DOCS = resolve(ROOT, 'NW_documents_raw');
 const RUNS = resolve(DEMO, 'runs');
+const ANALYSES_PATH = resolve(DEMO, 'data', 'analyses.json');
 const MARKER = '/*__DATA__*/';
 const VERDICTS = Object.freeze(['pass', 'fail', 'na']);
 const fail = (message) => {
@@ -70,6 +76,31 @@ function collectCrops(runDir, directory) {
   return crops;
 }
 
+// Отчёты проверок прогона: checks/_index.json пишет build-check-pdfs.mjs. Индекс связывает
+// проверку с отдельным PDF; без индекса кнопки «Открыть/Скачать PDF» остаются выключенными.
+function collectCheckReports(runDir, directory) {
+  const checkDir = resolve(runDir, 'checks');
+  const indexPath = resolve(checkDir, '_index.json');
+  if (!existsSync(indexPath)) return {};
+  const index = readJson(indexPath, `Отчёты проверок: ${indexPath}`);
+  if (index === null || typeof index !== 'object' || Array.isArray(index)) {
+    throw new Error(`Реестр отчётов: прогон ${directory}: checks/_index.json должен быть объектом «id → файл»`);
+  }
+  const reports = {};
+  for (const [id, entry] of Object.entries(index)) {
+    if (entry === null || typeof entry !== 'object' || typeof entry.file !== 'string' || !entry.file
+      || entry.file === '.' || entry.file === '..' || /[\\/]/.test(entry.file)) {
+      throw new Error(`Реестр отчётов: прогон ${directory}: у проверки ${id} некорректный файл отчёта`);
+    }
+    const path = resolve(checkDir, entry.file);
+    if (!existsSync(path)) continue;
+    const info = statSync(path);
+    if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: checks/${entry.file} не является обычным файлом`);
+    reports[id] = { name: entry.file, size: info.size, signature: pdfSignature(path) };
+  }
+  return reports;
+}
+
 function collectReports() {
   if (!existsSync(RUNS)) return [];
   const inputs = [];
@@ -89,7 +120,7 @@ function collectReports() {
       if (!info.isFile()) throw new Error(`Реестр отчётов: прогон ${directory}: ${name} не является обычным файлом`);
       files[name] = { size: info.size, signature: pdfSignature(path) };
     }
-    inputs.push({ directory, data, files, crops: collectCrops(runDir, directory) });
+    inputs.push({ directory, data, files, dirTime: statSync(runDir).mtimeMs, crops: collectCrops(runDir, directory), checkReports: collectCheckReports(runDir, directory) });
   }
   return inputs;
 }
@@ -105,18 +136,17 @@ const failBuilding = (message) => {
 };
 if (!Array.isArray(buildings) || !buildings.length) failBuilding('файл должен быть непустым массивом кварталов');
 const quarterNames = new Set();
-let houseTotal = 0;
-let houseRecord = null;
+const houseNames = new Set();
 for (const quarter of buildings) {
   if (typeof quarter?.name !== 'string' || !quarter.name.trim()) failBuilding('у квартала пустое name');
+  if (quarter.short !== undefined && (typeof quarter.short !== 'string' || !quarter.short.trim())) failBuilding(`у квартала «${quarter.name}» пустое short`);
   if (quarterNames.has(quarter.name)) failBuilding(`имя квартала «${quarter.name}» повторяется`);
   quarterNames.add(quarter.name);
   if (!Array.isArray(quarter.houses) || !quarter.houses.length) failBuilding(`у квартала «${quarter.name}» пустой houses`);
   for (const house of quarter.houses) {
-    houseTotal += 1;
-    if (houseTotal > 1) failBuilding(`второй дом «${house?.name}» — результаты прогона в данных страницы общие, и он показал бы результаты дома «${houseRecord?.name}» под своим именем`);
     if (typeof house?.name !== 'string' || !house.name.trim()) failBuilding(`у дома в квартале «${quarter.name}» пустое name`);
-    houseRecord = house;
+    if (houseNames.has(house.name)) failBuilding(`имя дома «${house.name}» повторяется: дом должен быть один во всех кварталах`);
+    houseNames.add(house.name);
     if (!Array.isArray(house.sections)) failBuilding(`у дома «${house.name}» sections — не массив`);
     const marks = new Set();
     for (const section of house.sections) {
@@ -291,23 +321,146 @@ if (!template.includes(MARKER)) {
 const payload = { tzRevisions: manifest, revisions, buildings };
 const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 writeFileSync(OUTPUT, template.replace(MARKER, () => `const DATA = ${json};`));
+const configuredIds = [...readTasks().tasks.keys()];
+const storedResults = loadStructuredResults(resolve(DEMO, 'data', 'revisions', String(manifest.at(-1).n), 'structured-results.json'));
+
+// Дата и время последней проверки: новый результат несёт checkedAt; у старых записей время берётся
+// из сохранённого анализа той же записи (data/analyses.json, пишется сервером демо при завершении задания).
+const analyses = existsSync(ANALYSES_PATH) ? readJson(ANALYSES_PATH, 'analyses.json') : {};
+if (analyses === null || typeof analyses !== 'object' || Array.isArray(analyses)) fail('analyses.json: ожидался объект «id → анализ»');
+const checkedAtOf = (id) => {
+  const doneAt = analyses[id]?.doneAt;
+  return typeof doneAt === 'string' && Number.isFinite(Date.parse(doneAt)) ? doneAt : '';
+};
+const results = storedResults.map((result) => ({ ...result, checkedAt: result.checkedAt || checkedAtOf(result.id) }));
+
+// Комплекты дома по домену для строки «Материалы» промпта страницы глав: «выпуск (100 л.), изм. 1 (56 л.)»;
+// у домена из нескольких марок каждая начинается своей маркой — как в промпте рабочего демо.
+function houseMaterials(house) {
+  const byDomain = new Map();
+  for (const section of house.sections) {
+    if (!section.domain) continue;
+    if (!byDomain.has(section.domain)) byDomain.set(section.domain, []);
+    byDomain.get(section.domain).push({ mark: section.mark, files: section.files.map((file) => `${file.label} (${file.sheets} л.)`).join(', ') });
+  }
+  return Object.fromEntries([...byDomain].map(([domain, sections]) => [domain, sections.length > 1
+    ? sections.map((section) => `${section.mark}: ${section.files}`).join('; ')
+    : sections[0].files]));
+}
+// Дом результата проверки: прогон, чьи проверки ссылаются на запись реестра; дом назван
+// каталогом прогона — «2026-12-05-7.3-first-batch». Результат без прогона принадлежит
+// единственному дому данных; при нескольких домах такой результат — ошибка данных.
+function resultsWithHouse(results, reportInputs, houses) {
+  const houseByRecord = new Map();
+  for (const input of reportInputs) {
+    const house = /^\d{4}-\d{2}-\d{2}-(\d+(?:\.\d+)*)-/.exec(input.directory)?.[1];
+    if (!house) continue;
+    for (const check of input.data.checks ?? []) {
+      for (const item of check.registry ?? []) {
+        if (typeof item?.id === 'string') houseByRecord.set(item.id, house);
+      }
+    }
+  }
+  const known = new Set(houses.map((house) => house.house));
+  return results.map((result) => {
+    const house = houseByRecord.get(result.id) ?? (houses.length === 1 ? houses[0].house : '');
+    if (!house) fail(`Результат проверки «${result.id}» не привязан к дому: добавьте прогон этого дома в runs/ или оставьте один дом в buildings.json`);
+    if (!known.has(house)) fail(`Результат проверки «${result.id}» привязан к дому «${house}», которого нет в buildings.json`);
+    return { ...result, house };
+  });
+}
+// Кварталы и дома страницы глав: из них выбирается объект проверки в шапке, у каждого дома
+// своя подпись квартала и свои комплекты по домену.
+const houses = buildings.flatMap((quarter) => quarter.houses.map((house) => ({
+  quarter: quarter.name,
+  short: quarter.short ?? quarter.name,
+  house: house.name,
+  materials: houseMaterials(house),
+})));
+// Опубликованные отчёты по записям: поиск на сайте NW по идентификатору записи. Поиск по дереву
+// отчётов идёт несколько секунд, поэтому запросы идут параллельно, а сайт может быть выключен —
+// тогда остаётся PDF проверки прогона.
+async function publishedReports(ids, quarter) {
+  const nwUrl = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
+  const found = await Promise.all(ids.map(async (id) => {
+    try {
+      const response = await fetch(`${nwUrl}/plugins/reports/api/search?q=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) return null;
+      const body = await response.json();
+      const items = Array.isArray(body?.items) ? body.items : [];
+      const own = items.filter((item) => item?.kind === 'file' && typeof item.path === 'string' && typeof item.name === 'string'
+        && (!quarter || item.path.includes(`/${quarter}/`)) && item.name.includes(id)
+        && !/d/.test(item.name.slice(item.name.indexOf(id) + id.length, item.name.indexOf(id) + id.length + 1)));
+      const newest = own.sort((a, b) => (b.mtime ?? 0) - (a.mtime ?? 0))[0];
+      return newest ? [id, { href: `/api/nw/report?path=${encodeURIComponent(newest.path)}`, name: newest.name, size: newest.size ?? 0 }] : null;
+    } catch (error) {
+      // Сайт NW недоступен или поиск ничего не нашёл: остаётся PDF проверки прогона.
+      void error;
+      return null;
+    }
+  }));
+  return new Map(found.filter(Boolean));
+}
+
 let structuredDocument;
 let reportsDocument;
+let uploadsDocument;
+let uploadsSeedData;
 let reportInputs;
 try {
-  reportInputs = collectReports();
+  reportInputs = visibleRuns(collectReports());
+  const recordReports = Object.fromEntries(recordCheckPdfs(reportInputs));
+  // Опубликованный отчёт записи важнее PDF прогона: агент собрал его по задаче и положил в панель «Отчёты».
+  for (const [id, published] of await publishedReports(Object.keys(recordReports), buildings[0].name)) {
+    recordReports[id] = { ...recordReports[id], ...published };
+  }
+  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), {
+    configuredIds, results: resultsWithHouse(results, reportInputs, houses),
+    houses,
+    recordReports,
+    lastChecks: Object.fromEntries(lastCheckDates(reportInputs)),
+  });
   const partTopics = new Map(current.parts.map((part) => [part.id, part.topic]));
   const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({
     id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
   }));
-  const lastChecks = Object.fromEntries(lastCheckDates(reportInputs));
-  structuredDocument = structuredHtml(readFileSync(STRUCTURED_TEMPLATE, 'utf8'), current, manifest.at(-1), { lastChecks });
-  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds: [...readTasks().tasks.keys()] });
+  reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds, buildings });
+  uploadsSeedData = uploadsSeed({
+    manifest, buildings, drawingsDir: resolve(RAW_DOCS, 'drawings'), tzDir: resolve(RAW_DOCS, 'TZ'),
+    registryPath: resolve(RAW_DOCS, UPLOADS_REGISTRY),
+  });
+  uploadsDocument = uploadsHtml(readFileSync(UPLOADS_TEMPLATE, 'utf8'), uploadsSeedData);
 } catch (error) {
   fail(error.message);
 }
+// Штампы сборки и последнего анализа: вкладки показывают их в шапке и по опросу /api/page-state
+// перезагружаются сами, когда надзорник пересобрал страницы с новыми данными.
+const buildStamp = new Date().toISOString();
+let lastAnalysis = null;
+const lastAnalysisFile = resolve(DEMO, 'data', 'last-analysis.json');
+if (existsSync(lastAnalysisFile)) {
+  try {
+    const parsed = JSON.parse(readFileSync(lastAnalysisFile, 'utf8'));
+    if (typeof parsed?.recordId === 'string' && parsed.recordId.trim() && typeof parsed?.doneAt === 'string' && parsed.doneAt.trim()) {
+      lastAnalysis = { recordId: parsed.recordId, doneAt: parsed.doneAt };
+    } else {
+      console.warn('last-analysis.json: нет recordId или doneAt — метка последнего анализа не встроена');
+    }
+  } catch (error) {
+    console.warn(`last-analysis.json не читается как JSON — метка последнего анализа не встроена: ${error.message}`);
+  }
+}
+const metaValues = {
+  __BUILD_TIME__: buildStamp,
+  __LAST_ANALYSIS_RECORD__: lastAnalysis?.recordId ?? '',
+  __LAST_ANALYSIS_AT__: lastAnalysis?.doneAt ?? '',
+};
+const withStamps = (document) => Object.entries(metaValues).reduce((html, [marker, value]) => html.replace(marker, () => value), document);
+structuredDocument = withStamps(structuredDocument);
+reportsDocument = withStamps(reportsDocument);
 writeFileSync(STRUCTURED_OUTPUT, structuredDocument);
 writeFileSync(REPORTS_OUTPUT, reportsDocument);
+writeFileSync(UPLOADS_OUTPUT, uploadsDocument);
 
 const plural = (n, one, few, many) => {
   const m10 = n % 10;
@@ -333,9 +486,17 @@ const houseFiles = house.sections.reduce((sum, section) => sum + section.files.l
 const houseSheets = house.sections.reduce((sum, section) => sum + section.files.reduce((pages, file) => pages + file.sheets, 0), 0);
 console.log(`${buildings[0].name} → ${house.name} — ${house.sections.length} ${plural(house.sections.length, 'раздел', 'раздела', 'разделов')}, ${houseFiles} ${plural(houseFiles, 'файл', 'файла', 'файлов')}, ${houseSheets} ${plural(houseSheets, 'страница', 'страницы', 'страниц')}; обеспечено ${providedChecks} машинных проверок из ${machineRecords.length}, без комплектов ${machineRecords.length - providedChecks}`);
 console.log(`Собрано: ${OUTPUT} (${(readFileSync(OUTPUT).length / 1024).toFixed(0)} КБ)`);
-const structuredCount = current.records.filter((record) => record.part === STRUCTURED_PART).length;
-console.log(`Структурированное ТЗ: Глава 1 — ${structuredCount} записей; ${STRUCTURED_OUTPUT} (${(readFileSync(STRUCTURED_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const structuredChapters = current.parts.filter((part) => /^Глава \d+$/.test(part.short));
+const structuredCounts = structuredChapters.map((part) => `${part.short}: ${current.records.filter((record) => record.part === part.id).length}`).join(', ');
+console.log(`Структурированное ТЗ: ${structuredChapters.length} ${plural(structuredChapters.length, 'глава', 'главы', 'глав')}; записей по главам — ${structuredCounts}; настроено ${configuredIds.length}; подтверждённых результатов ${results.length}; ${STRUCTURED_OUTPUT} (${(readFileSync(STRUCTURED_OUTPUT).length / 1024).toFixed(0)} КБ)`);
 const reportFiles = reportInputs.flatMap((input) => Object.values(reportOutputFiles(input.data, input.directory)).map((name) => ({ input, name })));
 const reportReady = reportFiles.filter(({ input, name }) => Object.hasOwn(input.files, name)).length;
 const reportChecks = reportInputs.reduce((sum, input) => sum + input.data.checks.length, 0);
-console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const reportChecksReady = reportInputs.reduce((sum, input) => sum + input.data.checks.filter((check) => Object.hasOwn(input.checkReports ?? {}, check.id)).length, 0);
+console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}, PDF проверок ${reportChecksReady}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const uploadHouses = uploadsSeedData.quarters.flatMap((quarter) => quarter.houses);
+const uploadFiles = uploadHouses.reduce((sum, house) => sum + house.sections.reduce((count, section) => count + section.files.length, 0), 0);
+console.log(`Загрузка документов: ${uploadsSeedData.quarters.length} ${plural(uploadsSeedData.quarters.length, 'квартал', 'квартала', 'кварталов')}, ${uploadHouses.length} ${plural(uploadHouses.length, 'дом', 'дома', 'домов')}, ${uploadFiles} ${plural(uploadFiles, 'файл', 'файла', 'файлов')}; ${UPLOADS_OUTPUT} (${(readFileSync(UPLOADS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+if (uploadsSeedData.unlisted.length) {
+  console.warn(`Загрузка документов: PDF без записи в buildings.json на странице не показаны: ${uploadsSeedData.unlisted.join(', ')}`);
+}
