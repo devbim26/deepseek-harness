@@ -12,7 +12,11 @@ title dsh web north-waterfront
 
 set "PORT=3081"
 set "ROOT=%~dp0"
-set "NODEDIR=%ROOT%.tools\node"
+rem Основной checkout: рабочая копия лежит в .worktrees\<имя>, её корень — два уровня вверх.
+rem Портативный Node и .env.north-waterfront лежат там, код и патч клиента — в этом checkout.
+set "MAIN_DIR=%~dp0"
+if exist "%~dp0..\..\.git" if exist "%~dp0..\..\.worktrees" set "MAIN_DIR=%~dp0..\..\"
+set "NODEDIR=%MAIN_DIR%.tools\node"
 set "DSHHOME=%USERPROFILE%\.dsh-north-waterfront"
 rem Project base for the client site; .env.north-waterfront may override it.
 set "NW_PROJECTS_DIR=%USERPROFILE%\north-waterfront"
@@ -137,7 +141,7 @@ if not exist "%NW_PROJECTS_DIR%" mkdir "%NW_PROJECTS_DIR%"
 rem Client secrets (DEVBIM_WEB_PASSWORD, OPENROUTER_API_KEY, ZAI_CODING_CN_API_KEY,
 rem KIMI_API_KEY, MINIMAX_API_KEY, DRAWING5_*) live in .env.north-waterfront,
 rem never here.
-set "ENV_FILE=%ROOT%.env.north-waterfront"
+set "ENV_FILE=%MAIN_DIR%.env.north-waterfront"
 if exist "%ENV_FILE%" (
     for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%ENV_FILE%") do set "%%A=%%B"
 )
