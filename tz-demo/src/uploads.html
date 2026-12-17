@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-zcode-design>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,7 @@
   --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
   --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc;
   --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c;
-  --fail: #cf3b3b;
+  --fail: #cf3b3b; --fail-tint: #fdeeee; --warn: #9a5b00; --warn-tint: #fff7e6; --ok: #1b7a3d;
   --radius: 10px; --radius-sm: 6px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -21,7 +21,7 @@
 body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, dl, dt, dd { margin: 0; }
 h1, h2, h3 { font-weight: 500; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
 [hidden] { display: none !important; }
@@ -53,12 +53,36 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--s3); }
 .card-head h2 { font-size: 20px; }
 .card-sub { margin-top: var(--s1); color: var(--ink-2); font-size: 13px; }
+.object-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.action-menu { position: relative; }
+.action-menu > summary { list-style: none; }
+.action-menu > summary::-webkit-details-marker { display: none; }
+.action-menu > summary::marker { content: ''; }
+.action-menu[open] > summary { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.action-menu[open] > summary.btn-danger { border-color: var(--fail); background: var(--fail-tint); color: var(--fail); }
+.menu-caret { margin-left: 2px; font-size: 11px; opacity: .75; }
+.menu-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 160px; padding: var(--s1); display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 10px 24px rgba(15, 27, 45, .16); }
+.menu-pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.menu-pop button:hover:not(:disabled) { background: var(--accent-tint); color: var(--accent-strong); }
+.menu-pop button.danger-item:hover:not(:disabled) { background: var(--fail-tint); color: var(--fail); }
+.menu-pop button:disabled { color: var(--ink-3); cursor: not-allowed; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
 .btn-primary { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-sm { min-height: 30px; padding: 4px 10px; }
+.btn-danger { border-color: var(--fail); color: var(--fail); }
+.btn-danger:hover { border-color: var(--fail); background: var(--fail-tint); color: var(--fail); }
 .btn:disabled { border-color: var(--line); background: var(--bg); color: var(--ink-3); cursor: not-allowed; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > span { color: var(--ink-3); font-size: 12px; }
+select, input[type="text"], input[type="number"] { min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+select:disabled, input:disabled { background: var(--bg); color: var(--ink-3); }
+.object-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 240px)); gap: var(--s3) var(--s4); margin-top: var(--s4); }
+.sync-note { margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--accent-tint); color: var(--ink-2); font-size: 13px; }
+.sync-note code { font-family: var(--mono); font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.notice { margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--warn-tint); color: var(--warn); font-size: 13px; }
+.status-line { margin-top: var(--s3); color: var(--ok); font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s4); }
 .chip { min-height: 32px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; cursor: pointer; }
 .chip[aria-selected="true"] { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 500; }
@@ -76,29 +100,93 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 .section-chevron { flex: none; width: 16px; height: 16px; margin-left: auto; color: var(--ink-3); transition: transform .2s ease; }
 .section-toggle[aria-expanded="true"] .section-chevron { transform: rotate(180deg); }
 .section-body { padding: 0 0 var(--s3); }
-.version-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s2) 0; border-top: 1px dashed var(--line); }
+.version-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto auto auto auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s2) 0; border-top: 1px dashed var(--line); }
 .version-label { font-weight: 500; white-space: nowrap; }
 .version-file { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
-.version-size, .version-date { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.upload-dialog { width: min(520px, calc(100% - 32px)); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px rgba(15, 27, 45, .18); }
-.upload-dialog::backdrop { background: rgba(15, 27, 45, .4); }
-.upload-dialog h3 { font-size: 18px; }
-.upload-target { margin-top: var(--s1); color: var(--ink-2); font-size: 13px; }
-.upload-file { display: block; margin-top: var(--s4); width: 100%; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
-.upload-error { margin-top: var(--s2); color: var(--fail); font-size: 13px; }
+.version-size, .version-sheets, .version-date { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.version-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s2); }
+.version-delete { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
+.version-delete:hover { border-color: var(--fail); background: var(--fail-tint); color: var(--fail); }
+.tag { padding: 1px 8px; border-radius: 999px; background: var(--accent-tint); color: var(--accent-strong); font-size: 12px; white-space: nowrap; }
+.empty { margin-top: var(--s4); padding: var(--s5); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--ink-2); text-align: center; }
+.empty p + .btn { margin-top: var(--s3); }
+dialog { border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px rgba(15, 27, 45, .18); color: var(--ink); }
+dialog::backdrop { background: rgba(15, 27, 45, .4); }
+.upload-dialog { width: min(960px, calc(100% - 32px)); padding: var(--s5); }
+.object-dialog { width: min(440px, calc(100% - 32px)); padding: var(--s5); }
+.tz-dialog { width: min(520px, calc(100% - 32px)); padding: var(--s5); }
+.confirm-dialog { width: min(480px, calc(100% - 32px)); padding: var(--s5); }
+dialog h3 { font-size: 18px; }
+.dialog-target { margin-top: var(--s1); color: var(--ink-2); font-size: 13px; }
+.dialog-hint { margin-top: var(--s1); color: var(--ink-3); font-size: 13px; }
+.dropzone { display: block; margin-top: var(--s4); padding: var(--s5); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); text-align: center; color: var(--ink-2); }
+.dropzone:hover, .dropzone.is-over { border-color: var(--accent); background: var(--accent-tint); }
+.dropzone.is-busy { opacity: .6; pointer-events: none; }
+.dropzone-text { display: block; color: var(--ink); }
+.dropzone-links { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s3); margin-top: var(--s1); }
+.dropzone-link { padding: 0; border: 0; background: none; color: var(--accent-strong); font-size: 13px; text-decoration: underline; cursor: pointer; }
+.dropzone-link:disabled { color: var(--ink-3); cursor: not-allowed; }
+.dropzone-hint { display: block; margin-top: var(--s2); font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.upload-summary { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.upload-summary-text { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.upload-summary .progress-bar { flex: 1; min-width: 120px; }
+.upload-live { margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-tint); box-shadow: var(--shadow); }
+.upload-live.is-done { border-color: var(--ok); background: #eaf7ee; }
+.upload-live.is-error { border-color: var(--warn); background: var(--warn-tint); }
+.upload-live-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.upload-live-text { flex: 1; min-width: 160px; color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.upload-live-time { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.upload-live .progress-bar { display: block; margin-top: var(--s2); height: 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .7); }
+.upload-live .progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent-strong); transition: width .15s linear; }
+.upload-live.is-done .progress-fill { background: var(--ok); }
+.upload-live.is-error .progress-fill { background: var(--warn); }
+.table-scroll { margin-top: var(--s4); overflow-x: auto; }
+.plan-table { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 13px; }
+.plan-table th { padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; }
+.plan-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.plan-table td:first-child { min-width: 240px; }
+.plan-table tr.has-warning td { background: var(--warn-tint); }
+.file-name { display: block; overflow-wrap: anywhere; }
+.file-size { display: block; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.section-select { width: 100%; min-width: 168px; }
+.custom-section { width: 100%; min-width: 168px; margin-top: var(--s1); }
+.version-input { width: 76px; }
+.cell-meta { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cell-status { min-width: 220px; }
+.cell-trash { width: 44px; text-align: right; }
+.trash-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
+.trash-btn:hover { border-color: var(--fail); background: var(--fail-tint); color: var(--fail); }
+.trash-btn:disabled { border-color: transparent; background: transparent; color: var(--line-strong); cursor: not-allowed; }
+.trash-btn svg { width: 18px; height: 18px; }
+.note-ok { color: var(--ok); }
+.note-muted { color: var(--ink-3); }
+.note-warn { display: block; color: var(--warn); }
+.note-error { display: block; color: var(--fail); }
+.row-progress { display: flex; align-items: center; gap: var(--s2); }
+.row-progress-bar { flex: 1; min-width: 96px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.row-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .1s linear; }
+.row-progress-text { min-width: 38px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dialog-error { margin-top: var(--s3); color: var(--fail); font-size: 13px; }
+.dialog-field { margin-top: var(--s4); }
+.dialog-field input { width: 100%; }
+.tz-file { display: block; margin-top: var(--s4); width: 100%; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
 .progress { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); }
 .progress-bar { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
 .progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .1s linear; }
 .progress-label { min-width: 44px; text-align: right; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s5); }
 @media (max-width: 720px) {
-  .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  .topbar { padding: 8px var(--s4); }
   .brand-product, .brand-sep, .brand-name { display: none; }
   .page-nav { gap: var(--s1); }
   .page { padding: var(--s4) var(--s4) 32px; }
+  .object-grid { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: minmax(0, 1fr); }
   .version-row { grid-template-columns: 72px minmax(0, 1fr) auto; }
-  .version-size, .version-row .btn { display: none; }
+  .version-size, .version-sheets, .version-row .btn { display: none; }
+  .object-actions { width: 100%; }
+  .object-actions .btn { flex: 1 1 auto; }
 }
 @media (max-width: 520px) {
   .page-nav a { padding: 0 10px; }
@@ -109,6 +197,12 @@ h1 { margin: var(--s2) 0 var(--s3); font-size: clamp(28px, 2.5vw, 40px); line-he
 a.brand { text-decoration: none; }
 .harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 14px; border-radius: 999px; }
 .harness-link:hover { color: #fff; background: #1e88e5; }
+/* Шапка в две строки, пока ссылка Harness по центру не помещается рядом с навигацией. */
+@media (max-width: 900px) {
+  .topbar { height: auto; min-height: 56px; flex-wrap: wrap; padding: 8px var(--s5); }
+  .harness-link { position: static; transform: none; margin-left: auto; padding: 4px 10px; }
+  .page-nav { order: 3; width: 100%; margin-left: 0; }
+}
 </style>
 </head>
 <body>
@@ -120,7 +214,58 @@ a.brand { text-decoration: none; }
 <main class="page">
   <p class="eyebrow">Документы проекта</p>
   <h1>Загрузка документов</h1>
-  <p class="lead">Техническое задание и проектная документация по разделам. У каждого документа — история версий с датой и временем загрузки.</p>
+  <p class="lead">Выберите квартал и дом: документация хранится в «Чертежах NW» (drawing5) — её видят сайт NW, Telegram-бот и строка «Материалы» проверки Harness. Раздел и изменение определяются из имени файла.</p>
+  <div class="upload-live" id="upload-live" role="status" aria-live="polite" hidden>
+    <div class="upload-live-head">
+      <span class="upload-live-text" id="upload-live-text"></span>
+      <span class="upload-live-time" id="upload-live-elapsed">Время: 00:00</span>
+      <button type="button" class="btn btn-sm" id="upload-live-show" hidden>Окно загрузки</button>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="upload-live-fill"></div></div>
+  </div>
+
+  <section class="panel card" aria-labelledby="object-title">
+    <div class="card-head">
+      <div>
+        <h2 id="object-title">Объект</h2>
+        <p class="card-sub" id="object-sub"></p>
+      </div>
+      <div class="object-actions">
+        <details class="action-menu" id="new-menu">
+          <summary class="btn">Новый <span class="menu-caret" aria-hidden="true">▾</span></summary>
+          <div class="menu-pop" role="menu">
+            <button type="button" role="menuitem" id="new-quarter">Квартал</button>
+            <button type="button" role="menuitem" id="new-house">Дом</button>
+          </div>
+        </details>
+        <details class="action-menu" id="delete-menu">
+          <summary class="btn btn-danger">Удалить <span class="menu-caret" aria-hidden="true">▾</span></summary>
+          <div class="menu-pop" role="menu">
+            <button type="button" role="menuitem" class="danger-item" id="delete-quarter">Квартал</button>
+            <button type="button" role="menuitem" class="danger-item" id="delete-house">Дом</button>
+          </div>
+        </details>
+        <button type="button" class="btn btn-primary" id="upload-open">Загрузить документы</button>
+      </div>
+    </div>
+    <div class="object-grid">
+      <label class="field"><span>Квартал</span><select id="quarter-select"></select></label>
+      <label class="field"><span>Дом</span><select id="house-select"></select></label>
+    </div>
+    <p class="sync-note">Документы дома загружаются в «Чертежи NW» (drawing5) и сразу видны на сайте NW и в Telegram-боте.</p>
+    <p class="notice" id="offline-note" role="status" hidden></p>
+    <p class="status-line" id="status-line" role="status" hidden></p>
+  </section>
+
+  <section class="panel card" aria-labelledby="sections-title">
+    <div class="card-head">
+      <div>
+        <h2 id="sections-title">Проектная документация</h2>
+        <p class="card-sub" id="sections-sub"></p>
+      </div>
+    </div>
+    <div class="sections" id="sections"></div>
+  </section>
 
   <section class="panel card" aria-labelledby="tz-title">
     <div class="card-head">
@@ -133,220 +278,1082 @@ a.brand { text-decoration: none; }
     <div class="chips" id="tz-chips" role="tablist" aria-label="Версии ТЗ"></div>
     <div class="version-detail" id="tz-detail"></div>
   </section>
-
-  <section class="panel card" aria-labelledby="sections-title">
-    <div class="card-head">
-      <div>
-        <h2 id="sections-title">Проектная документация</h2>
-        <p class="card-sub" id="sections-sub"></p>
-      </div>
-    </div>
-    <div class="sections" id="sections"></div>
-  </section>
 </main>
 
+<dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+  <h3 id="confirm-title">Удаление</h3>
+  <p class="dialog-hint" id="confirm-message"></p>
+  <p class="dialog-error" id="confirm-error" role="alert" hidden></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="confirm-cancel">Отмена</button>
+    <button type="button" class="btn btn-danger" id="confirm-ok">Удалить</button>
+  </div>
+</dialog>
+
 <dialog class="upload-dialog" id="upload-dialog" aria-labelledby="upload-title">
-  <h3 id="upload-title">Загрузка документа</h3>
-  <p class="upload-target" id="upload-target"></p>
-  <input type="file" class="upload-file" id="upload-file" accept="application/pdf,.pdf">
-  <p class="upload-error" id="upload-error" role="alert" hidden></p>
-  <div class="progress" id="upload-progress" hidden>
-    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
-    <span class="progress-label" id="progress-label">0%</span>
+  <h3 id="upload-title">Загрузка документов</h3>
+  <p class="dialog-target" id="upload-target"></p>
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="upload-file" accept="application/pdf,.pdf" multiple hidden>
+    <input type="file" id="upload-folder" webkitdirectory multiple hidden>
+    <span class="dropzone-text">Перетащите PDF или папку с ними</span>
+    <span class="dropzone-links">
+      <button type="button" class="dropzone-link" id="pick-files">выберите файлы</button>
+      <button type="button" class="dropzone-link" id="pick-folder">выберите папку</button>
+    </span>
+    <span class="dropzone-hint">Раздел и версия определяются из имени файла: «21.08_2025-7.3-АР изм.5.pdf»; 0 — версия по умолчанию</span>
+  </div>
+  <div class="upload-summary" id="upload-summary" hidden>
+    <span class="upload-summary-text" id="upload-summary-text"></span>
+    <span class="progress-bar"><span class="progress-fill" id="upload-summary-fill"></span></span>
+  </div>
+  <div class="table-scroll" id="plan-scroll" hidden>
+    <table class="plan-table">
+      <thead><tr><th scope="col">Файл</th><th scope="col">Раздел</th><th scope="col">Версия</th><th scope="col">Дата</th><th scope="col">Листов</th><th scope="col">Статус</th><th scope="col"><span class="sr-only">Отмена</span></th></tr></thead>
+      <tbody id="plan-rows"></tbody>
+    </table>
+  </div>
+  <p class="dialog-error" id="upload-error" role="alert" hidden></p>
+  <p class="dialog-hint" id="upload-hint"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="upload-close">Закрыть</button>
+    <button type="button" class="btn btn-danger" id="upload-cancel" hidden>Отменить загрузку</button>
+    <button type="button" class="btn btn-primary" id="upload-start" disabled>Загрузить</button>
+  </div>
+</dialog>
+
+<dialog class="object-dialog" id="object-dialog" aria-labelledby="object-dialog-title">
+  <h3 id="object-dialog-title">Новый квартал</h3>
+  <p class="dialog-hint" id="object-dialog-hint"></p>
+  <form id="object-form" novalidate>
+    <label class="field dialog-field"><span id="object-label">Название квартала</span><input type="text" id="object-name" maxlength="64" autocomplete="off"></label>
+    <p class="dialog-error" id="object-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="object-cancel">Отмена</button>
+      <button type="submit" class="btn btn-primary" id="object-create">Создать</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="tz-dialog" id="tz-dialog" aria-labelledby="tz-dialog-title">
+  <h3 id="tz-dialog-title">Загрузка новой версии ТЗ</h3>
+  <p class="dialog-target" id="tz-target"></p>
+  <input type="file" class="tz-file" id="tz-file" accept="application/pdf,.pdf">
+  <p class="dialog-error" id="tz-error" role="alert" hidden></p>
+  <div class="progress" id="tz-progress" hidden>
+    <div class="progress-bar"><div class="progress-fill" id="tz-progress-fill"></div></div>
+    <span class="progress-label" id="tz-progress-label">0%</span>
   </div>
   <div class="dialog-actions">
-    <button type="button" class="btn" id="upload-cancel">Отмена</button>
-    <button type="button" class="btn btn-primary" id="upload-start" disabled>Загрузить</button>
+    <button type="button" class="btn" id="tz-cancel">Отмена</button>
+    <button type="button" class="btn btn-primary" id="tz-start" disabled>Загрузить</button>
   </div>
 </dialog>
 
 <script>window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });</script>
 <script>
 /*__UPLOADS_DATA__*/
-const STORE_KEY = 'tz-demo.uploads.v1';
+const COMMON = 'Прочее';
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const pad = (n) => String(n).padStart(2, '0');
-const fmtNow = () => {
-  const d = new Date();
-  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fmtSize = (bytes) => bytes >= 1048576
-  ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} МБ`
-  : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+const fmtSize = (bytes) => bytes === null || bytes === undefined
+  ? '—'
+  : bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} МБ`
+    : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
 const plural = (n, one, few, many) => {
   const m10 = n % 10, m100 = n % 100;
   return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
 };
-
-// Реестр загрузок: первичное наполнение — seed сборки, дальнейшее состояние — localStorage.
-function loadRegistry() {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.tz && Array.isArray(parsed.sections)) return parsed;
-    }
-  } catch (error) {
-    console.warn(`Реестр загрузок сброшен: ${error.message}`);
-  }
-  return structuredClone(SEED);
-}
-const registry = loadRegistry();
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(registry));
-let selectedTz = registry.tz.versions.at(-1).n;
-
+const versionLabel = (version) => (version === 0 ? 'выпуск' : `изм. ${version}`);
+const sameMark = (left, right) => String(left).toLowerCase().replace(/^дом\s*/, '').replace(/[\s_]+/g, '')
+  === String(right).toLowerCase().replace(/^дом\s*/, '').replace(/[\s_]+/g, '');
 const CHEVRON = '<svg class="section-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>';
 
-function renderTz() {
-  const versions = registry.tz.versions;
-  const current = versions.at(-1);
-  $('tz-sub').textContent = `${registry.tz.name} · Ревизия №${current.n} · ${current.date}${current.pages ? ` · ${current.pages} стр.` : ''}`;
-  $('tz-chips').innerHTML = versions.map((v) =>
-    `<button type="button" class="chip" role="tab" aria-selected="${v.n === selectedTz}" data-n="${v.n}">№${v.n}</button>`).join('');
-  const v = versions.find((item) => item.n === selectedTz) ?? current;
-  $('tz-detail').innerHTML = `
-    <dl class="facts">
-      <div><dt>Файл</dt><dd>${esc(v.file)}</dd></div>
-      <div><dt>Дата документа</dt><dd>${esc(v.date)}</dd></div>
-      <div><dt>Загружено</dt><dd>${esc(v.uploadedAt)}</dd></div>
-      <div><dt>Размер</dt><dd>${fmtSize(v.size)}${v.pages ? ` · ${v.pages} стр.` : ''}</dd></div>
-    </dl>
-    ${v.href ? `<a class="btn" href="${v.href}">Открыть PDF</a>` : ''}`;
+// Дерево документов: из сборки (страница открыта из файла) или с сервера демо.
+const live = location.protocol === 'http:' || location.protocol === 'https:';
+let tree = SEED;
+let serverError = '';
+const state = { quarter: '', house: '', tz: 0 };
+const openSections = new Set();
+let statusTimer = 0;
+
+const api = async (path, options = {}) => {
+  const response = await fetch(path, { cache: 'no-store', ...options, headers: { 'content-type': 'application/json', ...(options.headers ?? {}) } });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch (error) {
+    body = null; // тело не JSON — причина отказа в коде ответа
+  }
+  if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+  return body;
+};
+
+const currentHouse = () => tree.quarters.find((quarter) => quarter.name === state.quarter)?.houses.find((house) => house.name === state.house) ?? null;
+const versionsOf = (section) => new Set(currentHouse()?.sections.find((item) => item.code === section)?.files.map((file) => file.version) ?? []);
+const nextVersionOf = (section) => Math.max(-1, ...versionsOf(section)) + 1;
+
+// Выбранный объект хранится в адресе страницы: перезагрузка и ссылка сохраняют квартал и дом.
+function applySelection(quarter, house) {
+  const found = tree.quarters.find((item) => item.name === quarter) ?? tree.quarters[0] ?? null;
+  const nextHouse = found?.houses.find((item) => item.name === house) ?? found?.houses[0] ?? null;
+  const changed = state.quarter !== (found?.name ?? '') || state.house !== (nextHouse?.name ?? '');
+  state.quarter = found?.name ?? '';
+  state.house = nextHouse?.name ?? '';
+  if (changed) {
+    // Сообщение о прошлом действии относится к прежнему объекту.
+    clearTimeout(statusTimer);
+    $('status-line').hidden = true;
+  }
+  try {
+    const url = new URL(location.href);
+    if (state.quarter) url.searchParams.set('quarter', state.quarter); else url.searchParams.delete('quarter');
+    if (state.house) url.searchParams.set('house', state.house); else url.searchParams.delete('house');
+    history.replaceState(null, '', url);
+  } catch (error) {
+    // Адрес страницы менять не обязательно: выбор работает и без него.
+    void error;
+  }
 }
 
-const nextSectionNum = (section) => Math.max(...section.versions.map((v) => v.num)) + 1;
+function announce(text) {
+  const line = $('status-line');
+  line.textContent = text;
+  line.hidden = false;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { line.hidden = true; }, 8000);
+}
+
+function renderObject() {
+  const house = currentHouse();
+  const houses = tree.quarters.find((item) => item.name === state.quarter)?.houses ?? [];
+  $('quarter-select').innerHTML = tree.quarters.map((item) =>
+    `<option value="${esc(item.name)}"${item.name === state.quarter ? ' selected' : ''}>${esc(item.name)}</option>`).join('') || '<option value="">Кварталов нет</option>';
+  $('house-select').innerHTML = houses.map((item) =>
+    `<option value="${esc(item.name)}"${item.name === state.house ? ' selected' : ''}>${esc(item.name)}</option>`).join('') || '<option value="">Домов нет</option>';
+  $('house-select').disabled = !houses.length;
+  const files = house ? house.sections.reduce((sum, section) => sum + section.files.length, 0) : 0;
+  const sections = house ? house.sections.length : 0;
+  $('object-sub').textContent = house
+    ? `${state.quarter} · дом ${state.house} · ${sections} ${plural(sections, 'раздел', 'раздела', 'разделов')} · ${files} ${plural(files, 'файл', 'файла', 'файлов')}`
+    : `${state.quarter || 'Квартал не выбран'} · домов пока нет`;
+  $('upload-open').disabled = !live || !house;
+  $('new-quarter').disabled = !live;
+  $('new-house').disabled = !live || !state.quarter;
+  $('delete-quarter').disabled = !live || !state.quarter;
+  $('delete-house').disabled = !live || !state.house;
+  const note = $('offline-note');
+  note.hidden = live && !serverError;
+  note.textContent = serverError || 'Страница открыта из файла: показаны документы сборки. Загрузка, создание и удаление кварталов и домов работают на сервере демо.';
+}
+
+// Метка состояния версии в списке: разбор в «Чертежах» идёт фоном, ошибки видны сразу.
+function versionTag(file) {
+  if (file.status && file.status !== 'ready') {
+    const text = file.status === 'processing' ? 'разбирается' : file.status === 'failed' ? 'ошибка' : file.status;
+    return ` <span class="tag"${file.error ? ` title="${esc(file.error)}"` : ''}>${esc(text)}</span>`;
+  }
+  return file.seeded ? '' : ' <span class="tag">загружен</span>';
+}
 
 function renderSections() {
-  const total = registry.sections.reduce((sum, s) => sum + s.versions.length, 0);
-  $('sections-sub').textContent = `${registry.sections.length} ${plural(registry.sections.length, 'раздел', 'раздела', 'разделов')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
-  $('sections').innerHTML = registry.sections.map((section) => {
-    const current = section.versions.at(-1);
+  const house = currentHouse();
+  const box = $('sections');
+  if (!house) {
+    $('sections-sub').textContent = 'Дом не выбран';
+    box.innerHTML = `<div class="empty"><p>${state.quarter ? 'В квартале пока нет домов. Создайте дом, чтобы загрузить в него документацию.' : 'Создайте квартал и дом, чтобы загрузить документацию.'}</p>
+      <button type="button" class="btn btn-primary" data-action="new-house"${live && state.quarter ? '' : ' disabled'}>Новый дом</button></div>`;
+    return;
+  }
+  const total = house.sections.reduce((sum, section) => sum + section.files.length, 0);
+  $('sections-sub').textContent = `Дом ${house.name} · ${house.sections.length} ${plural(house.sections.length, 'раздел', 'раздела', 'разделов')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
+  if (!house.sections.length) {
+    box.innerHTML = `<div class="empty"><p>В доме пока нет документации. Раздел и версия определятся из имени файла.</p>
+      <button type="button" class="btn btn-primary" data-action="upload"${live ? '' : ' disabled'}>Загрузить документы</button></div>`;
+    return;
+  }
+  box.innerHTML = house.sections.map((section) => {
+    const current = section.files.at(-1);
+    const expanded = openSections.has(section.code);
     return `<div class="section" data-code="${esc(section.code)}">
       <div class="section-row">
-        <button type="button" class="section-toggle" aria-expanded="false">
+        <button type="button" class="section-toggle" aria-expanded="${expanded}">
           <span class="section-code">${esc(section.code)}</span>
-          <span class="section-current">${esc(current.label)}</span>
-          <span class="section-meta">${section.versions.length} ${plural(section.versions.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current.uploadedAt)}</span>
+          <span class="section-current">${esc(current.label ?? versionLabel(current.version))}</span>
+          <span class="section-meta">${section.files.length} ${plural(section.files.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current.uploadedAt)}${section.common ? ' · раздел не выбран' : ''}</span>
           ${CHEVRON}
         </button>
-        <button type="button" class="btn btn-sm section-upload" data-code="${esc(section.code)}">Загрузить версию</button>
+        <button type="button" class="btn btn-sm section-upload" data-code="${esc(section.code)}"${live ? '' : ' disabled'}>Загрузить версию</button>
       </div>
-      <div class="section-body" hidden>
-        ${section.versions.slice().reverse().map((v) => `
+      <div class="section-body"${expanded ? '' : ' hidden'}>
+        ${section.files.slice().reverse().map((file) => `
           <div class="version-row">
-            <span class="version-label">${esc(v.label)}</span>
-            <span class="version-file">${esc(v.file)}</span>
-            <span class="version-size">${fmtSize(v.size)}</span>
-            <span class="version-date">${esc(v.uploadedAt)}</span>
-            ${v.href ? `<a class="btn btn-sm" href="${v.href}">Открыть PDF</a>` : '<span></span>'}
+            <span class="version-label">${esc(file.label ?? versionLabel(file.version))}</span>
+            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${versionTag(file)}</span>
+            <span class="version-size">${fmtSize(file.size)}</span>
+            <span class="version-sheets">${file.sheets ? `${file.sheets} л.` : '—'}</span>
+            <span class="version-date">${esc(file.uploadedAt)}</span>
+            <span class="version-actions">
+              ${file.href ? `<a class="btn btn-sm" href="${esc(file.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
+              ${live && file.documentId ? `<button type="button" class="version-delete" data-document-id="${esc(file.documentId)}" data-file="${esc(file.file)}" title="Удалить документ «${esc(file.file)}»" aria-label="Удалить документ «${esc(file.file)}»">✕</button>` : ''}
+            </span>
           </div>`).join('')}
       </div>
     </div>`;
   }).join('');
 }
 
-// Диалог загрузки: выбор PDF, симуляция прогресса 2–4 с, запись появляется по завершении.
-const dialog = $('upload-dialog');
-const fileInput = $('upload-file');
-const startBtn = $('upload-start');
-let uploadTarget = null;
-let cancelSimulation = null;
-
-function openUpload(target) {
-  uploadTarget = target;
-  $('upload-error').hidden = true;
-  $('upload-progress').hidden = true;
-  fileInput.value = '';
-  startBtn.disabled = true;
-  $('upload-target').textContent = target.kind === 'tz'
-    ? `Следующая версия: ревизия №${registry.tz.versions.at(-1).n + 1}`
-    : `Раздел ${target.code} · следующая версия: изм.${nextSectionNum(registry.sections.find((s) => s.code === target.code))}`;
-  dialog.showModal();
-}
-
-fileInput.addEventListener('change', () => {
-  const file = fileInput.files[0];
-  $('upload-error').hidden = true;
-  startBtn.disabled = true;
-  if (!file) return;
-  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-    $('upload-error').textContent = `«${file.name}» — не PDF. Выберите файл в формате PDF.`;
-    $('upload-error').hidden = false;
+function renderTz() {
+  const versions = tree.tz.versions;
+  const current = versions.at(-1);
+  $('tz-upload').disabled = !live;
+  if (!current) {
+    $('tz-sub').textContent = 'Техническое задание ещё не загружено';
+    $('tz-chips').innerHTML = '';
+    $('tz-detail').innerHTML = '<p class="card-sub">В «Чертежах NW» нет документа ТЗ компании.</p>';
     return;
   }
-  startBtn.disabled = false;
-});
-
-startBtn.addEventListener('click', () => {
-  const file = fileInput.files[0];
-  if (!file || !uploadTarget) return;
-  startBtn.disabled = true;
-  $('upload-progress').hidden = false;
-  const fill = $('progress-fill');
-  const label = $('progress-label');
-  // Длительность пропорциональна размеру файла: 2–4 с.
-  const total = Math.min(4000, Math.max(2000, 1500 + (file.size / 1048576) * 60));
-  const started = performance.now();
-  const tick = () => {
-    const pct = Math.min(100, Math.round(((performance.now() - started) / total) * 100));
-    fill.style.width = `${pct}%`;
-    label.textContent = `${pct}%`;
-    if (pct < 100) {
-      const timer = setTimeout(tick, 80);
-      cancelSimulation = () => clearTimeout(timer);
-      return;
-    }
-    finishUpload(file);
-  };
-  tick();
-});
-
-function finishUpload(file) {
-  const now = fmtNow();
-  const record = { file: file.name, size: file.size, date: now.slice(0, 10), uploadedAt: now, href: null, seeded: false };
-  if (uploadTarget.kind === 'tz') {
-    const n = registry.tz.versions.at(-1).n + 1;
-    registry.tz.versions.push({ n, pages: null, ...record });
-    selectedTz = n;
-    renderTz();
-  } else {
-    const section = registry.sections.find((s) => s.code === uploadTarget.code);
-    const num = nextSectionNum(section);
-    section.versions.push({ num, label: `изм.${num}`, ...record });
-    renderSections();
-  }
-  save();
-  dialog.close();
+  $('tz-sub').textContent = `${tree.tz.name} · Ревизия №${current.n} · ${current.date ?? '—'}${current.pages ? ` · ${current.pages} стр.` : ''}`;
+  $('tz-chips').innerHTML = versions.map((version) =>
+    `<button type="button" class="chip" role="tab" aria-selected="${version.n === state.tz}" data-n="${version.n}">№${version.n}</button>`).join('');
+  const version = versions.find((item) => item.n === state.tz) ?? current;
+  $('tz-detail').innerHTML = `
+    <dl class="facts">
+      <div><dt>Файл</dt><dd>${esc(version.file)}</dd></div>
+      <div><dt>Дата документа</dt><dd>${esc(version.date ?? '—')}</dd></div>
+      <div><dt>Загружено</dt><dd>${esc(version.uploadedAt)}</dd></div>
+      <div><dt>Размер</dt><dd>${fmtSize(version.size)}${version.pages ? ` · ${version.pages} стр.` : ''}${version.status && version.status !== 'ready' ? ` · ${esc(version.status === 'processing' ? 'разбирается' : version.status)}` : ''}</dd></div>
+    </dl>
+    ${version.href ? `<a class="btn" href="${esc(version.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}`;
 }
 
-$('upload-cancel').addEventListener('click', () => { cancelSimulation?.(); dialog.close(); });
-dialog.addEventListener('cancel', () => cancelSimulation?.());
+// Пока «Чертежи» разбирают загруженный документ, страница сама обновляет дерево.
+const hasProcessing = () => tree.quarters.some((quarter) => quarter.houses.some((house) =>
+  house.sections.some((section) => section.files.some((file) => file.status === 'processing'))))
+  || tree.tz.versions.some((version) => version.status === 'processing');
+let processTimer = 0;
 
-$('tz-upload').addEventListener('click', () => openUpload({ kind: 'tz' }));
+function renderAll() {
+  renderObject();
+  renderSections();
+  renderTz();
+  clearTimeout(processTimer);
+  if (live && hasProcessing()) {
+    processTimer = setTimeout(() => { refresh().catch(() => {}); }, 4000);
+  }
+}
+
+async function refresh() {
+  if (!live) return;
+  const body = await api('/api/uploads');
+  tree = body.tree;
+  serverError = '';
+  applySelection(state.quarter, state.house);
+  if (!tree.tz.versions.some((version) => version.n === state.tz)) state.tz = tree.tz.versions.at(-1)?.n ?? 0;
+  renderAll();
+}
+
+// ─── Загрузка документов ──────────────────────────────────────────────────────
+const uploadDialog = $('upload-dialog');
+const fileInput = $('upload-file');
+const folderInput = $('upload-folder');
+// Сколько файлов уходит на сервер одновременно и сколько имён разбирается одним запросом плана.
+const CONCURRENCY = 3;
+const PLAN_CHUNK = 100;
+const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.2h10.4"/><path d="M6.2 4.2V3a.8.8 0 0 1 .8-.8h2a.8.8 0 0 1 .8.8v1.2"/><path d="M4 4.2l.6 8.4a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9l.6-8.4"/><path d="M6.7 7v3.6M9.3 7v3.6"/></svg>';
+let plan = [];
+let presetSection = null;
+let busy = false;
+let cancelAllRequested = false;
+let uploadRun = null;
+
+const validSection = (code) => code === COMMON || (typeof code === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} ._+\-()]{0,63}$/u.test(code));
+const readyItems = () => plan.filter((item) => !item.done && !item.uploading && validSection(item.choice.section));
+const trashLabel = (item) => (item.uploading ? `Отменить загрузку файла ${item.name}` : `Убрать файл ${item.name} из загрузки`);
+
+function notesOf(item) {
+  const notes = [];
+  const { section, version } = item.choice;
+  if (item.known.length > 1 && !item.touched) notes.push({ kind: 'warn', text: `в имени несколько разделов (${item.known.join(', ')}) — выберите раздел` });
+  else if (!item.section && !item.touched) {
+    notes.push({ kind: 'warn', text: item.candidates.length
+      ? `код «${item.candidates.at(-1)}» не в справочнике — выберите раздел`
+      : `раздел не распознан — файл попадёт в «${COMMON}»` });
+  }
+  if (item.houseMark && !sameMark(item.houseMark, state.house)) notes.push({ kind: 'warn', text: `в имени файла дом ${item.houseMark}, а выбран дом ${state.house}` });
+  if (validSection(section) && versionsOf(section).has(version)) {
+    notes.push({ kind: 'warn', text: `в разделе ${section} уже есть ${versionLabel(version)} — файл сохранится отдельной записью; следующая свободная: ${versionLabel(nextVersionOf(section))}` });
+  }
+  if (!validSection(section)) notes.push({ kind: 'error', text: 'название раздела — буквы, цифры и пробелы до 64 знаков' });
+  return notes;
+}
+
+function statusHtml(item) {
+  if (item.error) return `<span class="note-error">${esc(item.error)}</span>`;
+  if (item.done) return '<span class="note-ok">Загружен</span>';
+  if (item.cancelled) return '<span class="note-muted">Загрузка отменена</span>';
+  if (item.uploading) {
+    return `<span class="row-progress"><span class="row-progress-bar"><span class="row-progress-fill" style="width:${item.progress}%"></span></span><span class="row-progress-text">${item.progress}%</span></span>`;
+  }
+  const notes = notesOf(item);
+  if (!notes.length) return '<span class="note-ok">Готово к загрузке</span>';
+  return notes.map((note) => `<span class="note-${note.kind}">${esc(note.text)}</span>`).join('');
+}
+
+function sectionControl(item) {
+  const house = currentHouse();
+  const known = new Set([COMMON, ...(house?.sections.map((section) => section.code) ?? []), ...tree.sections]);
+  const codes = [COMMON, ...[...known].filter((code) => code !== COMMON).sort((a, b) => a.localeCompare(b, 'ru', { numeric: true }))];
+  for (const code of item.candidates) if (!known.has(code)) codes.push(code);
+  const locked = item.uploading || item.done ? ' disabled' : '';
+  const options = codes.map((code) => `<option value="${esc(code)}"${code === item.choice.section ? ' selected' : ''}>${esc(known.has(code) ? code : `${code} — новый раздел`)}</option>`);
+  options.push(`<option value="__custom__"${item.choice.section && !codes.includes(item.choice.section) ? ' selected' : ''}>Другой раздел…</option>`);
+  return `<select class="section-select" aria-label="Раздел файла ${esc(item.name)}"${locked}>${options.join('')}</select>
+    <input class="custom-section" type="text" maxlength="8" placeholder="Код раздела" value="${esc(codes.includes(item.choice.section) ? '' : item.choice.section)}" aria-label="Свой код раздела для файла ${esc(item.name)}"${codes.includes(item.choice.section) ? ' hidden' : ''}${locked}>`;
+}
+
+function renderPlan() {
+  $('plan-rows').innerHTML = plan.map((item, index) => `
+    <tr data-index="${index}" class="${notesOf(item).length && !item.done ? 'has-warning' : ''}">
+      <td><span class="file-name">${esc(item.name)}</span><span class="file-size">${fmtSize(item.size)}</span></td>
+      <td>${sectionControl(item)}</td>
+      <td><input class="version-input" type="number" min="0" max="999" step="1" value="${item.choice.version}" aria-label="Изменение файла ${esc(item.name)}"${item.uploading || item.done ? ' disabled' : ''}></td>
+      <td class="cell-meta">${esc(item.date ?? '—')}</td>
+      <td class="cell-meta">${item.sheets ?? '—'}</td>
+      <td class="cell-status">${statusHtml(item)}</td>
+      <td class="cell-trash"><button type="button" class="trash-btn" aria-label="${esc(trashLabel(item))}" title="${esc(trashLabel(item))}"${item.done ? ' disabled' : ''}>${TRASH_ICON}</button></td>
+    </tr>`).join('');
+  $('plan-scroll').hidden = !plan.length;
+  syncStartButton();
+  updateSummary();
+}
+
+// Кнопка загрузки считает файлы, которые можно отправить: не загруженные, не отправляемые сейчас, с верным разделом.
+function syncStartButton() {
+  const ready = readyItems().length;
+  $('upload-start').disabled = busy || !ready;
+  $('upload-start').textContent = ready ? `Загрузить ${ready} ${plural(ready, 'файл', 'файла', 'файлов')}` : 'Загрузить';
+}
+
+// Общая полоска загрузки: сколько файлов и байт ушло из выбранных, и сколько идёт время.
+function updateSummary() {
+  const box = $('upload-summary');
+  const stats = progressOf(plan);
+  const finished = plan.some((item) => item.done || item.cancelled || item.error);
+  box.hidden = !plan.length || (!busy && !finished);
+  renderLiveBar();
+  if (box.hidden) return;
+  const elapsed = uploadRun && (busy || finished)
+    ? ` · ${fmtElapsed((uploadRun.endedAt ?? Date.now()) - uploadRun.startedAt)}`
+    : '';
+  const parts = [
+    `${busy ? 'Загрузка' : 'Загружено'} ${stats.done} из ${stats.total}`,
+    ...(stats.failed ? [`ошибок ${stats.failed}`] : []),
+    ...(stats.cancelled ? [`отменено ${stats.cancelled}`] : []),
+    `${fmtSize(stats.loadedBytes)} из ${fmtSize(stats.totalBytes)}`,
+    `${stats.percent}%${elapsed}`,
+  ];
+  $('upload-summary-text').textContent = parts.join(' · ');
+  $('upload-summary-fill').style.width = `${stats.percent}%`;
+}
+
+const fmtElapsed = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const seconds = total % 60;
+  const minutes = Math.floor(total / 60) % 60;
+  const hours = Math.floor(total / 3600);
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+};
+
+const progressOf = (items) => {
+  const total = items.length;
+  const totalBytes = items.reduce((sum, item) => sum + (item.size || 0), 0);
+  const loadedBytes = items.reduce((sum, item) => sum + (item.done ? (item.size || 0) : (item.uploading ? (item.loaded ?? 0) : 0)), 0);
+  const done = items.filter((item) => item.done).length;
+  const failed = items.filter((item) => !item.done && !item.cancelled && item.error).length;
+  const cancelled = items.filter((item) => item.cancelled).length;
+  const percent = totalBytes ? Math.round((loadedBytes / totalBytes) * 100) : (total && done === total ? 100 : 0);
+  return { total, done, failed, cancelled, totalBytes, loadedBytes, percent };
+};
+
+// Динамический статус-бар в основном окне: прогресс и время загрузки видны и при закрытом окне загрузки.
+function renderLiveBar() {
+  const box = $('upload-live');
+  if (!uploadRun) {
+    box.hidden = true;
+    return;
+  }
+  const stats = progressOf(uploadRun.items);
+  const active = uploadRun.endedAt === null;
+  const elapsed = (uploadRun.endedAt ?? Date.now()) - uploadRun.startedAt;
+  box.hidden = false;
+  box.classList.toggle('is-done', !active && stats.failed === 0 && stats.cancelled === 0);
+  box.classList.toggle('is-error', !active && (stats.failed > 0 || stats.cancelled > 0));
+  $('upload-live-text').textContent = active
+    ? `Загрузка: ${stats.done} из ${stats.total} · ${stats.percent}%`
+    : stats.failed || stats.cancelled
+      ? `Загрузка завершена: загружено ${stats.done} из ${stats.total}${stats.failed ? ` · ошибок ${stats.failed}` : ''}${stats.cancelled ? ` · отменено ${stats.cancelled}` : ''}`
+      : `Загружено файлов: ${stats.done} из ${stats.total} · ${stats.percent}%`;
+  $('upload-live-elapsed').textContent = `Время: ${fmtElapsed(elapsed)}`;
+  $('upload-live-fill').style.width = `${stats.percent}%`;
+  $('upload-live-show').hidden = uploadDialog.open || (!active && stats.failed === 0 && stats.cancelled === 0);
+}
+
+// Пока файлы уходят на сервер, добавлять новые нельзя: очередь уже отправлена.
+function setBusy(value) {
+  busy = value;
+  $('dropzone').classList.toggle('is-busy', value);
+  $('pick-files').disabled = value;
+  $('pick-folder').disabled = value;
+  fileInput.disabled = value;
+  folderInput.disabled = value;
+  $('upload-cancel').hidden = !value;
+  $('upload-hint').textContent = value
+    ? 'Идёт загрузка. «Отменить загрузку» прервёт незавершённые файлы. «Закрыть» скроет окно — загрузка продолжится, прогресс и время видны в статус-баре на странице.'
+    : 'Кнопка «Закрыть» просто закрывает окно: уже загруженные документы остаются в «Чертежах NW». Неотправленные файлы из списка сбрасываются.';
+  renderLiveBar();
+  syncStartButton();
+}
+
+function updateRow(item) {
+  const row = $('plan-rows').querySelector(`tr[data-index="${plan.indexOf(item)}"]`);
+  if (!row) return;
+  row.classList.toggle('has-warning', notesOf(item).length > 0 && !item.done);
+  row.querySelector('.cell-status').innerHTML = statusHtml(item);
+  const trash = row.querySelector('.trash-btn');
+  trash.disabled = item.done;
+  trash.setAttribute('aria-label', trashLabel(item));
+  trash.title = trashLabel(item);
+}
+
+function showUploadError(text) {
+  $('upload-error').textContent = text;
+  $('upload-error').hidden = !text;
+}
+
+// Файлы из выбора или перетаскивания: в план попадают только PDF, остальные считаются пропущенными.
+// Новые файлы дописываются к уже выбранным; план разбирается частями, чтобы папка не превышала предел одного запроса.
+async function planSelection(fileList) {
+  if (busy) return;
+  const all = [...fileList];
+  const files = all.filter((file) => /\.pdf$/i.test(file.name));
+  const skipped = all.length - files.length;
+  if (!files.length) {
+    showUploadError(skipped ? `Пропущено файлов без .pdf: ${skipped}` : '');
+    return;
+  }
+  showUploadError(skipped ? `Пропущено файлов без .pdf: ${skipped}` : '');
+  // В заранее выбранный раздел файлы встают по порядку: каждый следующий получает свою версию.
+  let presetCount = presetSection ? plan.filter((item) => item.choice.section === presetSection && !item.done).length : 0;
+  const presetBase = presetSection ? nextVersionOf(presetSection) : 0;
+  try {
+    const items = [];
+    for (let start = 0; start < files.length; start += PLAN_CHUNK) {
+      const chunk = files.slice(start, start + PLAN_CHUNK);
+      const body = await api('/api/uploads/plan', {
+        method: 'POST',
+        body: JSON.stringify({ quarter: state.quarter, house: state.house, files: chunk.map((file) => ({ name: file.name, size: file.size })) }),
+      });
+      items.push(...body.items.map((item, index) => ({
+        ...item, file: chunk[index], touched: false, progress: 0, loaded: 0, uploading: false, done: false,
+        cancelled: false, cancelRequested: false, error: '',
+        choice: presetSection
+          ? { section: presetSection, version: presetBase + presetCount++ }
+          : { section: item.target.section, version: item.target.version },
+      })));
+    }
+    plan = [...plan, ...items];
+    renderPlan();
+  } catch (error) {
+    showUploadError(error.message);
+  }
+}
+
+function openUpload(section) {
+  if (!currentHouse()) return;
+  if (busy) {
+    uploadDialog.showModal();
+    renderLiveBar();
+    return;
+  }
+  presetSection = section;
+  plan = [];
+  uploadRun = null;
+  setBusy(false);
+  fileInput.value = '';
+  folderInput.value = '';
+  showUploadError('');
+  renderPlan();
+  $('upload-target').textContent = `${state.quarter} · дом ${state.house}${section ? ` · раздел ${section}` : ''}`;
+  uploadDialog.showModal();
+  renderLiveBar();
+}
+
+function uploadFile(item, onProgress) {
+  return new Promise((resolvePromise, reject) => {
+    const params = new URLSearchParams({
+      quarter: state.quarter, house: state.house, section: item.choice.section, version: String(item.choice.version),
+    });
+    const form = new FormData();
+    form.append('file', item.file, item.name);
+    const xhr = new XMLHttpRequest();
+    item.xhr = xhr;
+    xhr.open('POST', `/api/uploads/file?${params}`);
+    xhr.upload.addEventListener('progress', (event) => { if (event.lengthComputable) onProgress(event.loaded, event.total); });
+    xhr.addEventListener('load', () => {
+      let body = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch (error) {
+        body = null; // тело не JSON — причина отказа в коде ответа
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body?.record) resolvePromise(body.record);
+      else reject(new Error(body?.error ?? `сервер ответил ${xhr.status}`));
+    });
+    xhr.addEventListener('error', () => reject(new Error('связь с сервером прервана')));
+    xhr.addEventListener('abort', () => reject(new Error('загрузка отменена')));
+    xhr.send(form);
+  });
+}
+
+// «Отменить загрузку»: прерывает активные запросы и не отправляет оставшуюся очередь;
+// окно остаётся открытым со статусами строк, его можно закрыть кнопкой «Закрыть».
+function cancelActiveUpload() {
+  if (!busy) return;
+  cancelAllRequested = true;
+  for (const item of uploadRun?.items ?? []) {
+    if (item.done) continue;
+    if (item.uploading) {
+      item.cancelRequested = true;
+      item.xhr?.abort();
+    } else {
+      item.cancelled = true;
+      item.error = '';
+    }
+  }
+  renderPlan();
+  updateSummary();
+  renderLiveBar();
+}
+
+$('upload-open').addEventListener('click', () => openUpload(null));
+$('upload-cancel').addEventListener('click', cancelActiveUpload);
+$('upload-close').addEventListener('click', () => {
+  uploadDialog.close();
+  renderLiveBar();
+});
+uploadDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!busy) {
+    uploadDialog.close();
+    renderLiveBar();
+  }
+});
+uploadDialog.addEventListener('close', renderLiveBar);
+$('upload-live-show').addEventListener('click', () => {
+  if (!uploadDialog.open && plan.length) {
+    uploadDialog.showModal();
+    renderLiveBar();
+  }
+});
+$('pick-files').addEventListener('click', () => fileInput.click());
+$('pick-folder').addEventListener('click', () => folderInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files.length) planSelection(fileInput.files); fileInput.value = ''; });
+folderInput.addEventListener('change', () => { if (folderInput.files.length) planSelection(folderInput.files); folderInput.value = ''; });
+
+// Все файлы перетащенного: папки обходятся рекурсивно, недоступный файл пропускается.
+async function filesFromDrop(dataTransfer) {
+  const entries = [...(dataTransfer.items ?? [])].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.length) return [...(dataTransfer.files ?? [])];
+  const files = [];
+  const readEntry = (entry) => new Promise((resolvePromise, reject) => entry.file(resolvePromise, reject));
+  const readBatch = (reader) => new Promise((resolvePromise, reject) => reader.readEntries(resolvePromise, reject));
+  const walk = async (entry) => {
+    if (entry.isFile) {
+      try {
+        files.push(await readEntry(entry));
+      } catch (error) {
+        // Файл недоступен для чтения — остальные файлы папки загружаются.
+        void error;
+      }
+      return;
+    }
+    if (!entry.isDirectory) return;
+    const reader = entry.createReader();
+    for (let batch = await readBatch(reader); batch.length; batch = await readBatch(reader)) {
+      for (const child of batch) await walk(child);
+    }
+  };
+  for (const entry of entries) await walk(entry);
+  return files;
+}
+
+const dropzone = $('dropzone');
+dropzone.addEventListener('dragover', (event) => { event.preventDefault(); dropzone.classList.add('is-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-over'));
+dropzone.addEventListener('drop', async (event) => {
+  event.preventDefault();
+  dropzone.classList.remove('is-over');
+  if (!event.dataTransfer) return;
+  try {
+    const files = await filesFromDrop(event.dataTransfer);
+    if (files.length) await planSelection(files);
+  } catch (error) {
+    showUploadError(`Перетащенное не прочитано: ${error.message}`);
+  }
+});
+
+// Мусорка в строке: отменяет загрузку файла на лету или убирает его из очереди до отправки.
+$('plan-rows').addEventListener('click', (event) => {
+  const button = event.target.closest('.trash-btn');
+  if (!button) return;
+  const row = button.closest('tr');
+  const item = row ? plan[Number(row.dataset.index)] : null;
+  if (!item || item.done) return;
+  if (item.uploading) {
+    item.cancelRequested = true;
+    item.xhr?.abort();
+    return;
+  }
+  if (busy) {
+    item.cancelled = true;
+    plan = plan.filter((entry) => entry !== item);
+    renderPlan();
+    updateSummary();
+    return;
+  }
+  plan = plan.filter((entry) => entry !== item);
+  renderPlan();
+});
+
+$('plan-rows').addEventListener('change', (event) => {
+  const row = event.target.closest('tr');
+  const item = row ? plan[Number(row.dataset.index)] : null;
+  if (!item) return;
+  if (event.target.classList.contains('section-select')) {
+    const custom = row.querySelector('.custom-section');
+    if (event.target.value === '__custom__') {
+      custom.hidden = false;
+      custom.value = '';
+      custom.focus();
+      item.choice.section = '';
+    } else {
+      custom.hidden = true;
+      item.choice.section = event.target.value;
+    }
+    item.touched = true;
+  } else if (event.target.classList.contains('custom-section')) {
+    item.choice.section = event.target.value.trim().toUpperCase();
+    item.touched = true;
+  } else if (event.target.classList.contains('version-input')) {
+    const value = Number(event.target.value);
+    item.choice.version = Number.isInteger(value) && value >= 0 ? Math.min(value, 999) : 0;
+    event.target.value = item.choice.version;
+    item.touched = true;
+  } else {
+    return;
+  }
+  updateRow(item);
+  syncStartButton();
+});
+
+$('upload-start').addEventListener('click', async () => {
+  const queue = readyItems();
+  if (!queue.length || busy) return;
+  cancelAllRequested = false;
+  for (const item of queue) {
+    item.error = '';
+    item.cancelled = false;
+    item.cancelRequested = false;
+    item.progress = 0;
+    item.loaded = 0;
+  }
+  if (uploadRun?.timer) clearInterval(uploadRun.timer);
+  uploadRun = { items: queue.slice(), startedAt: Date.now(), endedAt: null, timer: null };
+  uploadRun.timer = setInterval(() => { updateSummary(); renderLiveBar(); }, 500);
+  setBusy(true);
+  showUploadError('');
+  renderPlan();
+  updateSummary();
+  renderLiveBar();
+  // Файлы уходят одновременно по несколько штук: общая полоска, статус-бар и статусы строк двигаются вместе.
+  const pending = queue.slice();
+  const worker = async () => {
+    for (;;) {
+      if (cancelAllRequested) return;
+      const item = pending.shift();
+      if (!item) return;
+      if (item.cancelled) { updateSummary(); renderLiveBar(); continue; }
+      item.uploading = true;
+      item.error = '';
+      item.cancelRequested = false;
+      updateRow(item);
+      updateSummary();
+      renderLiveBar();
+      try {
+        await uploadFile(item, (loaded, total) => {
+          if (item.cancelRequested) return;
+          item.loaded = loaded;
+          item.progress = total ? Math.round((loaded / total) * 100) : 0;
+          updateRow(item);
+          updateSummary();
+          renderLiveBar();
+        });
+        item.uploading = false;
+        item.done = true;
+        item.loaded = item.size;
+        openSections.add(item.choice.section);
+      } catch (error) {
+        item.uploading = false;
+        item.loaded = 0;
+        if (item.cancelRequested || cancelAllRequested) {
+          item.cancelled = true;
+        } else {
+          item.error = error.message;
+        }
+      }
+      updateRow(item);
+      updateSummary();
+      renderLiveBar();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
+  uploadRun.endedAt = Date.now();
+  clearInterval(uploadRun.timer);
+  uploadRun.timer = null;
+  setBusy(false);
+  try {
+    await refresh();
+  } catch (error) {
+    showUploadError(`Дерево документов не обновлено: ${error.message}`);
+  }
+  renderPlan();
+  updateSummary();
+  renderLiveBar();
+  const stats = progressOf(queue);
+  const done = queue.filter((item) => item.done);
+  if (stats.failed || stats.cancelled) {
+    const parts = [];
+    if (stats.failed) parts.push(`Не загружено файлов: ${stats.failed}. Причина указана в строке файла.`);
+    if (stats.cancelled) parts.push(`Отменено файлов: ${stats.cancelled}.`);
+    showUploadError(parts.join(' '));
+  } else {
+    if (uploadDialog.open) uploadDialog.close();
+    announce(`Загружено файлов: ${done.length} — ${done.map((item) => `${item.choice.section} ${versionLabel(item.choice.version)}`).join(', ')}`);
+  }
+});
+
+// ─── Выпадающие меню «Новый» и «Удалить» ─────────────────────────────────────
+const actionMenus = [...document.querySelectorAll('.action-menu')];
+const closeActionMenus = () => { for (const menu of actionMenus) menu.open = false; };
+for (const menu of actionMenus) {
+  menu.addEventListener('toggle', () => {
+    if (menu.open) for (const other of actionMenus) if (other !== menu) other.open = false;
+  });
+}
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.action-menu')) closeActionMenus();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeActionMenus();
+});
+
+// ─── Кварталы и дома ──────────────────────────────────────────────────────────
+const objectDialog = $('object-dialog');
+let objectKind = 'quarter';
+
+function openObject(kind) {
+  closeActionMenus();
+  objectKind = kind;
+  $('object-dialog-title').textContent = kind === 'quarter' ? 'Новый квартал' : 'Новый дом';
+  $('object-label').textContent = kind === 'quarter' ? 'Название квартала' : 'Название дома';
+  $('object-dialog-hint').textContent = kind === 'quarter' ? 'Например: Квартал 8' : `Например: 8.1 — дом квартала «${state.quarter}»`;
+  $('object-name').value = '';
+  $('object-error').hidden = true;
+  objectDialog.showModal();
+  $('object-name').focus();
+}
+
+const showObjectError = (text) => {
+  $('object-error').textContent = text;
+  $('object-error').hidden = !text;
+};
+
+$('new-quarter').addEventListener('click', () => openObject('quarter'));
+$('new-house').addEventListener('click', () => openObject('house'));
+$('object-cancel').addEventListener('click', () => objectDialog.close());
+$('object-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const name = $('object-name').value.trim();
+  if (!name) {
+    showObjectError('Введите название');
+    return;
+  }
+  $('object-create').disabled = true;
+  try {
+    const body = objectKind === 'quarter' ? { quarter: name } : { quarter: state.quarter, house: name };
+    const response = await api('/api/uploads/objects', { method: 'POST', body: JSON.stringify(body) });
+    tree = response.tree;
+    openSections.clear();
+    const createdQuarter = response.created?.quarter ?? name;
+    const createdHouse = response.created?.house ?? (objectKind === 'quarter' ? '' : name);
+    applySelection(createdQuarter, createdHouse);
+    renderAll();
+    objectDialog.close();
+    announce(objectKind === 'quarter' ? `Квартал «${createdQuarter}» создан — добавьте в него дом` : `Дом «${createdHouse}» создан`);
+  } catch (error) {
+    showObjectError(error.message);
+  } finally {
+    $('object-create').disabled = false;
+  }
+});
+
+// ─── Подтверждение удаления ───────────────────────────────────────────────────
+const confirmDialog = $('confirm-dialog');
+let confirmRun = null;
+let confirmBusy = false;
+
+const showConfirmError = (text) => {
+  $('confirm-error').textContent = text;
+  $('confirm-error').hidden = !text;
+};
+
+function closeConfirm() {
+  confirmRun = null;
+  confirmBusy = false;
+  confirmDialog.close();
+}
+
+function openConfirm({ title, message, run }) {
+  confirmRun = run;
+  confirmBusy = false;
+  $('confirm-title').textContent = title;
+  $('confirm-message').textContent = message;
+  showConfirmError('');
+  $('confirm-ok').disabled = false;
+  $('confirm-ok').textContent = 'Удалить';
+  confirmDialog.showModal();
+}
+
+$('confirm-cancel').addEventListener('click', closeConfirm);
+confirmDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!confirmBusy) closeConfirm();
+});
+$('confirm-ok').addEventListener('click', async () => {
+  if (!confirmRun || confirmBusy) return;
+  confirmBusy = true;
+  const run = confirmRun;
+  $('confirm-ok').disabled = true;
+  $('confirm-ok').textContent = 'Удаление…';
+  showConfirmError('');
+  try {
+    await run();
+    closeConfirm();
+  } catch (error) {
+    confirmBusy = false;
+    $('confirm-ok').disabled = false;
+    $('confirm-ok').textContent = 'Удалить';
+    showConfirmError(error.message || String(error));
+  }
+});
+
+function applyDeletedTree(response, quarter, house) {
+  tree = response.tree;
+  openSections.clear();
+  applySelection(quarter, house);
+  renderAll();
+}
+
+$('delete-quarter').addEventListener('click', () => {
+  closeActionMenus();
+  if (!state.quarter) return;
+  const quarter = state.quarter;
+  openConfirm({
+    title: `Удалить квартал «${quarter}»?`,
+    message: 'Все дома, документация и ТЗ квартала будут удалены из «Чертежей NW» безвозвратно.',
+    run: async () => {
+      const response = await api(`/api/uploads/objects?${new URLSearchParams({ quarter })}`, { method: 'DELETE' });
+      applyDeletedTree(response, '', '');
+      announce(`Квартал «${quarter}» удалён`);
+    },
+  });
+});
+
+$('delete-house').addEventListener('click', () => {
+  closeActionMenus();
+  if (!state.quarter || !state.house) return;
+  const quarter = state.quarter;
+  const house = state.house;
+  openConfirm({
+    title: `Удалить дом «${house}»?`,
+    message: 'Все документы и ТЗ дома будут удалены из «Чертежей NW» безвозвратно.',
+    run: async () => {
+      const params = new URLSearchParams({ quarter, house });
+      const response = await api(`/api/uploads/objects?${params}`, { method: 'DELETE' });
+      applyDeletedTree(response, quarter, '');
+      announce(`Дом «${house}» удалён`);
+    },
+  });
+});
+
+// ─── Техническое задание ──────────────────────────────────────────────────────
+const tzDialog = $('tz-dialog');
+const tzFile = $('tz-file');
+let tzRequest = null;
+
+function openTzUpload() {
+  tzFile.value = '';
+  $('tz-error').hidden = true;
+  $('tz-progress').hidden = true;
+  $('tz-start').disabled = true;
+  $('tz-target').textContent = `Следующая версия: ревизия №${(tree.tz.versions.at(-1)?.n ?? 0) + 1}`;
+  tzDialog.showModal();
+}
+
+tzFile.addEventListener('change', () => {
+  const file = tzFile.files[0];
+  $('tz-error').hidden = true;
+  $('tz-start').disabled = !file || !/\.pdf$/i.test(file.name);
+  if (file && !/\.pdf$/i.test(file.name)) {
+    $('tz-error').textContent = `«${file.name}» — не PDF. Выберите файл в формате PDF.`;
+    $('tz-error').hidden = false;
+  }
+});
+
+$('tz-upload').addEventListener('click', openTzUpload);
+$('tz-cancel').addEventListener('click', () => { tzRequest?.abort(); tzDialog.close(); });
+tzDialog.addEventListener('cancel', (event) => { event.preventDefault(); tzRequest?.abort(); tzDialog.close(); });
+$('tz-start').addEventListener('click', () => {
+  const file = tzFile.files[0];
+  if (!file) return;
+  $('tz-start').disabled = true;
+  $('tz-progress').hidden = false;
+  const fill = $('tz-progress-fill');
+  const label = $('tz-progress-label');
+  const xhr = new XMLHttpRequest();
+  tzRequest = xhr;
+  const form = new FormData();
+  form.append('file', file, file.name);
+  xhr.open('POST', '/api/uploads/tz');
+  xhr.upload.addEventListener('progress', (event) => {
+    if (!event.lengthComputable) return;
+    const percent = Math.round((event.loaded / event.total) * 100);
+    fill.style.width = `${percent}%`;
+    label.textContent = `${percent}%`;
+  });
+  xhr.addEventListener('load', async () => {
+    let body = null;
+    try {
+      body = JSON.parse(xhr.responseText);
+    } catch (error) {
+      body = null; // тело не JSON — причина отказа в коде ответа
+    }
+    if (xhr.status < 200 || xhr.status >= 300 || !body?.record) {
+      $('tz-error').textContent = body?.error ?? `сервер ответил ${xhr.status}`;
+      $('tz-error').hidden = false;
+      $('tz-start').disabled = false;
+      return;
+    }
+    try {
+      await refresh();
+    } catch (error) {
+      $('tz-error').textContent = `Дерево документов не обновлено: ${error.message}`;
+      $('tz-error').hidden = false;
+      return;
+    }
+    state.tz = body.record.n;
+    renderTz();
+    tzDialog.close();
+    announce(`Загружена ревизия ТЗ №${body.record.n}`);
+  });
+  xhr.addEventListener('error', () => {
+    $('tz-error').textContent = 'Связь с сервером прервана — файл не загружен';
+    $('tz-error').hidden = false;
+    $('tz-start').disabled = false;
+  });
+  xhr.send(form);
+});
+
 $('tz-chips').addEventListener('click', (event) => {
   const chip = event.target.closest('.chip');
   if (!chip) return;
-  selectedTz = Number(chip.dataset.n);
+  state.tz = Number(chip.dataset.n);
   renderTz();
 });
+
+// ─── Выбор объекта и разделов ─────────────────────────────────────────────────
+$('quarter-select').addEventListener('change', (event) => {
+  openSections.clear();
+  applySelection(event.target.value, '');
+  renderAll();
+});
+$('house-select').addEventListener('change', (event) => {
+  openSections.clear();
+  applySelection(state.quarter, event.target.value);
+  renderAll();
+});
 $('sections').addEventListener('click', (event) => {
+  const deleteBtn = event.target.closest('.version-delete');
+  if (deleteBtn) {
+    const documentId = deleteBtn.dataset.documentId;
+    const file = deleteBtn.dataset.file;
+    const quarter = state.quarter;
+    const house = state.house;
+    openConfirm({
+      title: `Удалить документ «${file}»?`,
+      message: 'PDF и извлечённые данные будут удалены из «Чертежей NW» безвозвратно.',
+      run: async () => {
+        const response = await api(`/api/uploads/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' });
+        applyDeletedTree(response, quarter, house);
+        announce(`Документ «${file}» удалён`);
+      },
+    });
+    return;
+  }
   const uploadBtn = event.target.closest('.section-upload');
   if (uploadBtn) {
-    openUpload({ kind: 'section', code: uploadBtn.dataset.code });
+    openUpload(uploadBtn.dataset.code);
+    return;
+  }
+  const action = event.target.closest('[data-action]');
+  if (action) {
+    if (action.dataset.action === 'upload') openUpload(null);
+    if (action.dataset.action === 'new-house') openObject('house');
     return;
   }
   const toggle = event.target.closest('.section-toggle');
   if (toggle) {
-    const body = toggle.closest('.section').querySelector('.section-body');
+    const section = toggle.closest('.section');
+    const body = section.querySelector('.section-body');
     const expanded = toggle.getAttribute('aria-expanded') === 'true';
     toggle.setAttribute('aria-expanded', String(!expanded));
     body.hidden = expanded;
+    if (expanded) openSections.delete(section.dataset.code); else openSections.add(section.dataset.code);
   }
 });
 
-renderTz();
-renderSections();
+// Возврат на вкладку показывает изменения, сделанные в «Чертежах NW» или другом окне.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && live) refresh().catch(() => {});
+});
+
+(async () => {
+  const wanted = new URLSearchParams(location.search);
+  if (live) {
+    try {
+      const body = await api('/api/uploads');
+      tree = body.tree;
+    } catch (error) {
+      serverError = `Сервер демо не отвечает: ${error.message}. Показаны документы сборки.`;
+    }
+  }
+  applySelection(wanted.get('quarter') ?? '', wanted.get('house') ?? '');
+  state.tz = tree.tz.versions.at(-1)?.n ?? 0;
+  renderAll();
+})();
 </script>
 </body>
 </html>

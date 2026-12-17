@@ -9,6 +9,10 @@
 // /api/nw/attachment отдаёт файл вложения из хранилища вложений сайта — его показывает разметка ответа агента.
 // /api/nw/analyses отдаёт сохранённые ответы завершённых проверок: страница возвращает их в карточку после перезагрузки.
 // /api/agent-settings хранит выбранного агента проверки в data/agent-settings.json.
+// /api/uploads обслуживает страницу «Загрузка документов»: дерево «квартал → дом → раздел → файлы», план загрузки
+// по именам файлов, создание кварталов и домов, приём файлов и ревизий ТЗ — всё через «Чертежи NW» (drawing5),
+// то же хранилище, что у окна «Чертежи» сайта NW и Telegram-бота; /api/documents отдаёт файлы NW_documents_raw.
+// /api/uploads/materials отдаёт комплекты дома для строки «Материалы» задания проверки на сайте NW.
 // Перезапуск демо — POST /api/restart: сервер пишет файл перезапуска и завершается; надзорник supervise.mjs по файлу
 // пересобирает страницу, перезапускает туннель tz-control2 и поднимает сервер снова.
 // Запросы маршрутов принимаются под именем хоста петли или публичного хоста и с тем же origin.
@@ -25,8 +29,14 @@ import { extname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { LIMITS, TASKS_PATH, readTasks, typicalTask, withCommon, withTask, writeTasks } from './agent-tasks.mjs';
+import { CUSTOM_CHECKS_PATH, addCustomCheck, isCustomCheckId, readCustomChecks, updateCustomCheck, writeCustomChecks } from './custom-checks.mjs';
+import { createDrawing5, Drawing5Error } from './drawing5.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
 import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer, updateStructuredResult } from './structured-update.mjs';
+import {
+  drawing5Tree, findHouse, isSafeDocumentPath, isSafeSegment, isSectionName, materialsOf,
+  normalizeHouseName, normalizeQuarterName, drawingHouseName, planFiles, sameName,
+} from './uploads.mjs';
 
 const PORT = Number(process.env.PORT ?? 8766);
 const DEMO = resolve(ROOT, 'tz-demo');
@@ -39,6 +49,15 @@ const CANCEL_API = `${JOBS_API}/cancel`;
 const SETTINGS_API = '/api/agent-settings';
 const RESTART_API = '/api/restart';
 const PAGE_STATE_API = '/api/page-state';
+const UPLOADS_API = '/api/uploads';
+const DOCUMENTS_API = '/api/documents';
+const CUSTOM_API = '/api/custom-checks';
+// Локальный каталог документов NW_documents_raw (только чтение файлов маршрутом /api/documents);
+// кварталы, дома и документы страницы загрузки живут в drawing5 («Чертежи NW»).
+const UPLOADS_ROOT = resolve(ROOT, 'NW_documents_raw');
+// Предел одного загружаемого файла (как у роутов плагина drawing5) и число файлов в одном плане загрузки.
+const UPLOAD_LIMIT = 200 * 1024 * 1024;
+const PLAN_LIMIT = 200;
 // Задания агента: предел одновременных прогонов на сайте (TZ_DEMO_JOB_SLOTS), пауза опроса, срок ожидания
 // ответа и размер списка заданий — старые завершённые уходят, когда их становится больше.
 const JOB_SLOTS = Math.max(1, Number.parseInt(process.env.TZ_DEMO_JOB_SLOTS ?? '', 10) || 2);
@@ -206,6 +225,57 @@ async function agentTasks(req, res, pathname, tasksPath, records) {
       if (method !== 'PUT') throw unsupported();
       const id = pathname.slice(API.length + 1);
       sendJson(res, 200, await save(req, tasksPath, recordsOf(records), (text, task, list) => withTask(text, { id, title: recordOf(id, list).short, task })));
+    }
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
+// Сохранение кастомной проверки: тело — JSON { title, task, version }; версия сверяется с прочитанной страницей,
+// новая запись (id === null) или замена существующей собирается из текста хранилища и пишется на диск.
+// Ответ — новый снимок хранилища. Ошибки чтения и разбора хранилища приходят не как Reply: маршрут отвечает на них 500.
+async function saveCustom(req, customChecksPath, id = null) {
+  const body = await readJsonBody(req);
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями title, task и version');
+  for (const field of ['title', 'task', 'version']) if (typeof body[field] !== 'string' || !body[field].trim()) throw new Reply(400, `поле «${field}» должно быть непустой строкой`);
+  const current = readCustomChecks(customChecksPath);
+  if (current.version !== body.version) throw new Reply(409, 'файл кастомных проверок изменён — перезагрузите список');
+  if (id !== null && !current.checks.some((check) => check.id === id)) throw new Reply(404, `кастомной проверки ${id} нет`);
+  let text;
+  try {
+    text = id === null
+      ? addCustomCheck(current.text, body)
+      : updateCustomCheck(current.text, { ...body, id });
+  } catch (error) {
+    throw new Reply(400, error.message);
+  }
+  writeCustomChecks(customChecksPath, text);
+  const snapshot = readCustomChecks(customChecksPath);
+  return { version: snapshot.version, checks: snapshot.checks };
+}
+
+// Маршруты кастомных проверок: GET /api/custom-checks — снимок хранилища, POST — новая проверка,
+// PUT /api/custom-checks/<id> — замена названия и задачи. Возвращает true, если путь относится к ним;
+// иначе путь обрабатывается дальше.
+async function customChecksRoutes(req, res, pathname, customChecksPath) {
+  if (pathname !== CUSTOM_API && !pathname.startsWith(`${CUSTOM_API}/`)) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    const unsupported = () => new Reply(405, `метод ${method} не поддерживается`);
+    if (pathname === CUSTOM_API) {
+      if (method === 'GET') {
+        const current = readCustomChecks(customChecksPath);
+        sendJson(res, 200, { version: current.version, checks: current.checks });
+      } else if (method === 'POST') {
+        sendJson(res, 201, await saveCustom(req, customChecksPath));
+      } else {
+        throw unsupported();
+      }
+    } else {
+      if (method !== 'PUT') throw unsupported();
+      sendJson(res, 200, await saveCustom(req, customChecksPath, pathname.slice(CUSTOM_API.length + 1)));
     }
   } catch (error) {
     sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
@@ -594,8 +664,289 @@ async function pageStateRoute(req, res, pathname, { pages, lastAnalysisPath }) {
   return true;
 }
 
+const segmentParam = (params, name) => {
+  const value = params.get(name);
+  if (!isSafeSegment(value)) throw new Reply(400, `поле «${name}» — имя до 64 знаков без / \\ : * ? " < > | и точек по краям`);
+  return value;
+};
+const intParam = (params, name, min) => {
+  const value = Number(params.get(name));
+  if (!Number.isInteger(value) || value < min || value > 9999) throw new Reply(400, `поле «${name}» — целое число от ${min} до 9999`);
+  return value;
+};
+
+// Дерево страницы загрузки из drawing5: все кварталы, дома и разделы «Чертежей NW» и документы ТЗ компании.
+async function uploadsTreeFromDrawing5(drawing5) {
+  const [developments, tzDocs] = await Promise.all([drawing5.listDevelopments(), drawing5.listTzDocuments()]);
+  const quarters = await Promise.all(developments.map(async (development) => {
+    const houses = await drawing5.listHouses(development.development_id);
+    const withSections = await Promise.all(houses.map(async (house) => ({
+      house_id: house.house_id, name: house.name, sections: await drawing5.listSections(house.house_id),
+    })));
+    return { development_id: development.development_id, name: development.name, houses: withSections };
+  }));
+  return drawing5Tree({ quarters, tzDocs });
+}
+
+// Ответ плагина/сайта NW: ошибка сохраняет его статус и текст, успешный ответ возвращается вызывающему.
+const drawing5Reply = (result, what) => {
+  if (result.status >= 200 && result.status < 300) return result;
+  const message = typeof result.payload?.error === 'string'
+    ? result.payload.error
+    : typeof result.payload === 'string' && result.payload.trim()
+      ? result.payload.trim().slice(0, 300)
+      : `сайт NW ответил ${result.status}`;
+  const status = result.status >= 400 && result.status < 600 ? result.status : 502;
+  throw new Reply(status, `Чертежи NW: ${what} — ${message}`);
+};
+
+// Дом в drawing5 по именам квартала и дома: только кварталы и дома, без разделов — для загрузки файла.
+async function findDrawing5House(drawing5, quarterName, houseName) {
+  const developments = await drawing5.listDevelopments();
+  const development = developments.find((item) => sameName(item.name, quarterName));
+  if (!development) return null;
+  const houses = await drawing5.listHouses(development.development_id);
+  const house = houses.find((item) => sameName(normalizeHouseName(item.name) || item.name, houseName));
+  if (!house) return null;
+  return {
+    quarter: development.name,
+    house: normalizeHouseName(house.name) || house.name,
+    developmentId: development.development_id,
+    houseId: house.house_id,
+  };
+}
+
+// Загрузка файла в раздел дома: POST /api/uploads/file?quarter=&house=&section=&version=, тело — multipart с полем file.
+async function uploadFileRoute(req, res, search, drawing5) {
+  const params = new URLSearchParams(search);
+  const quarter = segmentParam(params, 'quarter');
+  const house = segmentParam(params, 'house');
+  const section = params.get('section') ?? '';
+  if (!isSectionName(section)) throw new Reply(400, 'поле «section» — название раздела до 64 знаков (буквы, цифры, пробелы)');
+  const version = intParam(params, 'version', 0);
+  if (!/^multipart\/form-data\b/i.test(req.headers['content-type'] ?? '')) {
+    throw new Reply(400, 'ожидается multipart/form-data с файлом в поле file');
+  }
+  if (Number(req.headers['content-length'] ?? 0) > UPLOAD_LIMIT) {
+    throw new Reply(413, `файл больше ${Math.round(UPLOAD_LIMIT / 1048576)} МБ`);
+  }
+  const target = await findDrawing5House(drawing5, quarter, house);
+  if (!target) throw new Reply(404, `нет дома «${house}» в квартале «${quarter}»`);
+  const result = await drawing5.uploadPdf(req, {
+    developmentId: target.developmentId,
+    houseId: target.houseId,
+    section,
+    ...(version > 0 ? { version: `изм. ${version}` } : {}),
+  });
+  drawing5Reply(result, 'загрузка PDF');
+  sendJson(res, 201, { record: result.payload });
+}
+
+// Загрузка ревизии ТЗ: POST /api/uploads/tz, тело — multipart с полем file; документ уходит в ТЗ drawing5.
+async function uploadTzRoute(req, res, drawing5) {
+  if (!/^multipart\/form-data\b/i.test(req.headers['content-type'] ?? '')) {
+    throw new Reply(400, 'ожидается multipart/form-data с файлом в поле file');
+  }
+  if (Number(req.headers['content-length'] ?? 0) > UPLOAD_LIMIT) {
+    throw new Reply(413, `файл больше ${Math.round(UPLOAD_LIMIT / 1048576)} МБ`);
+  }
+  const result = await drawing5.uploadTz(req, { level: 'company', category: 'tz' });
+  drawing5Reply(result, 'загрузка ТЗ');
+  const tree = await uploadsTreeFromDrawing5(drawing5);
+  const latest = tree.tz.versions.at(-1);
+  sendJson(res, 201, { record: { n: latest?.n ?? 1, ...result.payload } });
+}
+
+// Создание квартала или дома: POST /api/uploads/objects { quarter, house? } → drawing5.
+async function createObjectRoute(req, res, drawing5) {
+  const body = await readJsonBody(req);
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями quarter и house');
+  if (typeof body.quarter !== 'string') throw new Reply(400, 'поле «quarter» должно быть строкой');
+  const quarter = normalizeQuarterName(body.quarter);
+  if (!isSafeSegment(quarter)) throw new Reply(400, 'поле «quarter» — имя квартала до 64 знаков без / \\ : * ? " < > | и точек по краям');
+  const tree = await uploadsTreeFromDrawing5(drawing5);
+  const existing = tree.quarters.find((item) => sameName(item.name, quarter));
+  let created;
+  if (body.house === undefined || body.house === null) {
+    if (existing) throw new Reply(409, `квартал «${quarter}» уже есть`);
+    await drawing5.createDevelopment(quarter);
+    created = { quarter };
+  } else {
+    if (typeof body.house !== 'string') throw new Reply(400, 'поле «house» должно быть строкой');
+    const house = normalizeHouseName(body.house);
+    if (!isSafeSegment(house)) throw new Reply(400, 'поле «house» — имя дома до 64 знаков без / \\ : * ? " < > | и точек по краям');
+    if (!existing) throw new Reply(404, `квартала «${quarter}» нет — сначала создайте квартал`);
+    const elsewhere = tree.quarters.find((item) => item.houses.some((item2) => sameName(item2.name, house)));
+    if (elsewhere) throw new Reply(409, `дом «${house}» уже есть в квартале «${elsewhere.name}»`);
+    await drawing5.createHouse(existing.developmentId, drawingHouseName(house));
+    created = { quarter: existing.name, house };
+  }
+  sendJson(res, 201, { tree: await uploadsTreeFromDrawing5(drawing5), created });
+}
+
+// Кварталы и дома drawing5 для выбора объекта в шапке «Структурированного ТЗ»: без разделов и файлов.
+async function housesTreeFromDrawing5(drawing5) {
+  const developments = await drawing5.listDevelopments();
+  const quarters = await Promise.all(developments.map(async (development) => {
+    const name = String(development.name ?? '').trim();
+    const houses = await drawing5.listHouses(development.development_id);
+    return {
+      name,
+      short: /^Квартал\s+(.+)$/i.exec(name)?.[1] ?? name,
+      houses: houses.map((house) => normalizeHouseName(house.name) || String(house.name ?? '').trim())
+        .filter(Boolean).sort((a, b) => a.localeCompare(b, 'ru', { numeric: true })),
+    };
+  }));
+  return quarters.filter((quarter) => quarter.name && quarter.houses.length)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }));
+}
+
+// Квартал drawing5 по имени: только список кварталов, без разделов — для удаления.
+async function findDrawing5Development(drawing5, quarterName) {
+  const developments = await drawing5.listDevelopments();
+  const development = developments.find((item) => sameName(item.name, quarterName));
+  return development ? { developmentId: development.development_id, name: development.name } : null;
+}
+
+// Удаление документа комплекта: DELETE /api/uploads/documents/<documentId> → drawing5.
+async function deleteDocumentRoute(req, res, pathname, drawing5) {
+  const id = pathname.slice(`${UPLOADS_API}/documents/`.length);
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Reply(400, 'идентификатор документа не распознан');
+  await drawing5.deleteDocument(id);
+  sendJson(res, 200, { deleted: true, document_id: id, tree: await uploadsTreeFromDrawing5(drawing5) });
+}
+
+// Удаление квартала или дома: DELETE /api/uploads/objects?quarter=&house= → drawing5.
+async function deleteObjectRoute(req, res, search, drawing5) {
+  const params = new URLSearchParams(search);
+  const quarter = segmentParam(params, 'quarter');
+  const houseRaw = params.get('house');
+  if (houseRaw === null || houseRaw === '') {
+    const development = await findDrawing5Development(drawing5, quarter);
+    if (!development) throw new Reply(404, `квартала «${quarter}» нет`);
+    await drawing5.deleteDevelopment(development.developmentId);
+    sendJson(res, 200, {
+      deleted: true, kind: 'quarter', quarter: development.name,
+      tree: await uploadsTreeFromDrawing5(drawing5),
+    });
+    return;
+  }
+  if (!isSafeSegment(houseRaw)) throw new Reply(400, 'поле «house» — имя дома до 64 знаков без / \\ : * ? " < > | и точек по краям');
+  const house = normalizeHouseName(houseRaw);
+  const target = await findDrawing5House(drawing5, quarter, house);
+  if (!target) throw new Reply(404, `нет дома «${house}» в квартале «${quarter}»`);
+  await drawing5.deleteHouse(target.developmentId, target.houseId);
+  sendJson(res, 200, {
+    deleted: true, kind: 'house', quarter: target.quarter, house: target.house,
+    tree: await uploadsTreeFromDrawing5(drawing5),
+  });
+}
+
+// План загрузки: POST /api/uploads/plan { quarter, house, files: [{ name, size }] }.
+async function planRoute(req, res, drawing5) {
+  const body = await readJsonBody(req);
+  if (typeof body !== 'object' || body === null || Array.isArray(body) || !Array.isArray(body.files)
+    || !body.files.length || body.files.length > PLAN_LIMIT) {
+    throw new Reply(400, `ожидается JSON с полями quarter, house и files — от 1 до ${PLAN_LIMIT} файлов`);
+  }
+  const files = body.files.map((file, index) => {
+    if (typeof file?.name !== 'string' || !file.name || !Number.isFinite(file?.size)) throw new Reply(400, `files[${index}]: нужны name и size`);
+    return { name: file.name, size: file.size };
+  });
+  const quarter = typeof body.quarter === 'string' ? body.quarter : '';
+  const house = typeof body.house === 'string' ? body.house : '';
+  const tree = await uploadsTreeFromDrawing5(drawing5);
+  if (!findHouse(tree, quarter, house)) throw new Reply(404, `нет дома «${house}» в квартале «${quarter}»`);
+  sendJson(res, 200, { items: planFiles(tree, quarter, house, files) });
+}
+
+// Маршруты страницы «Загрузка документов». Возвращает true, если путь относится к ним.
+async function uploadsRoutes(req, res, pathname, search, drawing5) {
+  if (pathname !== UPLOADS_API && !pathname.startsWith(`${UPLOADS_API}/`)) return false;
+  try {
+    assertSameHost(req);
+    const method = req.method ?? 'GET';
+    const unsupported = () => new Reply(405, `метод ${method} не поддерживается`);
+    if (pathname === UPLOADS_API) {
+      if (method !== 'GET') throw unsupported();
+      sendJson(res, 200, { tree: await uploadsTreeFromDrawing5(drawing5) });
+    } else if (pathname === `${UPLOADS_API}/materials`) {
+      if (method !== 'GET') throw unsupported();
+      const params = new URLSearchParams(search);
+      const quarter = params.get('quarter') ?? '';
+      const house = params.get('house') ?? '';
+      const tree = await uploadsTreeFromDrawing5(drawing5);
+      if (!findHouse(tree, quarter, house)) throw new Reply(404, `нет дома «${house}» в квартале «${quarter}»`);
+      sendJson(res, 200, { materials: materialsOf(tree, quarter, house) });
+    } else if (pathname === `${UPLOADS_API}/houses`) {
+      if (method !== 'GET') throw unsupported();
+      sendJson(res, 200, { quarters: await housesTreeFromDrawing5(drawing5) });
+    } else if (pathname === `${UPLOADS_API}/plan`) {
+      if (method !== 'POST') throw unsupported();
+      await planRoute(req, res, drawing5);
+    } else if (pathname.startsWith(`${UPLOADS_API}/documents/`)) {
+      if (method !== 'DELETE') throw unsupported();
+      await deleteDocumentRoute(req, res, pathname, drawing5);
+    } else if (pathname === `${UPLOADS_API}/objects`) {
+      if (method === 'DELETE') await deleteObjectRoute(req, res, search, drawing5);
+      else if (method === 'POST') await createObjectRoute(req, res, drawing5);
+      else throw unsupported();
+    } else if (pathname === `${UPLOADS_API}/file`) {
+      if (method !== 'POST') throw unsupported();
+      await uploadFileRoute(req, res, search, drawing5);
+    } else if (pathname === `${UPLOADS_API}/tz`) {
+      if (method !== 'POST') throw unsupported();
+      await uploadTzRoute(req, res, drawing5);
+    } else {
+      throw new Reply(404, 'неизвестный маршрут загрузок');
+    }
+  } catch (error) {
+    // Тело отклонённого запроса дочитывается: ответ доходит до страницы, а соединение остаётся пригодным.
+    req.resume();
+    const status = error instanceof Reply ? error.status
+      : error instanceof Drawing5Error ? (error.status >= 400 && error.status < 500 ? error.status : 502)
+        : 500;
+    sendJson(res, status, { error: error.message });
+  }
+  return true;
+}
+
+// Файлы NW_documents_raw: GET /api/documents/<путь внутри каталога>. Путь разбирается по сегментам и не выходит за корень.
+async function documentsRoute(req, res, pathname, { root }) {
+  if (!pathname.startsWith(`${DOCUMENTS_API}/`)) return false;
+  try {
+    assertSameHost(req);
+    if ((req.method ?? 'GET') !== 'GET') throw new Reply(405, `метод ${req.method} не поддерживается`);
+    const documentPath = pathname.slice(DOCUMENTS_API.length + 1);
+    if (!isSafeDocumentPath(documentPath)) throw new Reply(400, 'путь документа не распознан');
+    const file = resolve(root, ...documentPath.split('/'));
+    if (!file.startsWith(root + sep)) throw new Reply(400, 'путь документа выходит за пределы NW_documents_raw');
+    let info;
+    try {
+      info = await stat(file);
+    } catch {
+      throw new Reply(404, 'файл не найден');
+    }
+    if (!info.isFile()) throw new Reply(404, 'файл не найден');
+    const name = documentPath.split('/').at(-1);
+    res.writeHead(200, {
+      'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+      'content-length': info.size,
+      'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'cache-control': 'no-store',
+    });
+    const stream = createReadStream(file);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
+  } catch (error) {
+    sendJson(res, error instanceof Reply ? error.status : 500, { error: error.message });
+  }
+  return true;
+}
+
 // Сервер предпросмотра: замок публичного доступа, задачи агента, задания проверки и настройка агента
-// по своим путям, прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
+// по своим путям, загрузки документов по /api/uploads… и файлы NW_documents_raw по /api/documents…,
+// прокси сайта NW по /api/nw…, остальные пути — файлы папки tz-demo.
 export function createDemoServer({
   tasksPath = TASKS_PATH,
   records = null,
@@ -605,6 +956,8 @@ export function createDemoServer({
   lastAnalysisPath = LAST_ANALYSIS_PATH,
   analysesPath = ANALYSES_PATH,
   structuredResultsPath = null,
+  customChecksPath = CUSTOM_CHECKS_PATH,
+  drawing5 = createDrawing5({ baseUrl: new URL('/plugins/drawing5/api', nwUrl).href }),
   onRestart = scheduleRestartExit,
   password = PUBLIC_PASSWORD,
   jobSlots = JOB_SLOTS,
@@ -700,7 +1053,8 @@ export function createDemoServer({
 
   // Терминальная фаза задания: время завершения, освобождение слота, чистка списка и насос очереди.
   // Успешный анализ обновляет результат записи в reviewed-результатах текущей ревизии, затем сохраняется
-  // ответ для страницы «Итоги»: пересборка встраивает и новый результат, и дату анализа.
+  // ответ для страницы «Итоги»: пересборка встраивает и новый результат, и дату анализа. Кастомное задание
+  // файлов реестра не касается: его ответ странице достаётся сырым, без разбора итог-блока и без записи на диск.
   function finishJob(job, phase, fields = {}) {
     Object.assign(job, fields);
     job.phase = phase;
@@ -710,7 +1064,7 @@ export function createDemoServer({
       if (jobs.size <= jobHistory) break;
       if (jobEntry.doneAt) jobs.delete(id);
     }
-    if (phase === 'done') {
+    if (phase === 'done' && !job.custom) {
       // Итог-блок разбирается всегда: технический блок не должен попасть в текст ответа на странице.
       // Агент не всегда присылает блок — тогда поля собираются из ответа, а статус говорит об этом.
       let parsed = null;
@@ -784,10 +1138,14 @@ export function createDemoServer({
     let response;
     try {
       // Имя агента плагин берёт из каталога сайта сам; валидацию агента выполняет плагин, демо его сообщение передаёт.
-      // Требование к итог-блоку дописывается к заданию: ответ должен заканчиваться разбираемым результатом записи.
+      // Требование к итог-блоку дописывается к заданию реестровой записи: ответ должен заканчиваться разбираемым
+      // результатом записи. Кастомное задание уходит на сайт ровно в том виде, в каком его прислала страница.
       response = await fetchNw(nwUrl, '/plugins/checks/api/start', {
         method: 'POST',
-        body: JSON.stringify({ agents: [{ id: job.agentId }], task: `${job.task}\n\n${RESULT_INSTRUCTION}`, quarter: job.quarter, house: job.house }),
+        body: JSON.stringify({
+          agents: [{ id: job.agentId }], task: job.custom ? job.task : `${job.task}\n\n${RESULT_INSTRUCTION}`,
+          quarter: job.quarter, house: job.house,
+        }),
       });
     } catch (error) {
       finishJob(job, 'failed', { error: error.message });
@@ -838,7 +1196,7 @@ export function createDemoServer({
   }
 
   // Маршруты заданий агента: создание, список и отмена ждущих. Возвращает true, если путь относится к ним.
-  async function jobRoutes(req, res, pathname, recordsList) {
+  async function jobRoutes(req, res, pathname, recordsList, customChecksPath) {
     if (pathname !== JOBS_API && pathname !== CANCEL_API) return false;
     try {
       assertSameHost(req);
@@ -869,8 +1227,8 @@ export function createDemoServer({
       } else if (method === 'POST') {
         const body = await readJsonBody(req);
         if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Reply(400, 'ожидается JSON с полями recordId, agentId, task, quarter, house');
-        // recordId проверяется по реестру — задание ссылается на живую запись; остальные поля — непустые
-        // строки, агента против каталога сайта проверяет плагин.
+        // recordId — либо запись текущего реестра, либо сохранённая кастомная проверка; остальные поля —
+        // непустые строки, агента против каталога сайта проверяет плагин.
         const field = (name, limit) => {
           if (typeof body[name] !== 'string' || body[name].trim() === '' || body[name].length > limit) {
             throw new Reply(400, `поле «${name}» — непустая строка до ${limit} знаков`);
@@ -878,12 +1236,19 @@ export function createDemoServer({
           return body[name];
         };
         const recordId = field('recordId', 64);
-        recordOf(recordId, recordsOf(recordsList));
+        const custom = isCustomCheckId(recordId);
+        if (custom) {
+          if (!readCustomChecks(customChecksPath).checks.some((check) => check.id === recordId)) {
+            throw new Reply(404, `кастомной проверки ${recordId} нет`);
+          }
+        } else {
+          recordOf(recordId, recordsOf(recordsList));
+        }
         for (const job of jobs.values()) {
           if (job.recordId === recordId && JOB_ACTIVE_PHASES.has(job.phase)) throw new Reply(409, `запись ${recordId} уже проверяется — дождитесь ответа`);
         }
         const job = {
-          id: `job-${jobSeq += 1}`, recordId, agentId: field('agentId', 128), agentName: '',
+          id: `job-${jobSeq += 1}`, recordId, custom, agentId: field('agentId', 128), agentName: '',
           task: field('task', 8192), quarter: field('quarter', 128), house: field('house', 128),
           phase: 'queued', runId: '', answer: '', reportPath: '', reportName: '', error: '',
           recordUpdated: false, updateNote: '', at: Date.now(), startedAt: 0, doneAt: 0,
@@ -914,8 +1279,11 @@ export function createDemoServer({
     }
     if (await gate(req, res, pathname)) return;
     if (await agentTasks(req, res, pathname, tasksPath, records)) return;
+    if (await uploadsRoutes(req, res, pathname, search, drawing5)) return;
+    if (await documentsRoute(req, res, pathname, { root: UPLOADS_ROOT })) return;
     if (await attachmentRoute(req, res, pathname, search)) return;
-    if (await jobRoutes(req, res, pathname, records)) return;
+    if (await customChecksRoutes(req, res, pathname, customChecksPath)) return;
+    if (await jobRoutes(req, res, pathname, records, customChecksPath)) return;
     if (await nwRoutes(req, res, pathname, search, nwUrl, analysesPath)) return;
     if (await agentSettings(req, res, pathname, settingsPath)) return;
     if (await pageStateRoute(req, res, pathname, { pages: [INDEX, REPORTS_PAGE], lastAnalysisPath })) return;

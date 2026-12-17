@@ -12,7 +12,7 @@ import { DOMAINS, loadManifest, loadRevision, ROOT } from './lib.mjs';
 import { loadStructuredResults } from './structured-results.mjs';
 import { structuredHtml } from './structured.mjs';
 import { recordCheckPdfs, reportOutputFiles, reportsHtml, visibleRuns } from './reports.mjs';
-import { uploadsHtml, uploadsSeed } from './uploads.mjs';
+import { UPLOADS_REGISTRY, uploadsHtml, uploadsSeed } from './uploads.mjs';
 
 const DEMO = resolve(ROOT, 'tz-demo');
 const TEMPLATE = resolve(DEMO, 'src', 'index.html');
@@ -424,7 +424,10 @@ try {
     id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
   }));
   reportsDocument = reportsHtml(readFileSync(REPORTS_TEMPLATE, 'utf8'), reportInputs, { registry, configuredIds, buildings });
-  uploadsSeedData = uploadsSeed({ manifest, drawingsDir: resolve(RAW_DOCS, 'drawings'), tzDir: resolve(RAW_DOCS, 'TZ') });
+  uploadsSeedData = uploadsSeed({
+    manifest, buildings, drawingsDir: resolve(RAW_DOCS, 'drawings'), tzDir: resolve(RAW_DOCS, 'TZ'),
+    registryPath: resolve(RAW_DOCS, UPLOADS_REGISTRY),
+  });
   uploadsDocument = uploadsHtml(readFileSync(UPLOADS_TEMPLATE, 'utf8'), uploadsSeedData);
 } catch (error) {
   fail(error.message);
@@ -490,5 +493,9 @@ const reportReady = reportFiles.filter(({ input, name }) => Object.hasOwn(input.
 const reportChecks = reportInputs.reduce((sum, input) => sum + input.data.checks.length, 0);
 const reportChecksReady = reportInputs.reduce((sum, input) => sum + input.data.checks.filter((check) => Object.hasOwn(input.checkReports ?? {}, check.id)).length, 0);
 console.log(`Отчёты: ${reportInputs.length} ${plural(reportInputs.length, 'прогон', 'прогона', 'прогонов')}, ${reportReady} готовых PDF, отсутствуют ${reportFiles.length - reportReady}; проверок ${reportChecks}, PDF проверок ${reportChecksReady}; ${REPORTS_OUTPUT} (${(readFileSync(REPORTS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
-const uploadFiles = uploadsSeedData.sections.reduce((sum, section) => sum + section.versions.length, 0);
-console.log(`Загрузка документов: ${uploadsSeedData.sections.length} ${plural(uploadsSeedData.sections.length, 'раздел', 'раздела', 'разделов')}, ${uploadFiles} ${plural(uploadFiles, 'файл', 'файла', 'файлов')}; ${UPLOADS_OUTPUT} (${(readFileSync(UPLOADS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+const uploadHouses = uploadsSeedData.quarters.flatMap((quarter) => quarter.houses);
+const uploadFiles = uploadHouses.reduce((sum, house) => sum + house.sections.reduce((count, section) => count + section.files.length, 0), 0);
+console.log(`Загрузка документов: ${uploadsSeedData.quarters.length} ${plural(uploadsSeedData.quarters.length, 'квартал', 'квартала', 'кварталов')}, ${uploadHouses.length} ${plural(uploadHouses.length, 'дом', 'дома', 'домов')}, ${uploadFiles} ${plural(uploadFiles, 'файл', 'файла', 'файлов')}; ${UPLOADS_OUTPUT} (${(readFileSync(UPLOADS_OUTPUT).length / 1024).toFixed(0)} КБ)`);
+if (uploadsSeedData.unlisted.length) {
+  console.warn(`Загрузка документов: PDF без записи в buildings.json на странице не показаны: ${uploadsSeedData.unlisted.join(', ')}`);
+}

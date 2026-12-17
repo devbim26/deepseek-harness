@@ -32,16 +32,18 @@ const ANSWER_WITH_RESULT = [
   '```',
 ].join('\n');
 
-// Сервер демо с быстрым опросом заданий и записями реестра; сайт — подставной.
+// Сервер демо с быстрым опросом заданий, записями реестра и хранилищем кастомных проверок во временном
+// каталоге — файл репозитория data/custom-checks.json тесты не трогают; сайт — подставной.
 async function startDemo(t, nwBase, options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tz-jobs-'));
   const settingsPath = join(dir, 'agent-settings.json');
   const tasksPath = join(dir, 'agent-tasks.md');
+  const customChecksPath = join(dir, 'custom-checks.json');
   writeFileSync(tasksPath, TASKS);
   const server = createDemoServer({
     nwUrl: nwBase, settingsPath, records: RECORDS, tasksPath,
     lastAnalysisPath: join(dir, 'last-analysis.json'), analysesPath: join(dir, 'analyses.json'),
-    structuredResultsPath: join(dir, 'structured-results.json'),
+    structuredResultsPath: join(dir, 'structured-results.json'), customChecksPath,
     jobPollMs: 20, jobTimeoutMs: 2000, ...options,
   });
   await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
@@ -67,7 +69,7 @@ async function startDemo(t, nwBase, options = {}) {
     }
     return { status: response.status, json: parsed, text };
   };
-  return { base, call, dir };
+  return { base, call, dir, customChecksPath };
 }
 
 // Ожидание условия: фоновый опрос заданий асинхронен.
@@ -452,4 +454,72 @@ test('отмена: поля и методы маршрута проверяют
   }
   assert.equal((await call('POST', '/api/nw/jobs/cancel', 'x', { 'content-type': 'text/plain' })).status, 415);
   assert.equal((await call('GET', '/api/nw/jobs/cancel')).status, 405);
+});
+
+test('кастомное задание: промпт доходит до NW, сырой ответ возвращается без файлов реестра', async (t) => {
+  const nw = await startFakeNw(t);
+  nw.state.runResult = { answer: ANSWER_WITH_RESULT };
+  const { call, dir } = await startDemo(t, nw.base);
+  const empty = await call('GET', '/api/custom-checks');
+  const created = await call('POST', '/api/custom-checks', {
+    title: 'Двери МОП', task: 'Проверь каждую дверь.', version: empty.json.version,
+  });
+  const customId = created.json.checks[0].id;
+  const customPrompt = 'Задача: Двери МОП\n\nОбщая инструкция: тест';
+  const job = await call('POST', '/api/nw/jobs', {
+    recordId: customId, agentId: AGENT, task: customPrompt, quarter: 'Квартал 7', house: '7.3',
+  });
+  assert.equal(job.status, 201);
+  assert.equal(job.json.job.recordId, customId);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), customId)?.phase === 'done'));
+  assert.equal(jobOf(await jobsOf(call), customId).answer, ANSWER_WITH_RESULT);
+  assert.equal(nw.state.started[0].task, customPrompt);
+  for (const name of ['structured-results.json', 'analyses.json', 'last-analysis.json']) {
+    assert.equal(existsSync(join(dir, name)), false, name);
+  }
+});
+
+test('кастомное задание: неизвестный ID — 404, повтор идущей проверки — 409', async (t) => {
+  const nw = await startFakeNw(t);
+  nw.state.holdRun = true;
+  const { call } = await startDemo(t, nw.base);
+  const unknown = await call('POST', '/api/nw/jobs', {
+    recordId: 'custom-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', agentId: AGENT, task: 'Задача: Двери МОП', quarter: 'Квартал 7', house: '7.3',
+  });
+  assert.equal(unknown.status, 404);
+  assert.match(unknown.json.error, /кастомной проверки/);
+  assert.equal((await jobsOf(call)).length, 0);
+  const empty = await call('GET', '/api/custom-checks');
+  const created = await call('POST', '/api/custom-checks', {
+    title: 'Двери МОП', task: 'Проверь каждую дверь.', version: empty.json.version,
+  });
+  const customId = created.json.checks[0].id;
+  const body = { recordId: customId, agentId: AGENT, task: 'Задача: Двери МОП', quarter: 'Квартал 7', house: '7.3' };
+  assert.equal((await call('POST', '/api/nw/jobs', body)).status, 201);
+  const again = await call('POST', '/api/nw/jobs', body);
+  assert.equal(again.status, 409);
+  assert.match(again.json.error, /уже проверяется/);
+});
+
+test('кастомное задание: ошибка агента не трогает файлы реестра, признак источника странице не виден', async (t) => {
+  const nw = await startFakeNw(t);
+  nw.state.runResult = { error: 'инструмент чертежей недоступен' };
+  const { call, dir } = await startDemo(t, nw.base);
+  const empty = await call('GET', '/api/custom-checks');
+  const created = await call('POST', '/api/custom-checks', {
+    title: 'Двери МОП', task: 'Проверь каждую дверь.', version: empty.json.version,
+  });
+  const customId = created.json.checks[0].id;
+  const job = await call('POST', '/api/nw/jobs', {
+    recordId: customId, agentId: AGENT, task: 'Задача: Двери МОП', quarter: 'Квартал 7', house: '7.3',
+  });
+  assert.equal(job.status, 201);
+  assert.equal('custom' in job.json.job, false);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), customId)?.phase === 'failed'));
+  const failed = jobOf(await jobsOf(call), customId);
+  assert.equal(failed.error, 'инструмент чертежей недоступен');
+  assert.equal('custom' in failed, false);
+  for (const name of ['structured-results.json', 'analyses.json', 'last-analysis.json']) {
+    assert.equal(existsSync(join(dir, name)), false, name);
+  }
 });
