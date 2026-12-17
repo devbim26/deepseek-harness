@@ -3083,7 +3083,7 @@ importers:
         specifier: workspace:*
         version: link:../../client/ui-message-feedback
       '@deepseek-ai/dsh-client-ui-model-registry':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../../client/ui-model-registry
       '@deepseek-ai/dsh-client-ui-model-selection':
         specifier: workspace:*
@@ -14059,7 +14059,7 @@ importers:
     dependencies:
       zod:
         specifier: ^4.4.3
-        version: 4.4.3
+        version: 4.6.6
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:^
@@ -32828,7 +32828,7 @@ snapshots:
       statuses: 2.0.2
       toidentifier: 1.0.1
 
-  http-proxy-agent@7.0.2:
+  http-proxy-agent@7.0.2(supports-color@9.4.0):
     dependencies:
       agent-base: 7.1.4
       debug: 4.4.3(supports-color@9.4.0)
