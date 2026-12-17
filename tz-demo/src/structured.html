@@ -227,9 +227,9 @@ body.tree-drag, body.tree-drag .tree-row, body.tree-drag .twisty, body.tree-drag
 .req-run-note.is-running { color: var(--accent-strong); }
 .req-run-note.is-ok { color: var(--pass-ink); }
 .req-run-note.is-error { color: var(--fail-ink); }
-/* Нижняя панель пакета: запуск и остановка проверок всех показанных требований, счётчик хода. */
-.package-bar { position: fixed; right: var(--s6); bottom: var(--s4); z-index: 20; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2) var(--s3); max-width: calc(100vw - 2 * var(--s6)); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 6px 18px rgba(15, 27, 45, .14); }
-.package-status { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+/* Пакетная проверка в панели выбранных проверок: запуск, остановка и счётчик хода. */
+.package-run { margin-left: auto; }
+.package-status { color: var(--ink-2); font-size: 13px; line-height: 1.4; min-width: 0; }
 .package-status:empty { display: none; }
 .package-status.is-error { color: var(--fail-ink); }
 .req-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2) var(--s3); }
@@ -372,7 +372,6 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .brand-name { font-size: 15px; }
   .brand-product, .brand-sep { display: none; }
   .page { padding: var(--s4) var(--s4) 144px; }
-  .package-bar { right: var(--s3); left: var(--s3); max-width: none; justify-content: space-between; }
   .chapter-head { align-items: flex-start; }
   .chapter-card { flex-basis: min(100%, 88vw); grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .chapter-cover { flex-direction: row; align-items: flex-end; justify-content: space-between; min-height: 76px; padding: var(--s3) var(--s4); }
@@ -382,7 +381,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .chapter-title { font-size: 22px; }
   .chapter-metric b { font-size: 22px; }
   .slide-btn { top: 38px; }
-  .btn-ghost { margin-left: 0; }
+  .package-run, .btn-ghost { margin-left: 0; }
   .doc-children { margin-left: 0; }
   .req-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--s1) var(--s2); padding: var(--s3); }
   .req-main { grid-column: 1; grid-row: 1; }
@@ -450,6 +449,9 @@ a.brand { text-decoration: none; }
   </section>
   <div class="panel toolbar" aria-label="Выбранные проверки" data-od-id="document-filters">
     <span class="count" id="result-count" aria-live="polite"></span>
+    <span class="package-status" id="package-status" role="status" aria-live="polite"></span>
+    <button type="button" class="btn btn-sm btn-primary package-run" id="package-run" data-action="run-package">Запустить весь пакет</button>
+    <button type="button" class="btn btn-sm" id="package-stop" data-action="stop-package" hidden>Остановить пакет</button>
     <button type="button" class="btn btn-ghost" data-action="reset" title="Очистить список проверок">Очистить список проверок</button>
   </div>
   <div class="layout">
@@ -485,11 +487,6 @@ a.brand { text-decoration: none; }
     </div>
   </div>
 </main>
-<div class="package-bar" id="package-bar" role="group" aria-label="Пакетная проверка показанных требований">
-  <span class="package-status" id="package-status" role="status" aria-live="polite"></span>
-  <button type="button" class="btn btn-sm" id="package-stop" data-action="stop-package" hidden>Остановить пакет</button>
-  <button type="button" class="btn btn-sm btn-primary" id="package-run" data-action="run-package">Запустить весь пакет</button>
-</div>
 <dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
   <div class="report-head"><h2 id="report-title">Отчёт проверки</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
   <div class="report-body report-content" id="report-body"></div>
