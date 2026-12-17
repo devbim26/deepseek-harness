@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  domainOfSection, drawingHouseName, mergeHouses, normalizeHouseName, normalizeQuarterName, sameName, sectionFromDocument,
+  domainOfSection, drawingHouseName, housesFromDrawing5, mergeHouses, normalizeHouseName, normalizeQuarterName, sameName,
+  sectionFromDocument, sectionsFromDrawing5,
 } from '../bot/houses.mjs';
 
 test('квартал: номер, «кв.» и «Квартал N» приводятся к одному виду', () => {
@@ -56,4 +57,31 @@ test('раздел из документа: марка, домен, версия
   const empty = sectionFromDocument({ status: 'ready' });
   assert.equal(empty.mark, 'Прочее');
   assert.equal(empty.files[0].sheets, 0);
+});
+
+test('разделы и дома из drawing5: версии комплектов и нормализованные имена домов', () => {
+  const sections = sectionsFromDrawing5([
+    {
+      section_id: 'ar', name: 'АР', current_document_id: 'd2', versions: [
+        { document_id: 'd1', version: 'v1', name: 'АР.pdf', status: 'ready', sheets_total: 100 },
+        { document_id: 'd2', version: 'v2', name: 'АР изм.1.pdf', status: 'processing', sheets_total: null },
+      ],
+    },
+    { section_id: 'misc', name: 'Прочее', versions: [] },
+  ]);
+  assert.deepEqual(sections, [{
+    mark: 'АР', domain: 'АР',
+    files: [
+      { label: 'v1', sheets: 100, file: 'АР.pdf', documentId: 'd1' },
+      { label: 'v2', sheets: 0, file: 'АР изм.1.pdf', documentId: 'd2' },
+    ],
+  }]);
+  const houses = housesFromDrawing5(
+    [{ development_id: 'dev_1', name: 'Квартал 1' }, { development_id: 'dev_7', name: 'Квартал 7' }],
+    [{ developmentId: 'dev_1', houses: [{ house_id: 'h11', name: 'Здание 1.1' }] }, { developmentId: 'dev_7', houses: [] }],
+  );
+  assert.deepEqual(houses.map((group) => [group.quarter, group.houses.map((item) => [item.name, item.houseId, item.developmentId])]), [
+    ['Квартал 1', [['1.1', 'h11', 'dev_1']]],
+    ['Квартал 7', []],
+  ]);
 });

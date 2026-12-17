@@ -92,6 +92,10 @@ export const createDrawing5 = ({ baseUrl }) => {
       const payload = await callTool('list_houses', { development_id: developmentId }, 'список домов');
       return Array.isArray(payload.houses) ? payload.houses : [];
     },
+    async listSections(houseId) {
+      const payload = await callTool('list_sections', { house_id: houseId }, 'разделы дома');
+      return Array.isArray(payload.sections) ? payload.sections : [];
+    },
     async createDevelopment(name) {
       return postJson('/create-development', { name }, 'создание квартала');
     },

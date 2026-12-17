@@ -21,7 +21,7 @@ const server = async (t, handler) => {
   return { calls, baseUrl: `http://127.0.0.1:${http.address().port}/plugins/drawing5/api` };
 };
 
-test('кварталы и дома: read-only инструменты идут через /tool', async (t) => {
+test('кварталы, дома и разделы: read-only инструменты идут через /tool', async (t) => {
   const { calls, baseUrl } = await server(t, (call, res) => {
     const body = JSON.parse(call.body.toString('utf8'));
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -29,6 +29,8 @@ test('кварталы и дома: read-only инструменты идут ч
       res.end(JSON.stringify({ result: { json: { developments: [{ development_id: 'dev_7', name: 'Квартал 7' }] } } }));
     } else if (body.tool === 'list_houses') {
       res.end(JSON.stringify({ result: { json: { houses: [{ house_id: 'house_73', name: 'Здание 7.3' }] } } }));
+    } else if (body.tool === 'list_sections') {
+      res.end(JSON.stringify({ result: { json: { sections: [{ section_id: 'ar', name: 'АР', versions: [{ document_id: 'doc_1', version: 'v1', name: 'АР.pdf', status: 'ready', sheets_total: 3 }] }] } } }));
     } else {
       res.end(JSON.stringify({ result: { json: { document_id: 'doc_1', status: 'ready', section_name: 'АР', sheets_total: 3 } } }));
     }
@@ -36,10 +38,12 @@ test('кварталы и дома: read-only инструменты идут ч
   const drawing5 = createDrawing5({ baseUrl });
   assert.deepEqual(await drawing5.listDevelopments(), [{ development_id: 'dev_7', name: 'Квартал 7' }]);
   assert.deepEqual(await drawing5.listHouses('dev_7'), [{ house_id: 'house_73', name: 'Здание 7.3' }]);
+  assert.equal((await drawing5.listSections('house_73'))[0].name, 'АР');
   assert.equal((await drawing5.documentState('doc_1')).status, 'ready');
   assert.deepEqual(JSON.parse(calls[0].body.toString('utf8')), { tool: 'list_developments', args: {} });
   assert.deepEqual(JSON.parse(calls[1].body.toString('utf8')), { tool: 'list_houses', args: { development_id: 'dev_7' } });
-  assert.deepEqual(JSON.parse(calls[2].body.toString('utf8')), { tool: 'get_document', args: { document_id: 'doc_1' } });
+  assert.deepEqual(JSON.parse(calls[2].body.toString('utf8')), { tool: 'list_sections', args: { house_id: 'house_73' } });
+  assert.deepEqual(JSON.parse(calls[3].body.toString('utf8')), { tool: 'get_document', args: { document_id: 'doc_1' } });
 });
 
 test('создание квартала и дома: JSON уходит на роуты плагина', async (t) => {

@@ -104,3 +104,50 @@ export const sectionFromDocument = (document) => {
     }],
   };
 };
+
+/**
+ * Разделы дома из ответа list_sections drawing5: «раздел → версии комплектов».
+ * @param {Array<object>} sections ответ инструмента list_sections.
+ * @returns {Array<{mark: string, domain: string, files: Array<object>}>} разделы для дома бота.
+ */
+export const sectionsFromDrawing5 = (sections = []) => (Array.isArray(sections) ? sections : [])
+  .map((section) => {
+    const mark = String(section?.name ?? '').trim() || 'Прочее';
+    const versions = Array.isArray(section?.versions) ? section.versions : [];
+    return {
+      mark,
+      domain: domainOfSection(mark),
+      files: versions.map((version) => {
+        const sheetsRaw = Number(version?.sheets_total);
+        const sheets = Number.isFinite(sheetsRaw) && sheetsRaw > 0 ? sheetsRaw : 0;
+        return {
+          label: String(version?.version ?? '').trim() || 'v1',
+          sheets,
+          file: String(version?.name ?? '').trim() || 'document.pdf',
+          documentId: String(version?.document_id ?? '').trim(),
+        };
+      }),
+    };
+  })
+  .filter((section) => section.files.length > 0);
+
+/**
+ * Дома бота из ответов drawing5: кварталы, здания с идентификаторами и нормализованными именами.
+ * @param {Array<object>} developments кварталы из list_developments.
+ * @param {Array<{developmentId: string, houses: Array<object>}>} housesByDevelopment здания по кварталам.
+ * @returns {Array<{quarter: string, houses: Array<object>}>} кварталы и дома для списка бота.
+ */
+export const housesFromDrawing5 = (developments = [], housesByDevelopment = []) => {
+  const housesByDev = new Map(housesByDevelopment.map((item) => [item.developmentId, item.houses ?? []]));
+  return (Array.isArray(developments) ? developments : []).map((development) => {
+    const quarter = String(development?.name ?? '').trim();
+    const houses = (housesByDev.get(development.development_id) ?? []).map((house) => ({
+      name: normalizeHouseName(house?.name) || String(house?.name ?? '').trim(),
+      drawingName: String(house?.name ?? '').trim(),
+      developmentId: development.development_id,
+      houseId: house?.house_id,
+      sections: [],
+    }));
+    return { quarter, houses };
+  }).filter((group) => group.quarter !== '');
+};

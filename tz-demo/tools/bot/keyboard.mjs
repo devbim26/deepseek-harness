@@ -68,7 +68,7 @@ export const callbackOf = (item) => item.callback_data ?? '';
 export const mainKeyboard = (checks = 0) => ({
   keyboard: [
     [{ text: '🏠 Дом' }, { text: `📋 Проверки по ТЗ (${checks})` }],
-    [{ text: '🔎 Проверка по запросу' }],
+    [{ text: '🔎 Проверка по запросу' }, { text: '📄 Документы дома' }],
   ],
   resize_keyboard: true,
   is_persistent: true,

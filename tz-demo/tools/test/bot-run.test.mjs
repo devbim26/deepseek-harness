@@ -90,7 +90,7 @@ test('меню: /start присылает постоянную клавиату�
   const keyboard = telegram.sent[0].replyMarkup;
   assert.deepEqual(keyboard.keyboard.map((row) => row.map((item) => item.text)), [
     ['🏠 Дом', '📋 Проверки по ТЗ (1)'],
-    ['🔎 Проверка по запросу'],
+    ['🔎 Проверка по запросу', '📄 Документы дома'],
   ]);
   assert.equal(keyboard.resize_keyboard, true);
   assert.equal(keyboard.is_persistent, true);

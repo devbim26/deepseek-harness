@@ -12,7 +12,8 @@ import { renderReport, reportCard, summaryHtml, infoCard } from './format.mjs';
 import { indexRuns, readNwRuns, readRuns } from './runs.mjs';
 import { createLogger } from './logger.mjs';
 import {
-  drawingHouseName, mergeHouses, normalizeHouseName, normalizeQuarterName, sameName, sectionFromDocument,
+  drawingHouseName, housesFromDrawing5, mergeHouses, normalizeHouseName, normalizeQuarterName, sameName,
+  sectionFromDocument, sectionsFromDrawing5,
 } from './houses.mjs';
 
 /**
@@ -191,8 +192,125 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
     const part = tree.parts.find((item) => item.id === partId);
     return part?.sections.find((item) => item.key === key);
   };
-  const allHouses = () => mergeHouses(houses, sessions.houses.list());
+  // Живые дома и документация «Чертежей NW»: каталог обновляется при показе дома и выборе,
+  // разделы кэшируются по ключу «квартал|дом», чтобы проверки и запрос видели материалы drawing5.
+  let drawingCatalog = [];
+  const sectionsCache = new Map();
+  const houseKey = (quarter, name) => `${String(quarter ?? '').trim().toLowerCase()}|${String(name ?? '').trim().toLowerCase()}`;
+  const catalogHouse = (quarter, name) => drawingCatalog
+    .find((item) => sameName(item.quarter, quarter))?.houses.find((item) => sameName(item.name, name));
+  const sectionsOfHouse = (quarter, name) => {
+    const key = houseKey(quarter, name);
+    if (sectionsCache.has(key)) return sectionsCache.get(key);
+    const saved = sessions.houses.find(quarter, name);
+    if (saved?.sections?.length) return saved.sections;
+    const base = (houses ?? []).find((item) => sameName(item.quarter, quarter))?.houses?.find((item) => sameName(item.name, name));
+    return base?.sections ?? [];
+  };
+  const allHouses = () => {
+    const groups = mergeHouses(houses, sessions.houses.list());
+    for (const group of drawingCatalog) {
+      if (!group.houses.length) continue;
+      let target = groups.find((item) => sameName(item.quarter, group.quarter));
+      if (!target) {
+        target = { quarter: group.quarter, houses: [] };
+        groups.push(target);
+      }
+      for (const house of group.houses) {
+        const sections = sectionsOfHouse(group.quarter, house.name);
+        const existing = target.houses.find((item) => sameName(item.name, house.name));
+        if (!existing) target.houses.push({ name: house.name, sections });
+        else if (sections.length) existing.sections = sections;
+      }
+    }
+    for (const group of groups) {
+      for (const house of group.houses) {
+        const sections = sectionsOfHouse(group.quarter, house.name);
+        if (sections.length) house.sections = sections;
+      }
+    }
+    return groups;
+  };
   const houseOf = (name) => allHouses().flatMap((quarter) => quarter.houses).find((item) => item.name === name);
+
+  const refreshDrawingCatalog = async () => {
+    if (!drawing5 || typeof drawing5.listDevelopments !== 'function' || typeof drawing5.listHouses !== 'function') return;
+    const developments = await drawing5.listDevelopments();
+    const housesByDevelopment = await Promise.all(developments.map(async (development) => ({
+      developmentId: development.development_id,
+      houses: await drawing5.listHouses(development.development_id),
+    })));
+    drawingCatalog = housesFromDrawing5(developments, housesByDevelopment);
+    for (const group of drawingCatalog) {
+      for (const house of group.houses) {
+        const sections = sectionsCache.get(houseKey(group.quarter, house.name));
+        if (sections) house.sections = sections;
+      }
+    }
+  };
+
+  const refreshHouseSections = async (quarter, name) => {
+    if (!drawing5 || typeof drawing5.listSections !== 'function') return sectionsOfHouse(quarter, name);
+    let catalog = catalogHouse(quarter, name);
+    let houseId = catalog?.houseId ?? sessions.houses.find(quarter, name)?.houseId;
+    if (!houseId) {
+      try {
+        await refreshDrawingCatalog();
+      } catch (error) {
+        logger.warn('Чертежи NW: дома не получены', { quarter, house: name, error: error instanceof Error ? error.message : String(error) });
+      }
+      catalog = catalogHouse(quarter, name);
+      houseId = catalog?.houseId ?? sessions.houses.find(quarter, name)?.houseId;
+    }
+    if (!houseId) return sectionsOfHouse(quarter, name);
+    try {
+      const sections = sectionsFromDrawing5(await drawing5.listSections(houseId));
+      if (!sections.length) return sectionsOfHouse(quarter, name);
+      sectionsCache.set(houseKey(quarter, name), sections);
+      if (sessions.houses.find(quarter, name)) sessions.houses.update(quarter, name, { sections });
+      if (catalog) catalog.sections = sections;
+      return sections;
+    } catch (error) {
+      logger.warn('Чертежи NW: разделы дома не получены', {
+        quarter, house: name, houseId, error: error instanceof Error ? error.message : String(error),
+      });
+      return sectionsOfHouse(quarter, name);
+    }
+  };
+
+  const findHouse = async (name) => {
+    let found = houseOf(name);
+    if (found) return found;
+    if (drawing5) {
+      try {
+        await refreshDrawingCatalog();
+      } catch (error) {
+        logger.warn('Чертежи NW: список домов не получен', { house: name, error: error instanceof Error ? error.message : String(error) });
+      }
+      found = houseOf(name);
+    }
+    return found;
+  };
+
+  const houseForPrompt = async (session) => {
+    const house = await findHouse(session.house);
+    if (!house) return null;
+    const sections = await refreshHouseSections(session.quarter, house.name);
+    return { ...house, sections: sections.length ? sections : (house.sections ?? []) };
+  };
+
+  // Документация дома из «Чертежей NW»: разделы и версии комплектов.
+  const formatHouseDocs = (quarter, name, sections) => {
+    if (!sections.length) return `Дом ${name} · ${quarter}\nДокументация в «Чертежах NW» не загружена.`;
+    const total = sections.reduce((sum, section) => sum + section.files.length, 0);
+    const lines = sections.map((section) => {
+      const versions = section.files.map((file) => `${file.label}${file.sheets ? ` (${file.sheets} л.)` : ''}`).join(', ');
+      return `• ${section.mark}: ${versions}`;
+    });
+    const shown = lines.slice(0, 30);
+    if (lines.length > shown.length) shown.push(`… ещё разделов: ${lines.length - shown.length}`);
+    return [`Дом ${name} · ${quarter}`, `Документация: разделов ${sections.length}, документов ${total}`, ...shown].join('\n');
+  };
 
   const reply = async (chatId, text, replyMarkup, parseMode) => {
     await telegram.sendMessage({
@@ -226,7 +344,26 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
   };
 
   const showHouses = async (chatId) => {
+    if (drawing5) {
+      try {
+        await refreshDrawingCatalog();
+      } catch (error) {
+        logger.warn('Чертежи NW: список домов не получен', { chatId, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
     await reply(chatId, 'Выберите дом', housesKeyboard(allHouses()));
+  };
+
+  // Кнопка «Документы дома»: свежий список разделов и версий выбранного дома из «Чертежей NW».
+  const showHouseDocs = async (chatId) => {
+    const session = sessions.get(chatId);
+    const house = await findHouse(session.house);
+    if (!house) {
+      await reply(chatId, 'Сначала выберите дом.');
+      return;
+    }
+    const sections = await refreshHouseSections(session.quarter, session.house);
+    for (const chunk of chunksOf(formatHouseDocs(session.quarter, session.house, sections))) await reply(chatId, chunk);
   };
 
   // Кнопка «➕ Добавить дом»: кварталы «Чертежей» и пункт «Новый квартал».
@@ -318,7 +455,7 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
         await reply(chatId, 'Имя дома длиннее 80 знаков — сократите.');
         return;
       }
-      const quarter = allHouses().find((item) => sameName(item.quarter, add.quarter));
+      const quarter = mergeHouses(houses, sessions.houses.list()).find((item) => sameName(item.quarter, add.quarter));
       if (quarter?.houses.some((house) => sameName(house.name, name))) {
         logger.warn('Добавление дома: дом уже есть', { chatId, quarter: add.quarter, house: name });
         await reply(chatId, `Дом ${name} уже есть в квартале «${add.quarter}». Введите другое имя или /cancel.`);
@@ -463,7 +600,7 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
     });
     pendingAdds.set(chatId, { ...add, developmentId, houseId, stage: 'parsing', documentId: uploaded.document_id, fileName });
     pendingUploads.set(uploaded.document_id, {
-      chatId, quarter: add.quarter, name: add.name, fileName,
+      chatId, quarter: add.quarter, name: add.name, developmentId, houseId, fileName,
     });
     const details = [
       uploaded.section ? `раздел ${uploaded.section}` : '',
@@ -498,7 +635,22 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
     if (state?.status === 'ready') {
       pendingUploads.delete(documentId);
       const section = sectionFromDocument(state);
-      sessions.houses.update(pending.quarter, pending.name, { sections: [section] });
+      let sections = [section];
+      if (drawing5 && typeof drawing5.listSections === 'function' && pending.houseId) {
+        try {
+          const loaded = sectionsFromDrawing5(await drawing5.listSections(pending.houseId));
+          if (loaded.length) sections = loaded;
+        } catch (error) {
+          logger.warn('Чертежи NW: разделы дома не получены', {
+            chatId: pending.chatId, quarter: pending.quarter, house: pending.name, documentId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      sectionsCache.set(houseKey(pending.quarter, pending.name), sections);
+      sessions.houses.update(pending.quarter, pending.name, { sections });
+      const catalogEntry = catalogHouse(pending.quarter, pending.name);
+      if (catalogEntry) catalogEntry.sections = sections;
       const add = pendingAdds.get(pending.chatId);
       if (add?.stage === 'parsing' && add.documentId === documentId) pendingAdds.delete(pending.chatId);
       const sheets = section.files[0]?.sheets ?? 0;
@@ -607,7 +759,7 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
   const askQuery = async (chatId) => {
     pendingAdds.delete(chatId);
     const session = sessions.get(chatId);
-    if (!houseOf(session.house)) {
+    if (!(await findHouse(session.house))) {
       await reply(chatId, 'Сначала выберите дом.');
       return;
     }
@@ -618,7 +770,7 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
   // Свободный запрос уходит выбранному агенту NW отдельным заданием демо-сервера.
   const submitQuery = async (chatId, query) => {
     const session = sessions.get(chatId);
-    const house = houseOf(session.house);
+    const house = await houseForPrompt(session);
     if (!house) {
       pendingQueries.delete(chatId);
       logger.warn('Проверка по запросу не запущена: дом не выбран', { chatId });
@@ -659,7 +811,7 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
       await reply(chatId, 'Отметьте хотя бы одну проверку.');
       return;
     }
-    const house = houseOf(session.house);
+    const house = await houseForPrompt(session);
     if (!house) {
       logger.warn('Проверка по ТЗ не запущена: дом не выбран', { chatId, recordId: only });
       await reply(chatId, 'Сначала выберите дом.');
@@ -917,7 +1069,8 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
         return;
       }
       // Подписи кнопок нижней клавиатуры приходят текстом и ведут в те же обработчики, что команды.
-      const menuButton = text === '🏠 Дом' || isChecksButton(text) || text === '▶️ Старт' || text === '🔎 Проверка по запросу';
+      const menuButton = text === '🏠 Дом' || isChecksButton(text) || text === '▶️ Старт'
+        || text === '🔎 Проверка по запросу' || text === '📄 Документы дома';
       const command = text.startsWith('/');
       const cancel = text === '/cancel' || text === '/отмена';
       if (pendingAdds.has(chatId) && !menuButton && !command) {
@@ -954,6 +1107,7 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
       else if (isChecksButton(text) || text === '/checks') await showParts(chatId);
       else if (text === '▶️ Старт' || text === '/run') await start(chatId);
       else if (text === '🔎 Проверка по запросу' || text === '/query') await askQuery(chatId);
+      else if (text === '📄 Документы дома' || text === '/docs') await showHouseDocs(chatId);
       else if (text === '/invite' || text === '/пригласить') await showInvite(chatId, update.message.from?.username ?? '');
       else await reply(chatId, 'Не понимаю команду. Выберите пункт меню.');
       return;
@@ -968,9 +1122,14 @@ export const createBot = ({ telegram, demo, drawing5 = null, tree, houses, sessi
       else if (command === 'aq') await chooseQuarter(chatId, args[0] ?? '');
       else if (command === 'checks') await showParts(chatId);
       else if (command === 'h') {
-        sessions.patch(chatId, { quarter: args[0] ?? '', house: args[1] ?? '' });
+        const quarter = args[0] ?? '';
+        const house = args[1] ?? '';
+        sessions.patch(chatId, { quarter, house });
+        const sections = await refreshHouseSections(quarter, house);
+        await reply(chatId, formatHouseDocs(quarter, house, sections));
         await showMenu(chatId);
-      } else if (command === 'l') await showSections(chatId, args[0]);
+      } else if (command === 'docs') await showHouseDocs(chatId);
+      else if (command === 'l') await showSections(chatId, args[0]);
       else if (command === 's') await showRecords(chatId, `${args[0]}|${args[1]}`);
       else if (command === 'm') await toggle(chatId, args[0], Number(args[1] ?? 0), `${args[2]}|${args[3]}`);
       else if (command === 'run') await start(chatId);

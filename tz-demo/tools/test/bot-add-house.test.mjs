@@ -59,6 +59,7 @@ const fakeTelegram = () => {
 const fakeDrawing5 = ({
   developments = [{ development_id: 'dev_7', name: 'Квартал 7' }],
   houses = { dev_7: [{ house_id: 'house_73', name: 'Здание 7.3' }] },
+  sectionsByHouse = {},
   states = ['processing', 'ready'],
   uploadError = null,
 } = {}) => {
@@ -77,6 +78,10 @@ const fakeDrawing5 = ({
     async listHouses(developmentId) {
       calls.push({ method: 'listHouses', developmentId });
       return (housesByDev[developmentId] ?? []).map((item) => ({ ...item }));
+    },
+    async listSections(houseId) {
+      calls.push({ method: 'listSections', houseId });
+      return (sectionsByHouse[houseId] ?? []).map((section) => ({ ...section }));
     },
     async createDevelopment(name) {
       calls.push({ method: 'createDevelopment', name });
@@ -373,4 +378,48 @@ test('лог: загрузка PDF и запуск проверки пишутс
   assert.match(log, /\[INFO\] Чертежи NW: PDF разобран, дом добавлен .*"house":"8\.1"/);
   assert.match(log, /\[INFO\] Проверка по ТЗ: запуск .*"house":"8\.1"/);
   assert.match(log, /\[INFO\] Проверка по ТЗ: задание создано .*"recordId":"ТЗ5-0001"/);
+});
+
+test('видимость домов drawing5: список «Дом» показывает дома «Чертежей» и их документацию', async (t) => {
+  const drawing5 = fakeDrawing5({
+    developments: [
+      { development_id: 'dev_7', name: 'Квартал 7' },
+      { development_id: 'dev_1', name: 'Квартал 1' },
+    ],
+    houses: {
+      dev_7: [{ house_id: 'house_73', name: 'Здание 7.3' }],
+      dev_1: [{ house_id: 'house_11', name: 'Здание 1.1' }, { house_id: 'house_13', name: 'Здание 1.3' }],
+    },
+    sectionsByHouse: {
+      house_11: [{
+        section_id: 'ar', name: 'АР', current_document_id: 'd1',
+        versions: [{ document_id: 'd1', version: 'v2', name: 'АР.pdf', status: 'ready', sheets_total: 12 }],
+      }],
+    },
+  });
+  const { bot, telegram, sessions, demo } = await startBot(t, { drawing5 });
+  await sendText(bot, '🏠 Дом');
+  const list = telegram.sent.at(-1);
+  assert.equal(list.text, 'Выберите дом');
+  const flat = list.replyMarkup.inline_keyboard.flat();
+  assert.ok(flat.some((item) => item.text === '1.1' && item.callback_data === 'h:Квартал 1|1.1'));
+  assert.ok(flat.some((item) => item.text === '1.3' && item.callback_data === 'h:Квартал 1|1.3'));
+  assert.ok(flat.some((item) => item.text === '7.3'));
+
+  await press(bot, 'h:Квартал 1|1.1');
+  assert.equal(sessions.get('42').quarter, 'Квартал 1');
+  assert.equal(sessions.get('42').house, '1.1');
+  const docs = telegram.sent.find((item) => item.kind === 'message' && /Документация: разделов 1, документов 1/.test(item.text));
+  assert.ok(docs, 'документация выбранного дома не показана');
+  assert.match(docs.text, /• АР: v2 \(12 л\.\)/);
+
+  await sendText(bot, '📄 Документы дома');
+  assert.match(telegram.sent.at(-1).text, /• АР: v2 \(12 л\.\)/);
+
+  sessions.patch('42', { marked: ['ТЗ5-0001'] });
+  await sendText(bot, '▶️ Старт');
+  const job = demo.created.at(-1);
+  assert.equal(job.quarter, 'Квартал 1');
+  assert.equal(job.house, '1.1');
+  assert.match(job.task, /Материалы: АР — v2 \(12 л\.\)/);
 });
