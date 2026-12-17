@@ -546,6 +546,16 @@
               transport: streamable-http
               url: !!js (process.env.SMETA_SERVER_URL ?? "https://smeta.dev-bim.com") + "/mcp"
               toolCallTimeoutMs: 120000
+          prices:
+            name: '@deepseek-ai/dsh-mcp-client'
+            label: Справочник цен
+            description: Инструменты mcp__prices__* — цены материалов из локального склада BDTC. Отметьте, чтобы агент имел доступ; без отметки доступ заблокирован.
+            config:
+              serverName: prices
+              transport: streamable-http
+              url: !!js (process.env.SMETA_PRICES_URL ?? "http://127.0.0.1:8023/mcp")
+              toolCallTimeoutMs: 120000
+              startupTimeoutMs: 10000
           doc6:
             name: '@deepseek-ai/dsh-mcp-client'
             label: Нормы (doc6)
