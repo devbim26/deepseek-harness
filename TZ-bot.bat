@@ -5,9 +5,14 @@ title Проверки NW (окно не закрывать)
 rem Telegram-бот «Проверки NW»: поднимает собственный сервер демо на порту 8767 и опрашивает Telegram.
 rem Код бота берётся из текущего checkout, а если он на другой ветке — из рабочей копии
 rem .worktrees\tz-bot-live, поэтому кнопка запуска живёт в корне любой ветки.
-rem Токен и белый список чатов читаются из .env.north-waterfront рядом с батником.
+rem Токен и белый список чатов читаются из .env.north-waterfront рядом с батником,
+rem а для рабочей копии в .worktrees — из корня основного checkout.
 rem Остановка — закрыть это окно или Ctrl+C. Сайт NW на 3081 и демо на 8765/8766 не трогаются.
 cd /d "%~dp0"
+rem Основной checkout: рабочая копия лежит в .worktrees\<имя>, её корень — два уровня вверх.
+set "MAIN_DIR=%~dp0"
+if exist "%~dp0..\..\.git" if exist "%~dp0..\..\.worktrees" set "MAIN_DIR=%~dp0..\..\"
+set "ENV_FILE=%MAIN_DIR%.env.north-waterfront"
 if not defined TZ_BOT_DEMO_PORT set "TZ_BOT_DEMO_PORT=8767"
 if not defined TZ_DEMO_NW_URL set "TZ_DEMO_NW_URL=http://127.0.0.1:3081"
 
@@ -25,15 +30,15 @@ if not defined BOT_DIR (
 
 rem Настройка агента — пользовательский файл в данных основного checkout (не в git):
 rem рабочей копии передаём его явно, иначе демо бота вернёт пустой agentId.
-if not defined TZ_DEMO_SETTINGS_PATH if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0tz-demo\data\agent-settings.json" set "TZ_DEMO_SETTINGS_PATH=%~dp0tz-demo\data\agent-settings.json"
+if not defined TZ_DEMO_SETTINGS_PATH if exist "%MAIN_DIR%tz-demo\data\agent-settings.json" if /i not "%MAIN_DIR%"=="%BOT_DIR%" set "TZ_DEMO_SETTINGS_PATH=%MAIN_DIR%tz-demo\data\agent-settings.json"
 
 rem История проверок берётся из того же набора прогонов, что страница 8766/TZ-reports.html.
-if not defined TZ_DEMO_RUNS_DIR if exist "%~dp0.worktrees\tz-structured-document\tz-demo\runs" set "TZ_DEMO_RUNS_DIR=%~dp0.worktrees\tz-structured-document\tz-demo\runs"
+if not defined TZ_DEMO_RUNS_DIR if exist "%MAIN_DIR%.worktrees\tz-structured-document\tz-demo\runs" set "TZ_DEMO_RUNS_DIR=%MAIN_DIR%.worktrees\tz-structured-document\tz-demo\runs"
 
 rem Данные ТЗ NW_documents_raw не в git: рабочей копии подключаем каталог основного checkout.
-if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" if /i not "%BOT_DIR%"=="%~dp0" if exist "%~dp0NW_documents_raw\TZ\tz_full_text.txt" (
+if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" if /i not "%BOT_DIR%"=="%MAIN_DIR%" if exist "%MAIN_DIR%NW_documents_raw\TZ\tz_full_text.txt" (
   echo Подключаю данные ТЗ основного checkout в рабочую копию...
-  powershell -NoProfile -Command "New-Item -ItemType Junction -Path '%BOT_DIR%NW_documents_raw' -Target '%~dp0NW_documents_raw' | Out-Null"
+  powershell -NoProfile -Command "New-Item -ItemType Junction -Path '%BOT_DIR%NW_documents_raw' -Target '%MAIN_DIR%NW_documents_raw' | Out-Null"
 )
 if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" (
   echo Не найден текст ТЗ: NW_documents_raw\TZ\tz_full_text.txt рядом с кодом бота или в корне checkout.
@@ -42,27 +47,27 @@ if not exist "%BOT_DIR%NW_documents_raw\TZ\tz_full_text.txt" (
 )
 
 rem Токен и белый список берём из файла окружения рядом с батником.
-if not defined TELEGRAM_BOT_TOKEN if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_BOT_TOKEN=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_BOT_TOKEN=%%B"
+if not defined TELEGRAM_BOT_TOKEN if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_BOT_TOKEN=" "%ENV_FILE%"`) do set "TELEGRAM_BOT_TOKEN=%%B"
 )
-if not defined TELEGRAM_ALLOWED_CHATS if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_ALLOWED_CHATS=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_ALLOWED_CHATS=%%B"
+if not defined TELEGRAM_ALLOWED_CHATS if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_ALLOWED_CHATS=" "%ENV_FILE%"`) do set "TELEGRAM_ALLOWED_CHATS=%%B"
 )
-if not defined TELEGRAM_JOIN_LOG_CHAT_ID if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_JOIN_LOG_CHAT_ID=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_JOIN_LOG_CHAT_ID=%%B"
+if not defined TELEGRAM_JOIN_LOG_CHAT_ID if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_JOIN_LOG_CHAT_ID=" "%ENV_FILE%"`) do set "TELEGRAM_JOIN_LOG_CHAT_ID=%%B"
 )
 rem Локальный Telegram Bot API сервер (Docker) для PDF больше 20 МБ: api_id и api_hash из .env.north-waterfront.
-if not defined TELEGRAM_API_ID if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_API_ID=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_API_ID=%%B"
+if not defined TELEGRAM_API_ID if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_API_ID=" "%ENV_FILE%"`) do set "TELEGRAM_API_ID=%%B"
 )
-if not defined TELEGRAM_API_HASH if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_API_HASH=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_API_HASH=%%B"
+if not defined TELEGRAM_API_HASH if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_API_HASH=" "%ENV_FILE%"`) do set "TELEGRAM_API_HASH=%%B"
 )
-if not defined TELEGRAM_BOT_API_URL if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_BOT_API_URL=" "%~dp0.env.north-waterfront"`) do set "TELEGRAM_BOT_API_URL=%%B"
+if not defined TELEGRAM_BOT_API_URL if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TELEGRAM_BOT_API_URL=" "%ENV_FILE%"`) do set "TELEGRAM_BOT_API_URL=%%B"
 )
-if not defined TZ_BOT_LOG_PATH if exist "%~dp0.env.north-waterfront" (
-  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TZ_BOT_LOG_PATH=" "%~dp0.env.north-waterfront"`) do set "TZ_BOT_LOG_PATH=%%B"
+if not defined TZ_BOT_LOG_PATH if exist "%ENV_FILE%" (
+  for /f "usebackq tokens=1,* delims==" %%A in (`findstr /b "TZ_BOT_LOG_PATH=" "%ENV_FILE%"`) do set "TZ_BOT_LOG_PATH=%%B"
 )
 if not defined TELEGRAM_BOT_TOKEN (
   echo Не найден TELEGRAM_BOT_TOKEN в .env.north-waterfront — задайте переменную и повторите.
@@ -126,8 +131,8 @@ if defined TELEGRAM_API_ID if defined TELEGRAM_API_HASH if not defined TELEGRAM_
 )
 
 rem Состояние чатов и лог — у основного checkout, код и данные — из папки бота.
-if not defined TZ_BOT_LOG_PATH set "TZ_BOT_LOG_PATH=%~dp0logs\tz-bot.log"
-set "TZ_BOT_STATE_PATH=%~dp0.bot-state.json"
+if not defined TZ_BOT_LOG_PATH set "TZ_BOT_LOG_PATH=%MAIN_DIR%logs\tz-bot.log"
+set "TZ_BOT_STATE_PATH=%MAIN_DIR%.bot-state.json"
 pushd "%BOT_DIR%"
 node "tz-demo\tools\bot\run.mjs"
 set "CODE=%errorlevel%"
