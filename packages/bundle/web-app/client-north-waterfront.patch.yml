@@ -539,7 +539,7 @@
               toolCallTimeoutMs: 120000
           smeta:
             name: '@deepseek-ai/dsh-mcp-client'
-            label: Сметы (БелЕНиР)
+            label: Сметы BY
             description: Инструменты mcp__smeta__* — поиск расценок и расчёт позиций. Отметьте, чтобы агент имел доступ; без отметки доступ заблокирован.
             config:
               serverName: smeta
