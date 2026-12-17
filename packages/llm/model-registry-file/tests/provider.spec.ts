@@ -8,7 +8,7 @@ import { createFileserverMock } from '@deepseek-ai/dsh-fileserver-mock'
 import ModelRegistryRuntime from '@deepseek-ai/dsh-model-registry'
 import { startFakeOllama, type FakeOllama } from './fake-ollama.ts'
 import { mountSettings } from './settings-mount.ts'
-import { apply } from '../src/index.ts'
+import { apply, Config } from '../src/index.ts'
 
 const BYTES = new Uint8Array(4096).map((_, i) => i % 7)
 
@@ -26,11 +26,11 @@ beforeEach(async () => {
   workdir = await mkdtemp(join(tmpdir(), 'registry-'))
   await mountSettings(ctx)
   await ctx.plugin(ModelRegistryRuntime)
-  apply(ctx, {
+  apply(ctx, Config({
     manifestUrl: fileserver.manifestUrl,
     ollamaBaseUrl: ollama.baseUrl,
     manifestCacheMs: 60_000,
-  })
+  }))
 })
 
 afterEach(async () => {
@@ -78,7 +78,7 @@ describe('model-registry-file provider', () => {
     try {
       await mountSettings(bare)
       await bare.plugin(ModelRegistryRuntime)
-      apply(bare, { manifestUrl: '', ollamaBaseUrl: ollama.baseUrl, manifestCacheMs: 60_000 })
+      apply(bare, Config({ manifestUrl: '', ollamaBaseUrl: ollama.baseUrl, manifestCacheMs: 60_000 }) )
       const catalog = await bare.modelRegistry.catalog()
       expect(catalog).toMatchObject({ status: 'unconfigured' })
     } finally {
@@ -91,7 +91,7 @@ describe('model-registry-file provider', () => {
     try {
       await mountSettings(bare)
       await bare.plugin(ModelRegistryRuntime)
-      apply(bare, { manifestUrl: fileserver.manifestUrl, ollamaBaseUrl: ollama.baseUrl, manifestCacheMs: 0 })
+      apply(bare, Config({ manifestUrl: fileserver.manifestUrl, ollamaBaseUrl: ollama.baseUrl, manifestCacheMs: 0 }) )
       await bare.modelRegistry.catalog()  // прогрев кэша (TTL 0 — каждый вызов идёт в сеть)
       fileserver.disconnect()
       const catalog = await bare.modelRegistry.catalog()
@@ -145,7 +145,7 @@ describe('model-registry-file provider', () => {
     const bare = new Context()
     try {
       await bare.plugin(ModelRegistryRuntime)
-      apply(bare, { manifestUrl: fileserver.manifestUrl, ollamaBaseUrl: ollama.baseUrl, manifestCacheMs: 60_000 })
+      apply(bare, Config({ manifestUrl: fileserver.manifestUrl, ollamaBaseUrl: ollama.baseUrl, manifestCacheMs: 60_000 }) )
       await expect(bare.modelRegistry.install({ id: 'qwen3-14b' })).rejects.toMatchObject({
         code: 'model-registry/settings-absent',
       })

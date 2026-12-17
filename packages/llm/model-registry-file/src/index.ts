@@ -10,10 +10,10 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rm } from 'node:fs/promises'
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context, Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { RemoteError, type RemoteErrorDetailsMap } from '@deepseek-ai/dsh-typert-protocol'
-import type { SettingsDescriptor, SettingsProvider } from '@deepseek-ai/dsh-settings'
+import type { SettingsDescriptor, SettingsForms } from '@deepseek-ai/dsh-settings'
 import type {
   ModelRegistryTarget, RegistryCatalogView, RegistryModelEntry, RegistryModelView,
 } from '@deepseek-ai/dsh-model-registry/types'
@@ -24,9 +24,6 @@ import { OllamaClient, OllamaError } from './ollama.ts'
 import type { OllamaTags } from './ollama.ts'
 import { piAiRemoveOps, piAiUpsertOps } from './pi-ai-sync.ts'
 import type { PiAiPathOp } from './pi-ai-sync.ts'
-
-/** Settings namespace this provider owns. */
-const NS = 'model-registry'
 
 /** The settings namespace the install mirror writes through. */
 const PI_AI_NS = 'llm-pi-ai'
@@ -43,39 +40,33 @@ export const name = 'model-registry-file'
 /** The capability seam this provider registers into. */
 export const inject = ['modelRegistry']
 
-/** Plugin config; the composition base of the settings namespace. */
+/** Plugin config; volatile fields are editable in Settings without remounting. */
 export interface Config {
   /** Internal fileserver manifest URL; empty leaves the panel unconfigured. */
-  manifestUrl?: string
+  manifestUrl: Volatile<string>
   /** Ollama HTTP base URL. */
-  ollamaBaseUrl?: string
+  ollamaBaseUrl: Volatile<string>
   /** Manifest cache lifetime in milliseconds. */
-  manifestCacheMs?: number
+  manifestCacheMs: Volatile<number>
 }
 
-export const Config: z<Config> = z.object({
-  manifestUrl: z.string().default(''),
-  ollamaBaseUrl: z.string().default(DEFAULT_OLLAMA_BASE_URL),
-  manifestCacheMs: z.number().default(DEFAULT_MANIFEST_CACHE_MS),
+export const Config = z.object({
+  manifestUrl: z.string().default('').volatile(),
+  ollamaBaseUrl: z.string().default(DEFAULT_OLLAMA_BASE_URL).volatile(),
+  manifestCacheMs: z.number().default(DEFAULT_MANIFEST_CACHE_MS).volatile(),
 })
 
-/** Apply: mount the settings section and register the serving target. */
+/** Apply: register the serving target and follow live configuration edits. */
 export function apply(ctx: Context, config: Config): void {
-  let current: Config = config
-  ctx.inject(['settings'], (settingsCtx) => {
-    settingsCtx.settings.installSection(ctx, NS, Config, config, {
-      setSource: (source) => { current = source() },
-      onChange: () => { cache = undefined },
-    })
-  })
   let cache: { at: number; models: readonly RegistryModelEntry[] } | undefined
-  const client = (): OllamaClient => new OllamaClient({ baseUrl: current.ollamaBaseUrl ?? DEFAULT_OLLAMA_BASE_URL })
+  ctx.on('loader/volatile-update', () => { cache = undefined })
+  const client = (): OllamaClient => new OllamaClient({ baseUrl: config.ollamaBaseUrl.get() })
 
   /** Fresh manifest read for install decisions (the catalog path owns the cache). */
   const manifestNow = async (signal?: AbortSignal): Promise<readonly RegistryModelEntry[]> => {
     let response: Response
     try {
-      response = await fetch(current.manifestUrl ?? '', signal === undefined ? {} : { signal })
+      response = await fetch(config.manifestUrl.get(), signal === undefined ? {} : { signal })
     } catch (error: unknown) {
       remote('model-registry/manifest-invalid', `the fileserver is unreachable: ${reasonOf(error)}`, { reason: `fileserver unreachable: ${reasonOf(error)}` })
     }
@@ -100,12 +91,12 @@ export function apply(ctx: Context, config: Config): void {
       const engine = tags === undefined
         ? { reachable: false as const, reason: engineDownReason }
         : { reachable: true as const, ...tags.version === undefined ? {} : { version: tags.version } }
-      const url = current.manifestUrl ?? ''
+      const url = config.manifestUrl.get()
       if (url.length === 0) {
         return { status: 'unconfigured', reason: 'set the internal fileserver manifest URL in Settings → Model catalog' }
       }
       let entries: readonly RegistryModelEntry[]
-      if (cache !== undefined && Date.now() - cache.at < (current.manifestCacheMs ?? DEFAULT_MANIFEST_CACHE_MS)) {
+      if (cache !== undefined && Date.now() - cache.at < config.manifestCacheMs.get()) {
         entries = cache.models
       } else {
         let response: Response
@@ -157,7 +148,7 @@ export function apply(ctx: Context, config: Config): void {
         mapOllama(error)
       }
       await rm(dest, { force: true })
-      await syncPiAi(ctx, current.ollamaBaseUrl ?? DEFAULT_OLLAMA_BASE_URL, entry)
+      await syncPiAi(ctx, config.ollamaBaseUrl.get(), entry)
     },
     async remove(id, signal) {
       try {
@@ -236,7 +227,7 @@ function mapOllama(error: unknown): never {
 }
 
 /** The settings service when the composition mounts one, else the loud failure. */
-function settingsOf(ctx: Context): SettingsProvider {
+function settingsOf(ctx: Context): SettingsForms {
   const settings = ctx.get('settings')
   if (settings === undefined) {
     return remote('model-registry/settings-absent', 'the settings service is not mounted in this composition; install/remove needs it to mirror the llm-pi-ai user layer', {})
@@ -246,7 +237,7 @@ function settingsOf(ctx: Context): SettingsProvider {
 
 /** The llm-pi-ai descriptor when the namespace is registered, else the loud failure. */
 function describePiAi(ctx: Context): SettingsDescriptor {
-  const descriptor = settingsOf(ctx).describe().find(found => found.ns === PI_AI_NS)
+  const descriptor = settingsOf(ctx).describe().find(found => String(found.ns) === PI_AI_NS)
   if (descriptor === undefined) {
     return remote('model-registry/settings-absent', `the "${PI_AI_NS}" settings namespace is not registered; mount dsh-llm-pi-ai for the model-picker mirror`, {})
   }

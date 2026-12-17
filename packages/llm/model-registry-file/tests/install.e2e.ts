@@ -9,7 +9,7 @@ import { createFileserverMock } from '@deepseek-ai/dsh-fileserver-mock'
 import ModelRegistryRuntime from '@deepseek-ai/dsh-model-registry'
 import { mountSettings } from './settings-mount.ts'
 import { OllamaClient } from '../src/ollama.ts'
-import { apply } from '../src/index.ts'
+import { apply, Config } from '../src/index.ts'
 
 const E2E = process.env.DSH_MODEL_REGISTRY_E2E === '1'
 const BASE = process.env.DSH_OLLAMA_URL ?? 'http://127.0.0.1:11434'
@@ -43,7 +43,7 @@ describe.skipIf(!E2E)('model-registry-file e2e (real ollama)', () => {
     fileserver.gguf({ id, bytes })
     await mountSettings(ctx)
     await ctx.plugin(ModelRegistryRuntime)
-    apply(ctx, { manifestUrl: fileserver.manifestUrl, ollamaBaseUrl: BASE, manifestCacheMs: 60_000 })
+    apply(ctx, Config({ manifestUrl: fileserver.manifestUrl, ollamaBaseUrl: BASE, manifestCacheMs: 60_000 }) )
     await ctx.modelRegistry.install({ id })
     const tags = await new OllamaClient({ baseUrl: BASE }).tags()
     expect(tags.models.has(id)).toBe(true)
