@@ -62,6 +62,25 @@ test('normAnswerHtml: цитаты, mark, источники, галерея и 
   assert.equal(R.citationQuery(first), 'СН 2.04.01-2020, п.15.1, стр.36');
 });
 
+test('normAnswerHtml: замечания к опоре на источники рендерятся как markdown', () => {
+  const { R } = openRender();
+  const response = {
+    answer: 'См. *(СН 2.04.01-2020, п.9.2, стр.15)* [1].',
+    found: true,
+    sources: [{ code: 'СН 2.04.01-2020', title: 'Защита от шума', prefix: 'п.', num: '9.2', page: 15 }],
+    grounding_issues: [
+      '**Нормативные значения по таблице 9.2** (примеры):\n\n| Конструкция | $R_{w,норм}$, дБ |\n|---|---|\n| Перекрытия между помещениями квартир (кат.',
+      'А/Б/В) | 54/52/50 |',
+    ],
+  };
+  const html = R.normAnswerHtml(response);
+  assert.match(html, /Замечания к опоре на источники/);
+  assert.match(html, /<b>Нормативные значения по таблице 9\.2<\/b>/);
+  assert.match(html, /<table>.*<th>Конструкция<\/th>.*<td>Перекрытия между помещениями квартир \(кат\. А\/Б\/В\)<\/td><td>54\/52\/50<\/td>/s);
+  assert.doesNotMatch(html, /\*\*Нормативные/);
+  assert.doesNotMatch(html, /кат\.; А/);
+});
+
 test('docsAnswerHtml: markdown, вложения NW через прокси и ссылки', () => {
   const { R } = openRender('http://127.0.0.1:8770/index.html?quarter=7');
   const html = R.docsAnswerHtml('**Ответ:** толщина 150 мм (АР, лист 14).\n\n![Схема](/api/nw/attachment?path=img/1.png)\n\n[лист](https://example.com/a?x=1&y=2)');

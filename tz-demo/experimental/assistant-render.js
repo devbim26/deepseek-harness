@@ -184,12 +184,17 @@
       : `<div class="as-md">${md(response.answer || 'Не нашёл в корпусе.', { mode: 'norm', sources })}</div>`;
     const warnings = [];
     if (Array.isArray(response.dropped_citations) && response.dropped_citations.length) {
-      warnings.push('Отброшены цитаты вне контекста: ' + response.dropped_citations.join('; '));
+      warnings.push(`<p class="as-warn">${WARN_ICON}<span>${esc('Отброшены цитаты вне контекста: ' + response.dropped_citations.join('; '))}</span></p>`);
     }
     if (Array.isArray(response.grounding_issues) && response.grounding_issues.length) {
-      warnings.push('Замечания к опоре на источники: ' + response.grounding_issues.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join('; '));
+      const issues = response.grounding_issues
+        .map((item) => (typeof item === 'string' ? item.trim() : JSON.stringify(item)))
+        .filter(Boolean);
+      if (issues.length) {
+        warnings.push(`<div class="as-warn">${WARN_ICON}<div class="as-warn-body"><div class="as-warn-title">Замечания к опоре на источники:</div><div class="as-md">${md(issues.join(' '), { mode: 'norm', sources })}</div></div></div>`);
+      }
     }
-    if (warnings.length) html += `<p class="as-warn">${WARN_ICON}<span>${esc(warnings.join(' '))}</span></p>`;
+    if (warnings.length) html += warnings.join('');
     if (typeof response.chart_png === 'string' && response.chart_png) {
       html += `<div class="as-figrow"><a href="${att(response.chart_png)}" target="_blank" rel="noopener noreferrer"><img src="${att(response.chart_png)}" alt="График расчёта" loading="lazy"></a><div class="as-figcap">График расчёта — открыть в полном размере</div></div>`;
     }

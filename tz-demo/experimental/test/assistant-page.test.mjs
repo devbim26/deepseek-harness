@@ -10,6 +10,7 @@ import { JSDOM } from 'jsdom';
 const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RENDER = readFileSync(resolve(DIR, 'assistant-render.js'), 'utf8');
 const APP = readFileSync(resolve(DIR, 'assistant.js'), 'utf8');
+const CSS = readFileSync(resolve(DIR, 'assistant.css'), 'utf8');
 const FIXTURE = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"></head><body><main id="page"><h1>Проверки ТЗ</h1></main><script>${RENDER}</script><script>${APP}</script></body></html>`;
 
 const sampleNorm = () => ({
@@ -39,13 +40,14 @@ async function waitFor(check, timeoutMs = 1500) {
 const click = (window, node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 const submit = (window, form) => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 
-function openAssistant(t, { onFetch, search = '', stored } = {}) {
+function openAssistant(t, { onFetch, search = '', stored, onWindow } = {}) {
   const calls = [];
   const dom = new JSDOM(FIXTURE, {
     url: `http://127.0.0.1:8770/index.html${search}`,
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse(window) {
+      if (onWindow) onWindow(window);
       if (stored !== undefined) window.localStorage.setItem('tz-assistant-v1', JSON.stringify(stored));
       window.fetch = async (input, init = {}) => {
         const url = new URL(typeof input === 'string' ? input : input.url, 'http://127.0.0.1:8770');
@@ -94,18 +96,114 @@ test('кнопка открывает панель, Esc и клик по фон�
   assert.equal(document.getElementById('as-panel').hidden, true);
 });
 
-test('нормативный режим: фильтр типов, ответ с цитатами, источником и галереей, клик по цитате', async (t) => {
+test('окно ассистента открывается на половину экрана и регулирует ширину', async (t) => {
+  assert.match(CSS, /\.as-panel\s*\{[^}]*width:\s*min\(100vw,\s*max\(360px,\s*50vw\)\)/);
+  const { window, document } = openAssistant(t, {
+    onWindow(window) {
+      window.innerWidth = 1024;
+    },
+  });
+  await waitFor(() => document.getElementById('as-fab'));
+  const panel = document.getElementById('as-panel');
+  const resizer = document.getElementById('as-resizer');
+  assert.equal(resizer.getAttribute('role'), 'separator');
+  assert.equal(resizer.getAttribute('aria-orientation'), 'vertical');
+  assert.equal(resizer.getAttribute('aria-controls'), 'as-panel');
+  panel.getBoundingClientRect = () => ({ width: Number.parseFloat(panel.style.width) || 512 });
+  click(window, document.getElementById('as-fab'));
+  assert.equal(panel.hidden, false);
+  assert.equal(resizer.getAttribute('aria-valuemin'), '360');
+  assert.equal(resizer.getAttribute('aria-valuemax'), '1024');
+  assert.equal(resizer.getAttribute('aria-valuenow'), '512');
+
+  resizer.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 600 }));
+  assert.equal(document.body.classList.contains('as-resizing'), true);
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: 520 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: 520 }));
+  assert.equal(document.body.classList.contains('as-resizing'), false);
+  assert.equal(panel.style.width, '592px');
+  assert.equal(resizer.getAttribute('aria-valuenow'), '592');
+  assert.equal(window.localStorage.getItem('tz-assistant-width-v1'), '592');
+
+  resizer.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 592 }));
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: 2400 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: 2400 }));
+  assert.equal(panel.style.width, '360px');
+  resizer.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 360 }));
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: -1200 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: -1200 }));
+  assert.equal(panel.style.width, '1024px');
+
+  resizer.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  assert.equal(panel.style.width, '1024px');
+  resizer.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+  assert.equal(panel.style.width, '');
+  assert.equal(window.localStorage.getItem('tz-assistant-width-v1'), null);
+  resizer.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  assert.equal(panel.style.width, '536px');
+  resizer.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  assert.equal(panel.style.width, '512px');
+  resizer.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+  assert.equal(panel.style.width, '1024px');
+  resizer.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+  assert.equal(panel.style.width, '');
+
+  resizer.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 512 }));
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: 437 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: 437 }));
+  assert.equal(window.localStorage.getItem('tz-assistant-width-v1'), '587');
+  await settle(50);
+});
+
+test('окно ассистента восстанавливает сохранённую ширину и зажимает её по экрану', async (t) => {
+  const { window, document } = openAssistant(t, {
+    onWindow(window) {
+      window.innerWidth = 1024;
+      window.localStorage.setItem('tz-assistant-width-v1', '700');
+    },
+  });
+  await waitFor(() => document.getElementById('as-fab'));
+  const panel = document.getElementById('as-panel');
+  panel.getBoundingClientRect = () => ({ width: Number.parseFloat(panel.style.width) || 512 });
+  click(window, document.getElementById('as-fab'));
+  assert.equal(panel.style.width, '700px');
+  assert.equal(document.getElementById('as-resizer').getAttribute('aria-valuenow'), '700');
+
+  window.innerWidth = 640;
+  window.dispatchEvent(new window.Event('resize'));
+  assert.equal(panel.style.width, '640px');
+  window.innerWidth = 1200;
+  window.dispatchEvent(new window.Event('resize'));
+  assert.equal(panel.style.width, '700px');
+  await settle(50);
+});
+
+test('на узком экране окно ассистента занимает всю ширину без перегородки', async (t) => {
+  const { window, document } = openAssistant(t, {
+    onWindow(window) {
+      window.innerWidth = 500;
+      window.localStorage.setItem('tz-assistant-width-v1', '400');
+    },
+  });
+  await waitFor(() => document.getElementById('as-fab'));
+  const panel = document.getElementById('as-panel');
+  panel.getBoundingClientRect = () => ({ width: Number.parseFloat(panel.style.width) || 500 });
+  click(window, document.getElementById('as-fab'));
+  assert.equal(panel.style.width, '500px');
+  assert.equal(document.getElementById('as-resizer').getAttribute('aria-valuemin'), '500');
+  assert.equal(document.getElementById('as-resizer').getAttribute('aria-valuemax'), '500');
+  await settle(50);
+});
+
+test('нормативный режим: без панели кнопок, ответ с цитатами, источником и галереей, клик по цитате', async (t) => {
   const { window, document, calls } = openAssistant(t);
   await waitFor(() => document.getElementById('as-fab'));
   click(window, document.getElementById('as-fab'));
   await waitFor(() => document.querySelectorAll('#as-toolbar select').length === 2);
   click(window, document.querySelector('.as-tab[data-mode="norm"]'));
-  await waitFor(() => document.querySelectorAll('.as-chip').length >= 3);
-  const sn = [...document.querySelectorAll('.as-chip')].find((chip) => chip.dataset.type === 'СН');
-  assert.ok(sn, 'есть чип СН');
-  assert.match(sn.textContent, /СН.*2/);
-  click(window, sn);
-  assert.equal(document.querySelector('.as-chip[data-type="СН"]').classList.contains('is-on'), true);
+  await waitFor(() => document.getElementById('as-toolbar').hidden);
+  assert.equal(document.getElementById('as-toolbar').textContent, '');
+  assert.equal(document.getElementById('as-catalog'), null);
   const input = document.getElementById('as-input');
   input.value = 'Какая звукоизоляция перекрытий?';
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -113,7 +211,7 @@ test('нормативный режим: фильтр типов, ответ с 
   await waitFor(() => document.querySelector('#as-messages .as-srcs'));
   const ask = calls.filter((call) => call.path === '/api/assistant/norm/ask').at(-1);
   assert.equal(ask.body.question, 'Какая звукоизоляция перекрытий?');
-  assert.deepEqual(ask.body.doc_types, ['СН']);
+  assert.equal(ask.body.doc_types, null);
   assert.equal(ask.body.doc, null);
   assert.equal(ask.body.deep, false);
   assert.equal(ask.body.tree, false);
@@ -132,7 +230,46 @@ test('нормативный режим: фильтр типов, ответ с 
   assert.equal(normChat.messages.length, 4);
   assert.equal(normChat.messages[0].text, 'Какая звукоизоляция перекрытий?');
   assert.equal(normChat.messages[1].kind, 'norm');
-  assert.equal(normChat.docTypes[0], 'СН');
+});
+
+test('нормативный ответ: инлайн-формулы запускают KaTeX без блочных формул', async (t) => {
+  const mathCalls = [];
+  const stored = {
+    active: { docs: null, norm: 'cm' },
+    chats: {
+      cm: {
+        id: 'cm', mode: 'norm', title: 'Формулы', createdAt: 1, updatedAt: 2, docTypes: [], doc: null,
+        answerMode: 'standard', useContext: false, draft: '',
+        messages: [
+          { role: 'user', text: 'Какие индексы нормируются?', at: 1 },
+          {
+            role: 'assistant', kind: 'norm', at: 2,
+            response: {
+              answer: 'Индекс изоляции воздушного шума конструкции $R_w$, дБ и $R_{A,тран}$, дБА.',
+              found: true, sources: [], figures: [], hits: [], meta: {},
+            },
+          },
+        ],
+      },
+    },
+  };
+  const { window, document } = openAssistant(t, {
+    stored,
+    onWindow(window) {
+      window.renderMathInElement = (root, options) => mathCalls.push({ root, options });
+    },
+  });
+  await waitFor(() => document.getElementById('as-fab'));
+  click(window, document.getElementById('as-fab'));
+  click(window, document.querySelector('.as-tab[data-mode="norm"]'));
+  await waitFor(() => mathCalls.length === 1);
+  assert.equal(mathCalls[0].root.id, 'as-messages');
+  assert.match(mathCalls[0].root.textContent, /\$R_w\$.*\$R_\{A,тран\}\$/);
+  assert.equal(JSON.stringify(mathCalls[0].options.delimiters), JSON.stringify([
+    { left: '$$', right: '$$', display: true },
+    { left: '$', right: '$', display: false },
+  ]));
+  assert.equal(mathCalls[0].options.throwOnError, false);
 });
 
 test('документация: объект из адреса, селекты, запрос с кварталом и домом, markdown-ответ', async (t) => {
@@ -177,7 +314,7 @@ test('история чатов: список, переключение, уда�
   await waitFor(() => document.getElementById('as-fab'));
   click(window, document.getElementById('as-fab'));
   click(window, document.querySelector('.as-tab[data-mode="norm"]'));
-  await waitFor(() => document.querySelectorAll('.as-chip').length >= 3);
+  await waitFor(() => document.getElementById('as-toolbar').hidden);
   click(window, document.querySelector('[data-action="toggle-history"]'));
   assert.equal(document.getElementById('as-history').hidden, false);
   const rows = [...document.querySelectorAll('.as-history-row')];
@@ -195,7 +332,7 @@ test('история чатов: список, переключение, уда�
   assert.equal(saved.active.norm, 'c2');
 });
 
-test('каталог документов задаёт фильтр, ошибка предлагает повтор без дубля вопроса, дип-ресерч и остановка', async (t) => {
+test('ошибка предлагает повтор без дубля вопроса и остановка', async (t) => {
   const { window, document, calls } = openAssistant(t, {
     onFetch: async ({ url, body, init, calls: list }) => {
       if (url.pathname === '/api/assistant/norm/ask' && body?.question === 'Висит?') {
@@ -208,32 +345,13 @@ test('каталог документов задаёт фильтр, ошибк�
         && list.filter((call) => call.path === '/api/assistant/norm/ask' && call.body?.question === 'Какая ошибка?').length === 1) {
         return responseOf(500, { error: 'DOC6.0 недоступен: timeout' });
       }
-      if (url.pathname === '/api/assistant/norm/ask' && body?.deep) return responseOf(200, { run_id: 'deep-1' });
-      if (url.pathname === '/api/assistant/norm/deep') {
-        const count = list.filter((call) => call.path === '/api/assistant/norm/deep').length;
-        if (count <= 1) return responseOf(200, { running: true, stage: 'search', stage_detail: 'ищу', steps: [] });
-        return responseOf(200, { running: false, result: sampleNorm() });
-      }
       return null;
     },
   });
   await waitFor(() => document.getElementById('as-fab'));
   click(window, document.getElementById('as-fab'));
   click(window, document.querySelector('.as-tab[data-mode="norm"]'));
-  await waitFor(() => document.querySelectorAll('.as-chip').length >= 3);
-
-  click(window, document.querySelector('[data-action="catalog-open"]'));
-  await waitFor(() => document.querySelector('.as-doc-card'));
-  const search = document.querySelector('[data-field="catalog-search"]');
-  search.value = 'шум';
-  search.dispatchEvent(new window.Event('input', { bubbles: true }));
-  assert.equal(document.querySelectorAll('.as-doc-card').length, 1);
-  click(window, document.querySelector('.as-doc-card-head'));
-  await waitFor(() => document.querySelector('.as-doc-body'));
-  assert.match(document.querySelector('.as-doc-body p').textContent, /защиты от шума/);
-  click(window, document.querySelector('[data-action="catalog-ask"]'));
-  assert.match(document.querySelector('.as-docchip').textContent, /СН 2\.04\.01-2020/);
-  assert.equal(document.getElementById('as-catalog').hidden, true);
+  await waitFor(() => document.getElementById('as-toolbar').hidden);
 
   const input = document.getElementById('as-input');
   input.value = 'Какая ошибка?';
@@ -241,20 +359,12 @@ test('каталог документов задаёт фильтр, ошибк�
   submit(window, document.getElementById('as-form'));
   await waitFor(() => document.querySelector('#as-messages .as-warn'));
   const normalAsk = calls.filter((call) => call.path === '/api/assistant/norm/ask').at(-1);
-  assert.equal(normalAsk.body.doc, 'СН 2.04.01-2020');
+  assert.equal(normalAsk.body.doc, null);
+  assert.equal(normalAsk.body.deep, false);
   click(window, document.querySelector('[data-action="retry"]'));
   await waitFor(() => document.querySelector('#as-messages .as-srcs'));
   assert.equal(document.querySelectorAll('#as-messages .as-msg.as-user').length, 1, 'вопрос не задублирован');
   assert.equal(document.querySelectorAll('#as-messages .as-warn').length, 0);
-
-  click(window, document.querySelector('[data-action="answer-mode"][data-mode-value="deep"]'));
-  input.value = 'Сложный вопрос';
-  input.dispatchEvent(new window.Event('input', { bubbles: true }));
-  submit(window, document.getElementById('as-form'));
-  await waitFor(() => calls.filter((call) => call.path === '/api/assistant/norm/deep').length >= 2 && document.querySelectorAll('#as-messages .as-srcs').length >= 2);
-  const deepAsk = calls.filter((call) => call.path === '/api/assistant/norm/ask').at(-1);
-  assert.equal(deepAsk.body.deep, true);
-  assert.equal(deepAsk.body.tree, false);
 
   input.value = 'Висит?';
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
