@@ -16,7 +16,8 @@ import {
   loadRequirementDocuments,
   saveRequirementDocumentResult,
   updateRequirementDocumentTask,
-} from './requirement-documents.mjs';
+  httpStatusOfError,
+} from './structuring/index.mjs';
 import { typicalTask } from '../tools/agent-tasks.mjs';
 import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer } from '../tools/structured-update.mjs';
 
@@ -107,10 +108,7 @@ function readJsonBody(req) {
 
 function statusOfError(error) {
   if (error instanceof RequestError) return error.status;
-  if (error?.code === 'NOT_FOUND') return 404;
-  if (error?.code === 'CONFLICT') return 409;
-  if (error?.code === 'INVALID') return 400;
-  return 500;
+  return httpStatusOfError(error);
 }
 
 // Объект DATA из собранной страницы структурированного ТЗ: маркер «const DATA = », затем сбалансированный
@@ -320,7 +318,7 @@ export function createExperimentServer({
             result.reportPath = job.reportPath;
             result.reportName = job.reportName;
           }
-          saveRequirementDocumentResult({ resultsDir, documentId: found.document.documentId, result });
+          saveRequirementDocumentResult({ dir: documentsDir, resultsDir, documentId: found.document.documentId, result });
           job.recordUpdated = true;
           job.updateNote = fallback ? 'итог-блок не пришёл — поля собраны из ответа' : '';
         }

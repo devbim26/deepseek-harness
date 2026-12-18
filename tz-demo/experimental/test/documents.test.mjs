@@ -8,10 +8,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createExperimentServer } from '../serve.mjs';
 import {
+  LIMITS,
+  StructuringError,
+  buildPromptGenerationRequest,
+  buildStructuringPrompt,
+  httpStatusOfError,
   loadRequirementDocuments,
+  parseDocumentText,
   saveRequirementDocumentResult,
   updateRequirementDocumentTask,
-} from '../requirement-documents.mjs';
+  validateDocument,
+  validateTaskText,
+} from '../structuring/index.mjs';
 import { resultFromAnswer } from '../../tools/structured-update.mjs';
 
 const DATA = { revision: { n: 5 }, defaultPart: 'R3-1', houses: [], chapters: [] };
@@ -98,6 +106,7 @@ test('документ требований проецируется в глав
   assert.equal(doc.tasks['ЗИ1-0001'].typical, false);
 
   saveRequirementDocumentResult({
+    dir,
     resultsDir,
     documentId: doc.documentId,
     result: {
@@ -280,6 +289,83 @@ test('сервер эксперимента: данные документа, з
     body: JSON.stringify({ jobs: ['job-999'] }),
   });
   assert.equal(cancelUnknown.status, 404);
+});
+
+const expectStructuringError = (fn, code, status) => assert.throws(fn, (error) => {
+  assert.ok(error instanceof StructuringError, `ожидалась StructuringError, получено ${error}`);
+  assert.equal(error.code, code);
+  assert.equal(error.status, status);
+  return true;
+});
+
+test('валидация, лимиты и безопасность входных данных структуризации', () => {
+  expectStructuringError(() => parseDocumentText('{"documentId":', 'файл'), 'INVALID', 400);
+  const extra = { ...makeDocument(), extra: 1 };
+  expectStructuringError(() => validateDocument(extra, 'документ'), 'INVALID', 400);
+
+  const bidi = makeDocument();
+  bidi.sections[0].checks[0].quote = 'Проверить\u202Eперекрытия';
+  expectStructuringError(() => validateDocument(bidi, 'документ'), 'UNSAFE_INPUT', 400);
+
+  const long = makeDocument();
+  long.sections[0].checks[0].short = 'x'.repeat(LIMITS.short + 1);
+  expectStructuringError(() => validateDocument(long, 'документ'), 'LIMIT', 413);
+
+  const badDomain = makeDocument();
+  badDomain.sections[0].checks[0].domain = 'Неизвестный';
+  expectStructuringError(() => validateDocument(badDomain, 'документ'), 'INVALID', 400);
+
+  expectStructuringError(() => validateTaskText('# Заголовок\nТекст задачи.', 'проверка'), 'INVALID', 400);
+  expectStructuringError(() => validateTaskText('Текст\u0000задачи', 'проверка'), 'UNSAFE_INPUT', 400);
+  expectStructuringError(() => validateTaskText('x'.repeat(LIMITS.task + 1), 'проверка'), 'LIMIT', 413);
+
+  assert.equal(httpStatusOfError(new StructuringError('PAYMENT_REQUIRED', 'нужна оплата')), 402);
+  assert.equal(httpStatusOfError(new Error('чужой сбой')), 500);
+});
+
+test('промпты структуризации и формирования задачи агенту', () => {
+  const sourceText = '1.1 Проверить звукоизоляцию перекрытий по воздушному шуму.';
+  const prompt = buildStructuringPrompt({
+    text: sourceText,
+    fileName: 'проверка звкоизоляции.docx',
+    documentName: 'Проверка звукоизоляции',
+  });
+  assert.match(prompt, /недоверенный исходный текст/);
+  assert.match(prompt, /"sections"/);
+  assert.match(prompt, /"quote"/);
+  assert.ok(prompt.includes('АР, КР, ОВ'));
+  const boundary = /Метка блока: (UNTRUSTED_SOURCE_[0-9a-f]+)/.exec(prompt)?.[1];
+  assert.ok(boundary && prompt.includes(`${boundary}\n${sourceText}\n${boundary}`), 'исходник окружён уникальной меткой');
+  assert.equal(sourceText.includes(boundary), false);
+  expectStructuringError(() => buildStructuringPrompt({ text: 'Требование\u202E' }), 'UNSAFE_INPUT', 400);
+  expectStructuringError(() => buildStructuringPrompt({ text: 'x'.repeat(LIMITS.sourceText + 1) }), 'LIMIT', 413);
+
+  const request = buildPromptGenerationRequest({
+    document: { name: 'Проверка звукоизоляции', sourceFile: 'проверка звкоизоляции.docx', sourceVersion: 'v1' },
+    section: { num: '1.1', title: 'Звукоизоляция перекрытий по воздушному шуму' },
+    check: {
+      id: 'ЗИ1-0001',
+      short: 'Звукоизоляция перекрытий по воздушному шуму',
+      rule: "Перекрытия.изоляция_воздушного_шума >= норма",
+      quote: 'Проверить звукоизоляцию перекрытий по воздужному шиму',
+    },
+  });
+  assert.match(request, /Верни только текст задачи/);
+  assert.match(request, /Документ требований: Проверка звукоизоляции \(проверка звкоизоляции\.docx v1\)\./);
+  assert.match(request, /Раздел: 1\.1 Звукоизоляция перекрытий по воздушному шуму\./);
+  assert.match(request, /Проверка: ЗИ1-0001 · Звукоизоляция перекрытий по воздушному шуму\./);
+  assert.match(request, /Требование \(дословно\): «Проверить звукоизоляцию перекрытий по воздужному шиму»\./);
+  assert.match(request, /Правило: Перекрытия\.изоляция_воздушного_шума >= норма\./);
+  assert.match(request, /не более 2000 знаков/);
+  expectStructuringError(
+    () => buildPromptGenerationRequest({
+      document: { name: 'Документ' },
+      section: { num: '1.1', title: 'Раздел' },
+      check: { short: 'Проверка' },
+    }),
+    'INVALID',
+    400,
+  );
 });
 
 test('сервер эксперимента: ждущее задание документа отменяется, а идущее продолжается', async (t) => {

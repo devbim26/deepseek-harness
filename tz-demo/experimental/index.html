@@ -86,15 +86,17 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .doc-marker-x { flex: none; width: 14px; height: 14px; }
 
 /* Сводная карточка ТЗ: обложка, счётчики и статусы активной главы. */
-.tz-card { display: flex; flex: none; align-items: stretch; min-height: 136px; margin: 0 20px 12px; overflow: hidden; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 10px rgba(30, 136, 229, .10); }
+.tz-card { display: flex; flex: none; align-items: stretch; min-height: 136px; margin: 0 20px 12px; padding: 0; overflow: hidden; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 10px rgba(30, 136, 229, .10); text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.tz-card:hover { border-color: var(--accent-strong); background: #f2f8ff; box-shadow: 0 0 0 3px rgba(30, 136, 229, .16), 0 6px 20px rgba(30, 136, 229, .18); }
+.tz-card:hover .tz-title, .tz-card:hover .tz-edit { color: var(--accent-strong); }
+.tz-card:active { background: #eaf4ff; box-shadow: 0 0 0 3px rgba(30, 136, 229, .2), 0 2px 8px rgba(30, 136, 229, .14); }
 .tz-cover { position: relative; display: flex; flex: none; flex-direction: column; justify-content: space-between; width: 104px; padding: 12px; overflow: hidden; background-color: var(--ink); background-image: linear-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .08) 1px, transparent 1px); background-size: 100% 20px, 20px 100%; color: #fff; }
 .tz-cover::after { content: ''; position: absolute; top: 22%; right: -30%; width: 160%; height: 1px; background: var(--accent); opacity: .8; transform: rotate(-36deg); transform-origin: right top; }
 .tz-cover-kicker { position: relative; z-index: 1; color: rgba(255, 255, 255, .62); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
 .tz-cover-num { position: relative; z-index: 1; font-size: 38px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.04em; line-height: .95; }
 .tz-body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; padding: 11px 16px; }
-.tz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
-.tz-title { font-size: 19px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
-.tz-switch { flex: none; min-height: 24px; padding: 0 8px; font-size: 11px; color: var(--accent-strong); }
+.tz-title { font-size: 19px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; transition: color .15s ease; }
+.tz-edit { align-self: flex-end; flex: none; padding: 0 16px 14px 0; color: var(--ink-3); font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; transition: color .15s ease; }
 .tz-chapter { color: var(--ink-3); font-size: 11px; line-height: 1.35; }
 .tz-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin-top: 2px; }
 .tz-metric { display: grid; gap: 0; line-height: 1.1; }
@@ -110,8 +112,6 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .status-pill.is-fail { background: var(--fail-bg); color: var(--fail-ink); }
 .status-pill.is-nd, .status-pill.is-na { background: var(--na-bg); color: var(--na-ink); }
 .status-pill.is-pending { background: var(--accent-tint); color: var(--accent-strong); }
-.tz-check { display: grid; flex: none; place-items: center; width: 54px; padding-right: 12px; color: var(--accent); }
-.tz-check svg { width: 38px; height: 38px; }
 
 /* Дерево проверок: главы, разделы и настроенные требования. */
 .tree-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 12px 16px; scrollbar-gutter: stable; }
@@ -129,12 +129,21 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .tree-count { flex: none; padding-right: 4px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .count-configured { color: var(--accent-strong); font-weight: 500; }
 .tree-group { margin-left: 20px; }
-.tree-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 24px); margin: 5px 0 5px 24px; padding: 8px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(15, 27, 45, .05); color: var(--ink); font-size: 12.5px; line-height: 1.35; text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.tree-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 24px); margin: 5px 0 5px 24px; padding: 8px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(15, 27, 45, .05); color: var(--ink); font-size: 12.5px; line-height: 1.35; text-align: left; cursor: grab; user-select: none; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.tree-check:active { cursor: grabbing; }
 .tree-check:hover { border-color: var(--accent); }
 .tree-check[aria-pressed="true"] { border-color: var(--accent); background: #f1f8ff; }
+.tree-check.is-marked { border-color: var(--accent-strong); background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent-strong), 0 0 0 2px rgba(30, 136, 229, .12); }
+.tree-check.is-dragging { opacity: .55; border-style: dashed; }
 .tree-check-title { min-width: 0; overflow-wrap: anywhere; }
-.tree-check svg { flex: none; width: 15px; height: 15px; color: var(--accent-strong); transition: transform .16s ease; }
-.tree-check[aria-pressed="true"] svg { transform: rotate(90deg); }
+.tree-check-action { flex: none; color: var(--accent-strong); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.tree-check:hover .tree-check-action { text-decoration: underline; }
+body.is-req-dragging { cursor: grabbing; user-select: none; }
+body.is-req-dragging .tree-check { cursor: grabbing; }
+.req-drag-ghost { position: fixed; z-index: 100; display: inline-flex; align-items: center; gap: 6px; max-width: 300px; padding: 6px 10px; border: 1px solid var(--accent-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgba(15, 27, 45, .18); color: var(--accent-strong); font-size: 12px; font-weight: 500; line-height: 1.25; pointer-events: none; }
+.selected-pane { position: relative; }
+.selected-pane.is-drop-target { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30, 136, 229, .14), 0 8px 22px rgba(30, 136, 229, .14); }
+.selected-pane.is-drop-target::after { content: 'Отпустите, чтобы добавить в «выбрано»'; position: absolute; left: 50%; bottom: 18px; z-index: 4; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: var(--accent-strong); color: #fff; font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(15, 27, 45, .2); }
 
 /* Панель «выбрано»: пакет, сводка, карточки проверок и журнал запуска. */
 .selected-actions { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
@@ -321,7 +330,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .twisty svg, .tree-check svg { transition: none; }
+  .twisty svg { transition: none; }
 }
 @media (max-width: 1180px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
@@ -350,14 +359,14 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .page { padding: var(--s4) var(--s4) var(--s5); }
   .pane-head { padding: 12px 14px; }
   .pane-title { font-size: 25px; }
-  .tz-card { margin: 0 14px 10px; }
+  .tz-card { flex-wrap: wrap; margin: 0 14px 10px; }
   .tz-cover { width: 72px; padding: 10px; }
   .tz-cover-num { font-size: 28px; }
   .tz-body { padding: 10px 12px; }
   .tz-title { font-size: 16px; }
+  .tz-edit { flex: 0 0 100%; align-self: stretch; padding: 0 12px 10px; font-size: 11px; text-align: right; }
   .tz-metrics { gap: 4px 16px; }
   .tz-metric b { font-size: 22px; }
-  .tz-check { display: none; }
   .tree-scroll { padding: 0 8px 12px; }
   .selected-summary { margin: 0 14px 10px; }
   .selected-scroll { padding: 0 14px 12px; }
@@ -457,19 +466,16 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
         <a class="icon-btn" href="/uploads.html" title="Загрузка документов" aria-label="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
         <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden></div>
       </header>
-      <article class="tz-card" id="tz-card" aria-live="polite">
-        <div class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker" id="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></div>
-        <div class="tz-body">
-          <div class="tz-head">
-            <h3 class="tz-title" id="tz-title">Загрузка данных…</h3>
-            <button type="button" class="btn btn-sm tz-switch" id="documents-open" data-action="open-documents" title="Выбрать документ требований">Документ</button>
-          </div>
-          <p class="tz-chapter" id="tz-chapter"></p>
-          <div class="tz-metrics" id="tz-metrics"></div>
-          <div class="status-pills" id="tz-pills"></div>
-        </div>
-        <div class="tz-check" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21.5 17 29 31 12"/></svg></div>
-      </article>
+      <button type="button" class="tz-card" id="tz-card" data-action="open-documents" aria-live="polite" title="Выбрать документ требований" aria-label="Выбрать документ требований">
+        <span class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker" id="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></span>
+        <span class="tz-body">
+          <span class="tz-title" id="tz-title">Загрузка данных…</span>
+          <span class="tz-chapter" id="tz-chapter"></span>
+          <span class="tz-metrics" id="tz-metrics"></span>
+          <span class="status-pills" id="tz-pills"></span>
+        </span>
+        <span class="tz-edit" aria-hidden="true">изменить</span>
+      </button>
       <div class="tree-scroll">
         <div id="tree" role="tree" aria-label="Главы и разделы ТЗ" aria-multiselectable="true"></div>
       </div>
@@ -570,7 +576,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   };
   const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
   const TREE_CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>';
-  const TREE_CHECK_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>';
   const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
@@ -595,6 +600,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     selectedNodes: new Set(),
     pickedRecords: new Set(),
     hiddenRecords: new Set(),
+    dragMarks: new Set(),
     openNodes: new Set(),
     runNotes: new Map(),
     activeChapterId: '',
@@ -762,6 +768,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.selectedNodes = new Set(view.selectedNodes);
     state.pickedRecords = new Set(view.pickedRecords);
     state.hiddenRecords = new Set(view.hiddenRecords);
+    state.dragMarks.clear();
     state.openNodes = new Set(view.openNodes);
     if (!state.openNodes.size) {
       const chapter = state.chapterByPart.get(state.activeChapterId) ?? state.chapters[0];
@@ -1027,6 +1034,29 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderAll();
     saveStoredView();
   };
+  const setRecordsIncluded = (ids, included = true) => {
+    let changed = false;
+    for (const id of ids) {
+      const record = state.recordById.get(id);
+      if (!record?.configured) continue;
+      const chapter = chapterOfRecord(record);
+      if (!chapter) continue;
+      const nodeKey = `${chapter.part.id}|${record.section}`;
+      const before = isIncluded(record);
+      if (included) {
+        state.hiddenRecords.delete(record.id);
+        if (!isNodeIncluded(nodeKey)) state.pickedRecords.add(record.id);
+      } else {
+        state.pickedRecords.delete(record.id);
+        if (isNodeIncluded(nodeKey)) state.hiddenRecords.add(record.id);
+      }
+      if (isIncluded(record) !== before) {
+        syncActiveChapter(chapter.part.id);
+        changed = true;
+      }
+    }
+    return changed;
+  };
   const dismissRecord = (id) => {
     const record = state.recordById.get(id);
     if (!record) return;
@@ -1034,6 +1064,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const nodeKey = chapter ? `${chapter.part.id}|${record.section}` : '';
     if (!chapter || !isNodeIncluded(nodeKey)) state.pickedRecords.delete(id);
     state.hiddenRecords.add(id);
+    state.dragMarks.delete(id);
     renderAll();
     saveStoredView();
   };
@@ -1041,6 +1072,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.selectedNodes.clear();
     state.pickedRecords.clear();
     state.hiddenRecords.clear();
+    state.dragMarks.clear();
     renderAll();
     saveStoredView();
   };
@@ -1056,6 +1088,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     $('#tz-cover-kicker').textContent = doc.short;
     $('#tz-cover-num').textContent = pad2(doc.revision);
     $('#tz-title').textContent = doc.name;
+    const card = $('#tz-card');
+    card.title = `Выбрать документ требований: ${doc.name}`;
+    card.setAttribute('aria-label', `Выбрать документ требований: ${doc.name}`);
   }
   function renderTzCard() {
     const chapter = state.chapterByPart.get(state.activeChapterId) ?? state.chapters[0];
@@ -1071,10 +1106,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       { value: stats.checked, label: 'проверено', tone: 'is-accent' },
       { value: stats.unchecked, label: 'без проверки', tone: 'is-muted' },
     ];
-    $('#tz-metrics').innerHTML = metrics.map((metric) => `<div class="tz-metric ${metric.tone}"><b>${fmtCount(metric.value)}</b><span>${metric.label}</span></div>`).join('');
+    $('#tz-metrics').innerHTML = metrics.map((metric) => `<span class="tz-metric ${metric.tone}"><b>${fmtCount(metric.value)}</b><span>${metric.label}</span></span>`).join('');
     $('#tz-pills').innerHTML = statsPillsHtml(stats).replace(/^<div class="status-pills">|<\/div>$/g, '');
-    const switchButton = $('#documents-open');
-    if (switchButton) switchButton.title = `Документ требований: ${doc.name}`;
   }
   function documentCounts(doc) {
     let total = 0;
@@ -1129,7 +1162,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         ${own.map((record) => {
           const status = statusOf(record);
           const pressed = isIncluded(record);
-          return `<button type="button" class="tree-check" data-record-pick="${esc(record.id)}" aria-pressed="${pressed}" title="${esc(`${record.id} · ${status.label}`)}"><span class="tree-check-title">${esc(record.short)}</span>${TREE_CHECK_ICON}</button>`;
+          const marked = state.dragMarks.has(record.id);
+          return `<button type="button" class="tree-check${marked ? ' is-marked' : ''}" data-record-pick="${esc(record.id)}" aria-pressed="${pressed}" title="${esc(`${record.id} · ${status.label}`)}"><span class="tree-check-title">${esc(record.short)}</span><span class="tree-check-action">${pressed ? 'убрать из списка' : 'проверить'}</span></button>`;
         }).join('')}
       </div>` : ''}
     </div>`;
@@ -2224,7 +2258,129 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- События страницы ---------- */
 
-  $('#tree').addEventListener('click', (event) => {
+  const treeRoot = $('#tree');
+  const selectedPane = $('#selected-pane');
+  let pointerDrag = null;
+  let suppressTreeClick = false;
+
+  const clearDragMarks = () => {
+    state.dragMarks.clear();
+    for (const button of treeRoot.querySelectorAll('.tree-check.is-marked')) button.classList.remove('is-marked');
+  };
+  const toggleDragMark = (id) => {
+    if (!state.recordById.get(id)?.configured) return;
+    if (state.dragMarks.has(id)) state.dragMarks.delete(id);
+    else state.dragMarks.add(id);
+    for (const button of treeRoot.querySelectorAll('.tree-check[data-record-pick]')) {
+      if (button.dataset.recordPick === id) button.classList.toggle('is-marked', state.dragMarks.has(id));
+    }
+  };
+  const dragIdsFor = (id) => {
+    const ids = state.dragMarks.has(id) ? [...state.dragMarks] : [id];
+    return ids.filter((item) => state.recordById.get(item)?.configured);
+  };
+  const makeDragGhost = (ids) => {
+    const ghost = document.createElement('div');
+    ghost.className = 'req-drag-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.textContent = ids.length > 1
+      ? `Проверить ${ids.length} ${plural(ids.length, 'требование', 'требования', 'требований')}`
+      : 'Проверить';
+    return ghost;
+  };
+  const updateDropTarget = (x, y) => {
+    const rect = selectedPane.getBoundingClientRect();
+    const inside = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    selectedPane.classList.toggle('is-drop-target', inside);
+    return inside;
+  };
+  const clearDragVisuals = () => {
+    document.querySelector('.req-drag-ghost')?.remove();
+    selectedPane.classList.remove('is-drop-target');
+    document.body.classList.remove('is-req-dragging');
+    for (const node of treeRoot.querySelectorAll('.tree-check.is-dragging')) node.classList.remove('is-dragging');
+  };
+  const stopPointerDrag = () => {
+    if (!pointerDrag) return;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
+    window.removeEventListener('blur', onPointerCancel);
+    clearDragVisuals();
+    pointerDrag = null;
+  };
+  const onPointerMove = (event) => {
+    if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+    if (!pointerDrag.dragging) {
+      if (Math.hypot(event.clientX - pointerDrag.startX, event.clientY - pointerDrag.startY) < 6) return;
+      const ids = dragIdsFor(pointerDrag.id);
+      if (!ids.length) {
+        stopPointerDrag();
+        return;
+      }
+      if (!state.dragMarks.has(pointerDrag.id)) clearDragMarks();
+      pointerDrag.dragging = true;
+      pointerDrag.ids = ids;
+      pointerDrag.ghost = makeDragGhost(ids);
+      document.body.append(pointerDrag.ghost);
+      document.body.classList.add('is-req-dragging');
+      for (const button of treeRoot.querySelectorAll('.tree-check[data-record-pick]')) {
+        if (ids.includes(button.dataset.recordPick)) button.classList.add('is-dragging');
+      }
+    }
+    event.preventDefault();
+    pointerDrag.ghost.style.left = `${event.clientX + 12}px`;
+    pointerDrag.ghost.style.top = `${event.clientY + 12}px`;
+    pointerDrag.overDrop = updateDropTarget(event.clientX, event.clientY);
+  };
+  const finishPointerDrag = (commit) => {
+    if (!pointerDrag) return;
+    const { dragging, ids, overDrop } = pointerDrag;
+    stopPointerDrag();
+    if (!dragging) return;
+    suppressTreeClick = true;
+    setTimeout(() => { suppressTreeClick = false; }, 0);
+    if (commit && overDrop) {
+      const changed = setRecordsIncluded(ids, true);
+      clearDragMarks();
+      if (changed) {
+        renderAll();
+        saveStoredView();
+      }
+    }
+  };
+  const onPointerUp = (event) => {
+    if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+    finishPointerDrag(true);
+  };
+  const onPointerCancel = () => finishPointerDrag(false);
+
+  treeRoot.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey) return;
+    const pick = event.target.closest('.tree-check[data-record-pick]');
+    if (!pick || !state.recordById.get(pick.dataset.recordPick)?.configured) return;
+    if (pointerDrag) stopPointerDrag();
+    suppressTreeClick = false;
+    pointerDrag = {
+      id: pick.dataset.recordPick,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      overDrop: false,
+      ids: [],
+      ghost: null,
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('blur', onPointerCancel);
+  });
+  treeRoot.addEventListener('click', (event) => {
+    if (suppressTreeClick) {
+      suppressTreeClick = false;
+      return;
+    }
     const toggle = event.target.closest('[data-toggle]');
     if (toggle) {
       const key = toggle.dataset.toggle;
@@ -2240,7 +2396,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       return;
     }
     const pick = event.target.closest('[data-record-pick]');
-    if (pick) toggleRecord(pick.dataset.recordPick);
+    if (!pick) return;
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      toggleDragMark(pick.dataset.recordPick);
+      return;
+    }
+    clearDragMarks();
+    toggleRecord(pick.dataset.recordPick);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.dragMarks.size) clearDragMarks();
   });
   $('#tree').addEventListener('keydown', (event) => {
     const link = event.target.closest('[data-select]');

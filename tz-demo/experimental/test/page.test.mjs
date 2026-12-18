@@ -117,6 +117,16 @@ test('страница показывает сводку главы, дерев�
   assert.ok(document.getElementById('tz-topbar-frame'), 'в шапке есть чертёжная рамка: карниз, линия земли и шкала');
   assert.ok(document.getElementById('tz-topbar-facade'), 'в шапке есть ритм пилястр и арок');
   assert.equal(document.querySelector('.brand-sep'), null);
+  const tzCard = document.getElementById('tz-card');
+  assert.equal(tzCard.tagName, 'BUTTON', 'сводная карточка проверок — кнопка по всей площади');
+  assert.equal(tzCard.getAttribute('data-action'), 'open-documents');
+  assert.match(tzCard.getAttribute('aria-label'), /^Выбрать документ требований: /);
+  assert.equal(document.getElementById('documents-open'), null, 'кнопка «Документ» справа удалена');
+  assert.equal(document.querySelector('.tz-head'), null);
+  assert.equal(document.querySelector('.tz-check'), null, 'декоративная галочка справа удалена');
+  const tzEdit = tzCard.querySelector('.tz-edit');
+  assert.equal(tzEdit?.textContent, 'изменить', 'справа серая подпись изменить');
+  assert.equal(tzEdit?.getAttribute('aria-hidden'), 'true');
   assert.equal(document.querySelector('.page-head'), null, 'отдельной строки под шапкой нет');
   assert.equal(document.querySelector('.harness-link'), null);
   assert.equal(document.getElementById('tz-title').textContent, 'ТЗ rev 5 north waterfront');
@@ -126,6 +136,12 @@ test('страница показывает сводку главы, дерев�
     '0 соответствует', '3 частично', '4 не соответствует', '3 нет данных',
   ]);
   assert.equal(document.querySelector('#tree [data-select="R3-1|1.1"]').closest('.tree-node').getAttribute('aria-selected'), 'true');
+  const treeChecks = [...document.querySelectorAll('#tree .tree-check')];
+  assert.ok(treeChecks.length > 0);
+  assert.equal(document.querySelector('#tree .tree-check svg'), null, 'стрелки у требований заменены словами');
+  for (const node of treeChecks) {
+    assert.equal(node.querySelector('.tree-check-action')?.textContent, node.getAttribute('aria-pressed') === 'true' ? 'убрать из списка' : 'проверить');
+  }
   assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (4)');
   assert.equal(document.getElementById('package-run').disabled, false, 'запуск доступен после загрузки задач и агента');
   assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
@@ -175,6 +191,55 @@ test('требование в дереве и корзина скрывают п
   assert.match(document.getElementById('selected-list').textContent, /Проверки в разделе не настроены/);
   click(window, document.querySelector('#tree [data-select="R3-1|1.1"]'));
   assert.equal(cards(document).length, 4, 'повторный выбор раздела возвращает его проверки');
+});
+
+test('требования перетаскиваются в «выбрано», Ctrl+клик отмечает несколько для переноса', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  click(window, document.querySelector('#tree [data-select="R3-1|1.1"]'));
+  assert.deepEqual(cards(document), []);
+  const check = (id) => document.querySelector(`#tree [data-record-pick="${id}"]`);
+  const action = (id) => check(id).querySelector('.tree-check-action')?.textContent;
+  assert.equal(action('ТЗ5-0133'), 'проверить');
+  assert.equal(action('ТЗ5-0140'), 'проверить');
+  const pane = document.getElementById('selected-pane');
+  pane.getBoundingClientRect = () => ({ left: 600, top: 100, right: 1000, bottom: 700, width: 400, height: 600 });
+  const drag = (source, x, y) => {
+    source.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 100 }));
+    window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 110, clientY: 100 }));
+    window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+    assert.ok(document.querySelector('.req-drag-ghost'), 'во время переноса виден маркер перетаскивания');
+    assert.equal(pane.classList.contains('is-drop-target'), true, 'правая панель подсвечена как цель');
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  };
+
+  drag(check('ТЗ5-0133'), 700, 300);
+  assert.deepEqual(cards(document), ['ТЗ5-0133']);
+  assert.equal(action('ТЗ5-0133'), 'убрать из списка');
+  assert.equal(document.querySelector('.req-drag-ghost'), null);
+  assert.equal(pane.classList.contains('is-drop-target'), false);
+  await settle();
+
+  click(window, check('ТЗ5-0133'));
+  assert.deepEqual(cards(document), []);
+  const ctrlClick = (node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+  ctrlClick(check('ТЗ5-0133'));
+  ctrlClick(check('ТЗ5-0140'));
+  assert.ok(check('ТЗ5-0133').classList.contains('is-marked'));
+  assert.ok(check('ТЗ5-0140').classList.contains('is-marked'));
+  assert.deepEqual(cards(document), [], 'Ctrl+клик только отмечает, не меняя выбор');
+
+  drag(check('ТЗ5-0140'), 700, 300);
+  assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0140']);
+  assert.equal(action('ТЗ5-0133'), 'убрать из списка');
+  assert.equal(action('ТЗ5-0140'), 'убрать из списка');
+  assert.equal(document.querySelectorAll('#tree .tree-check.is-marked').length, 0, 'после переноса отметки сняты');
+  assert.equal(pane.classList.contains('is-drop-target'), false);
+  assert.equal(document.querySelector('.req-drag-ghost'), null);
+  await settle();
+  assert.equal(window.__demoErrors, undefined);
 });
 
 test('кнопка «Отчет» открывает окно с ответом и основаниями, окно задачи агенту открывается', async (t) => {
@@ -453,7 +518,7 @@ test('модальное окно документов переключает б
   const { window } = dom;
   const document = window.document;
   assert.equal(window.__demoErrors, undefined);
-  click(window, document.getElementById('documents-open'));
+  click(window, document.getElementById('tz-card'));
   const dialog = document.getElementById('documents-dialog');
   assert.equal(dialog.open, true);
   const options = [...document.querySelectorAll('#documents-body .document-option')];
@@ -483,7 +548,7 @@ test('модальное окно документов переключает б
   const stored = JSON.parse(window.sessionStorage.getItem('tz-experiment-view:Квартал 7:7.3:doc:tz_20261218093922_9e1990'));
   assert.deepEqual(stored.selectedNodes.sort(), ['ЗИ1|1.1', 'ЗИ1|1.2']);
 
-  click(window, document.getElementById('documents-open'));
+  click(window, document.getElementById('tz-card'));
   click(window, document.querySelector('#documents-body [data-document="tz"]'));
   await settle();
   assert.doesNotMatch(window.location.href, /document=/);
@@ -520,7 +585,7 @@ test('проверка документа показывает свой пром
   await settle();
   const { window } = dom;
   const document = window.document;
-  click(window, document.getElementById('documents-open'));
+  click(window, document.getElementById('tz-card'));
   click(window, document.querySelector('#documents-body [data-document="tz_20261218093922_9e1990"]'));
   await settle();
 
@@ -601,7 +666,7 @@ test('пакетный запуск проверок документа идёт
   await settle();
   const { window } = dom;
   const document = window.document;
-  click(window, document.getElementById('documents-open'));
+  click(window, document.getElementById('tz-card'));
   click(window, document.querySelector('#documents-body [data-document="tz_20261218093922_9e1990"]'));
   await settle();
   document.getElementById('package-run').click();
