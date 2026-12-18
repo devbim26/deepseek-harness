@@ -94,6 +94,10 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .tz-cover::after { content: ''; position: absolute; top: 22%; right: -30%; width: 160%; height: 1px; background: var(--accent); opacity: .8; transform: rotate(-36deg); transform-origin: right top; }
 .tz-cover-kicker { position: relative; z-index: 1; color: rgba(255, 255, 255, .62); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
 .tz-cover-num { position: relative; z-index: 1; font-size: 38px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.04em; line-height: .95; }
+.tz-cover-art { position: relative; z-index: 1; display: grid; flex: 1 1 auto; place-items: center; }
+.tz-cover-art svg { display: block; width: 88px; height: 88px; filter: drop-shadow(0 3px 7px rgba(0, 0, 0, .34)); }
+.tz-cover.is-system { padding: 6px; background-image: radial-gradient(circle at 50% 48%, rgba(30, 136, 229, .34), rgba(30, 136, 229, 0) 64%), linear-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .08) 1px, transparent 1px); }
+.tz-cover.is-system::after { opacity: .38; }
 .tz-body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; padding: 11px 16px; }
 .tz-title { font-size: 19px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; transition: color .15s ease; }
 .tz-edit { align-self: flex-end; flex: none; padding: 0 16px 14px 0; color: var(--ink-3); font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; transition: color .15s ease; }
@@ -309,16 +313,78 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .prompt-status.is-running { color: var(--accent-strong); }
 .documents-dialog { width: min(720px, calc(100vw - 32px)); }
 .documents-dialog[open] { display: flex; flex-direction: column; }
-.documents-body { display: grid; gap: var(--s2); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
-.document-option { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
-.document-option:hover { border-color: var(--accent); }
-.document-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.documents-body { display: grid; gap: var(--s4); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
+.documents-group { display: grid; gap: var(--s2); }
+.documents-group + .documents-group { padding-top: var(--s4); border-top: 1px solid var(--line); }
+.documents-group-title { margin: 0; color: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.document-option, .system-option { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
+.document-option:hover, .system-option:hover { border-color: var(--accent); }
+.document-option[aria-pressed="true"], .system-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
 .document-cover { display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 500; letter-spacing: .04em; }
+.system-option .document-cover { background: var(--accent-strong); }
+.document-cover.system-cover { padding: 4px; background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%); }
+.document-cover.system-cover svg { display: block; width: 100%; height: 100%; }
 .document-main { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
 .document-name { color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .document-meta { color: var(--ink-3); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .document-count { color: var(--ink-2); font-size: 12px; font-weight: 500; line-height: 1.4; }
 .document-current { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--accent-strong); color: #fff; font-size: 11px; font-weight: 500; white-space: nowrap; }
+
+/* Системная проверка актуальности норм: список загруженных документов и статусы проверок. */
+.verdict-pending { background: var(--accent-tint); color: var(--accent-strong); }
+.system-docs { display: grid; align-content: start; gap: var(--s3); }
+.system-docs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px; }
+.system-docs-title { color: var(--ink-2); font-size: 12.5px; font-weight: 500; }
+.system-docs-links { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); font-size: 11.5px; }
+.system-docs-link { padding: 0; border: 0; background: transparent; color: var(--accent-strong); font-size: 11.5px; cursor: pointer; }
+.system-docs-link:hover { text-decoration: underline; }
+.system-doc-group { display: grid; gap: 5px; }
+.system-doc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.system-doc { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.system-doc:hover { border-color: var(--accent); }
+.system-doc-run { min-height: 32px; padding: 0 9px; font-size: 11.5px; }
+.system-doc[aria-pressed="true"] { border-color: var(--accent); background: #f1f8ff; box-shadow: inset 3px 0 0 var(--accent); }
+.system-doc:disabled { opacity: .55; cursor: default; }
+.system-doc-box { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: #fff; }
+.system-doc[aria-pressed="true"] .system-doc-box { border-color: var(--accent-strong); background: var(--accent-strong); }
+.system-doc-box svg { width: 11px; height: 11px; }
+.system-doc-main { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.system-doc-name { color: var(--ink); font-size: 12.5px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.system-doc-meta { color: var(--ink-3); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.system-doc .verdict { flex: none; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.system-card { display: grid; gap: 8px; min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+.system-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.system-card-actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.system-card-run { min-height: 26px; padding: 0 8px; font-size: 11.5px; }
+.system-card-dismiss { width: 24px; height: 24px; }
+.system-card-dismiss svg { width: 13px; height: 13px; }
+.system-card-dismiss:hover { background: var(--fail-bg); color: var(--fail-ink); }
+.system-card-file { color: var(--ink); font-size: 13.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.system-progress { display: grid; gap: 5px; }
+.system-progress-bar { height: 5px; overflow: hidden; border-radius: 999px; background: var(--na-bg); }
+.system-progress-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .3s ease; }
+.system-progress-note { color: var(--ink-3); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.system-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.system-meta { color: var(--ink-3); font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.system-standards { display: grid; gap: 6px; min-width: 0; }
+.system-standards h4 { margin: 0; color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.system-standards.is-inactive h4 { color: var(--fail-ink); }
+.system-standards-list { display: grid; gap: 4px; min-width: 0; }
+.system-standards-list.is-scroll { max-height: 220px; overflow: auto; padding-right: 2px; }
+.system-standard-row { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 2px 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-size: 12px; line-height: 1.4; }
+.system-standard-row.is-inactive { border-color: #f0c9c9; background: var(--fail-bg); }
+.system-standard-code { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.system-standard-pages { color: var(--ink-3); font-size: 11px; white-space: nowrap; }
+.system-standard-name { grid-column: 1 / -1; color: var(--ink-2); overflow-wrap: anywhere; }
+.system-standard-row.is-inactive .system-standard-name { color: var(--fail-ink); }
+.system-standard-replace { grid-column: 1 / -1; color: var(--ink-2); font-size: 11.5px; }
+.system-standard-replace b { color: var(--fail-ink); font-weight: 500; }
+.system-standards details > summary { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer; list-style: none; }
+.system-standards details > summary::-webkit-details-marker { display: none; }
+.system-standards details > summary::before { content: '▸'; color: var(--ink-3); font-size: 11px; }
+.system-standards details[open] > summary::before { content: '▾'; }
+.system-standards details > .system-standards-list { margin-top: 6px; }
+.system-failed { color: var(--fail-ink); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 
 @media (hover: hover) {
   .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
@@ -394,6 +460,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .selected-actions { margin-left: 0; }
 }
 </style>
+<link rel="stylesheet" href="/assistant.css">
 </head>
 <body>
 <header class="topbar">
@@ -462,12 +529,12 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   <div class="workspace">
     <section class="pane checks-pane" id="checks-pane" aria-label="Проверки ТЗ">
       <header class="pane-head">
-        <h2 class="pane-title">Проверки</h2>
+        <h2 class="pane-title" id="checks-title">Проверки</h2>
         <a class="icon-btn" href="/uploads.html" title="Загрузка документов" aria-label="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
         <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden></div>
       </header>
       <button type="button" class="tz-card" id="tz-card" data-action="open-documents" aria-live="polite" title="Выбрать документ требований" aria-label="Выбрать документ требований">
-        <span class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker" id="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></span>
+        <span class="tz-cover" id="tz-cover" aria-hidden="true"><span class="tz-cover-kicker" id="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span><span class="tz-cover-art" id="tz-cover-art" hidden></span></span>
         <span class="tz-body">
           <span class="tz-title" id="tz-title">Загрузка данных…</span>
           <span class="tz-chapter" id="tz-chapter"></span>
@@ -478,14 +545,16 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
       </button>
       <div class="tree-scroll">
         <div id="tree" role="tree" aria-label="Главы и разделы ТЗ" aria-multiselectable="true"></div>
+        <div id="system-docs" class="system-docs" hidden></div>
       </div>
     </section>
     <div class="split" id="split-workspace" role="separator" aria-orientation="vertical" aria-label="Ширина левой и правой панели" aria-controls="checks-pane selected-pane" tabindex="0" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
     <section class="pane selected-pane" id="selected-pane" aria-label="Выбранные проверки">
       <header class="pane-head selected-head">
-        <h2 class="pane-title pane-title-sm">выбрано</h2>
+        <h2 class="pane-title pane-title-sm" id="selected-title">выбрано</h2>
         <div class="selected-actions">
           <button type="button" class="btn btn-sm" id="package-stop" hidden>Остановить</button>
+          <button type="button" class="btn btn-sm btn-primary" id="system-run" hidden>Проверить актуальность</button>
           <button type="button" class="btn btn-primary" id="package-run" disabled>Запустить весь пакет</button>
         </div>
       </header>
@@ -527,7 +596,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   </div>
 </dialog>
 <dialog class="report-dialog documents-dialog" id="documents-dialog" aria-labelledby="documents-title">
-  <div class="report-head"><h2 id="documents-title">Документ требований</h2><button type="button" class="btn btn-sm" data-action="close-documents">Закрыть</button></div>
+  <div class="report-head"><h2 id="documents-title">Проверки</h2><button type="button" class="btn btn-sm" data-action="close-documents">Закрыть</button></div>
   <div class="documents-body" id="documents-body"></div>
 </dialog>
 <script>
@@ -575,11 +644,24 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     nd: { label: 'Не проверено', tone: 'nd' },
   };
   const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
+  const SYSTEM_CHECKS = [{
+    id: 'standards',
+    name: 'Проверка актуальности норм',
+    short: 'СН',
+    revision: 1,
+    description: 'Сверка ссылок на нормы в загруженных документах с базой normy.by',
+    service: 'standards.dev-bim.com',
+  }];
+  const SYSTEM_ACTIVE_PHASES = new Set(['queued', 'sent', 'running']);
+  const SYSTEM_POLL_MS = 2000;
   const TREE_CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>';
   const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
   const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
   const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
+  const CLOSE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
+  // Иллюстрация системной проверки актуальности норм: документ-чеклист с серой галочкой и красным крестиком.
+  const SYSTEM_COVER_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="14" y="10" width="34" height="44" rx="4" fill="#9fc3ea" opacity=".38" transform="rotate(-7 32 32)"/><path d="M20 6h19l10 10v38a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#fff"/><path d="M39 6v10h10z" fill="#c6dcf3"/><rect x="21" y="12" width="12" height="3.5" rx="1.75" fill="#1e88e5"/><path d="m21 27 2.2 2.2 4.2-4.8" fill="none" stroke="#8b99ab" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 25.8h12" fill="none" stroke="#b9c8da" stroke-width="2.2" stroke-linecap="round"/><path d="m21.5 34.5 5 5m0-5-5 5" fill="none" stroke="#e04646" stroke-width="2.3" stroke-linecap="round"/><path d="M31 37h14" fill="none" stroke="#b9c8da" stroke-width="2.2" stroke-linecap="round"/><path d="M21 45h18" fill="none" stroke="#d2deea" stroke-width="2" stroke-linecap="round"/><path d="M21 50h11" fill="none" stroke="#d2deea" stroke-width="2" stroke-linecap="round"/></svg>';
 
   const state = {
     data: null,
@@ -608,6 +690,15 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     quarters: [],
     selectedHouse: null,
     disabledDocs: new Set(),
+    activeSystem: '',
+    systemDocs: [],
+    systemResults: [],
+    systemJobs: [],
+    systemSelected: new Set(),
+    systemDismissed: new Set(),
+    systemLoading: false,
+    systemError: '',
+    systemBusy: false,
     loaded: false,
     loading: false,
   };
@@ -654,6 +745,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   };
 
   const isDocumentView = () => state.activeDoc?.kind === 'document';
+  const isSystemView = () => state.activeSystem === 'standards';
+  const activeSystemCheck = () => {
+    if (!isSystemView()) return null;
+    return SYSTEM_CHECKS.find((check) => check.id === state.activeSystem) ?? null;
+  };
   const viewKey = () => {
     const base = `tz-experiment-view:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
     return isDocumentView() ? `${base}:doc:${state.activeDoc.documentId}` : base;
@@ -674,6 +770,25 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       sessionStorage.setItem(docsKey(), JSON.stringify([...state.disabledDocs]));
     } catch (error) {
       // Приватный режим: отключенные маркеры живут только до перезагрузки.
+      void error;
+    }
+  };
+  const systemDismissedKey = () => `tz-experiment-system-dismissed:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
+  const readSystemDismissed = () => {
+    state.systemDismissed = new Set();
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(systemDismissedKey()) ?? '[]');
+      if (Array.isArray(parsed)) for (const item of parsed) if (typeof item === 'string') state.systemDismissed.add(item);
+    } catch (error) {
+      // Сессионное хранилище недоступно или снимок испорчен — скрытых статусов нет.
+      void error;
+    }
+  };
+  const saveSystemDismissed = () => {
+    try {
+      sessionStorage.setItem(systemDismissedKey(), JSON.stringify([...state.systemDismissed]));
+    } catch (error) {
+      // Приватный режим: скрытые статусы живут только до перезагрузки.
       void error;
     }
   };
@@ -782,13 +897,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const selectDocument = (docId) => {
     const doc = state.documents.find((item) => item.id === docId);
     if (!doc) return;
-    if (doc.id === state.activeDocId) {
+    if (doc.id === state.activeDocId && !isSystemView()) {
       if ($('#documents-dialog').open) $('#documents-dialog').close();
       return;
     }
     saveStoredView();
+    stopSystemPoll();
+    state.activeSystem = '';
     state.activeDocId = doc.id;
     const url = new URL(location.href);
+    url.searchParams.delete('system');
     if (doc.kind === 'document') url.searchParams.set('document', doc.documentId);
     else url.searchParams.delete('document');
     history.replaceState(null, '', url);
@@ -797,6 +915,31 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderAll();
     saveStoredView();
     if ($('#documents-dialog').open) $('#documents-dialog').close();
+  };
+  const selectSystemCheck = (id) => {
+    if (!SYSTEM_CHECKS.some((check) => check.id === id)) return;
+    if (state.activeSystem === id) {
+      if ($('#documents-dialog').open) $('#documents-dialog').close();
+      return;
+    }
+    saveStoredView();
+    stopSystemPoll();
+    state.activeSystem = id;
+    state.systemDocs = [];
+    state.systemResults = [];
+    state.systemJobs = [];
+    state.systemSelected = new Set();
+    state.systemLoading = false;
+    state.systemError = '';
+    state.systemBusy = false;
+    systemStatus = { text: '', tone: '' };
+    const url = new URL(location.href);
+    url.searchParams.delete('document');
+    url.searchParams.set('system', id);
+    history.replaceState(null, '', url);
+    if ($('#documents-dialog').open) $('#documents-dialog').close();
+    renderAll();
+    void loadSystemState();
   };
   const openBranch = (key) => {
     state.openNodes.add(key);
@@ -809,6 +952,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.selectedHouse = house;
     liveMaterials = null;
     readDisabledDocs();
+    readSystemDismissed();
+    if (isSystemView()) {
+      stopSystemPoll();
+      state.systemDocs = [];
+      state.systemResults = [];
+      state.systemJobs = [];
+      state.systemSelected = new Set();
+      state.systemLoading = false;
+      state.systemError = '';
+      systemStatus = { text: '', tone: '' };
+    }
     const url = new URL(location.href);
     url.searchParams.set('quarter', house.quarter);
     url.searchParams.set('house', house.house);
@@ -817,6 +971,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     renderObjectPick();
     renderAll();
     saveStoredView();
+    if (isSystemView()) void loadSystemState();
     void refreshMaterials();
   };
 
@@ -876,6 +1031,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
   function indexData() {
     state.documents = buildDocuments();
+    state.activeSystem = new URLSearchParams(location.search).get('system') === 'standards' ? 'standards' : '';
     if (!state.activeDocId || !state.documents.some((doc) => doc.id === state.activeDocId)) {
       const wanted = new URLSearchParams(location.search).get('document');
       const byUrl = wanted ? state.documents.find((doc) => doc.documentId === wanted || doc.id === wanted) : null;
@@ -955,6 +1111,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         if (!house) throw new Error('в данных демо нет ни одного дома');
         state.selectedHouse = house;
         readDisabledDocs();
+        readSystemDismissed();
         const url = new URL(location.href);
         url.searchParams.set('quarter', house.quarter);
         url.searchParams.set('house', house.house);
@@ -974,6 +1131,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       $('#data-error').hidden = true;
       renderAll();
       saveStoredView();
+      if (isSystemView() && !state.systemDocs.length && !state.systemLoading) void loadSystemState();
     } catch (error) {
       if (initial || !state.loaded) {
         $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
@@ -981,6 +1139,149 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       }
     } finally {
       state.loading = false;
+    }
+  }
+
+  /* ---------- Системная проверка актуальности норм ---------- */
+
+  const systemDocOf = (key) => state.systemDocs.find((doc) => doc.key === key) ?? null;
+  const systemJobOf = (key) => state.systemJobs.find((job) => job.key === key && SYSTEM_ACTIVE_PHASES.has(job.phase)) ?? null;
+  const systemResultOf = (key) => (state.systemDismissed.has(key) ? null : state.systemResults.find((item) => item.key === key) ?? null);
+  const visibleSystemResults = () => state.systemResults.filter((item) => !state.systemDismissed.has(item.key));
+  function systemStatusOf(key) {
+    const job = systemJobOf(key);
+    if (job) {
+      if (job.phase === 'queued') return { tone: 'pending', label: 'в очереди', title: 'Ожидает запуска в сервисе стандартов' };
+      if (job.phase === 'sent') return { tone: 'pending', label: 'отправлен', title: 'Документ отправлен в сервис стандартов' };
+      const progress = job.progress ?? {};
+      const pages = progress.totalPages ? ` ${progress.currentPage ?? 0}/${progress.totalPages}` : '';
+      return { tone: 'pending', label: `проверяется${pages}`, title: 'Проверка актуальности норм идёт' };
+    }
+    const result = systemResultOf(key);
+    if (!result) return { tone: 'nd', label: 'не проверен', title: 'Документ ещё не проверялся' };
+    if (result.status === 'failed') return { tone: 'fail', label: 'ошибка', title: result.error || 'Проверка не завершилась' };
+    const counts = result.counts ?? {};
+    if ((counts.inactive ?? 0) > 0) {
+      return { tone: 'fail', label: `неактуальные: ${counts.inactive}`, title: `Найдено неактуальных норм: ${counts.inactive}` };
+    }
+    if (!result.total) return { tone: 'nd', label: 'нормы не найдены', title: 'В документе не найдено ссылок на нормативные документы' };
+    if ((counts.notFound ?? 0) > 0) {
+      return { tone: 'partial', label: `не в базе: ${counts.notFound}`, title: `Не найдено в базе норм: ${counts.notFound} (не значит, что отменены)` };
+    }
+    return { tone: 'pass', label: `актуально · ${counts.active ?? 0}`, title: 'Все найденные нормы действующие' };
+  }
+  function stopSystemPoll() {
+    if (systemTimer) {
+      clearTimeout(systemTimer);
+      systemTimer = 0;
+    }
+  }
+  function renderSystemPanel() {
+    if (!isSystemView()) return;
+    renderRevision();
+    renderTzCard();
+    renderSystemDocs();
+    renderSystemSelected();
+    syncPackageBar();
+  }
+  function scheduleSystemPoll() {
+    if (systemTimer || !isSystemView()) return;
+    if (!state.systemJobs.some((job) => SYSTEM_ACTIVE_PHASES.has(job.phase))) return;
+    systemTimer = setTimeout(async () => {
+      systemTimer = 0;
+      if (!isSystemView()) return;
+      const hadActive = state.systemJobs.some((job) => SYSTEM_ACTIVE_PHASES.has(job.phase));
+      await loadSystemState({ silent: true });
+      if (isSystemView() && state.systemJobs.some((job) => SYSTEM_ACTIVE_PHASES.has(job.phase))) scheduleSystemPoll();
+      else if (hadActive && isSystemView()) {
+        systemStatus = { text: 'Проверка завершена · статусы обновлены', tone: '' };
+        renderSystemPanel();
+      }
+    }, SYSTEM_POLL_MS);
+  }
+  async function loadSystemState({ silent = false } = {}) {
+    if (!isSystemView() || !state.selectedHouse || state.systemLoading) return;
+    const houseKey = `${state.selectedHouse.quarter}|${state.selectedHouse.house}`;
+    if (!silent) state.systemLoading = true;
+    try {
+      const params = new URLSearchParams({ quarter: state.selectedHouse.quarter, house: state.selectedHouse.house });
+      const response = await fetch(`/api/standards/state?${params}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      if (houseKey !== `${state.selectedHouse.quarter}|${state.selectedHouse.house}`) return;
+      state.systemDocs = Array.isArray(body?.documents) ? body.documents : [];
+      state.systemJobs = Array.isArray(body?.jobs) ? body.jobs : [];
+      state.systemResults = Array.isArray(body?.results) ? body.results : [];
+      const known = new Set(state.systemDocs.map((doc) => doc.key));
+      state.systemSelected = new Set([...state.systemSelected].filter((key) => known.has(key)));
+      state.systemError = '';
+    } catch (error) {
+      if (!silent || !state.systemDocs.length) {
+        state.systemError = error instanceof TypeError ? 'Сервер эксперимента не отвечает' : error.message;
+      }
+    } finally {
+      if (!silent) state.systemLoading = false;
+      renderSystemPanel();
+      scheduleSystemPoll();
+    }
+  }
+  function toggleSystemDoc(key) {
+    if (!systemDocOf(key)?.available) return;
+    if (state.systemSelected.has(key)) state.systemSelected.delete(key);
+    else state.systemSelected.add(key);
+    renderSystemDocs();
+    syncPackageBar();
+  }
+  function selectSystemDocs(mode) {
+    const available = state.systemDocs.filter((doc) => doc.available);
+    state.systemSelected = mode === 'all' ? new Set(available.map((doc) => doc.key)) : new Set();
+    renderSystemDocs();
+    syncPackageBar();
+  }
+  function dismissSystemResult(key) {
+    if (!key) return;
+    state.systemDismissed.add(key);
+    state.systemSelected.delete(key);
+    saveSystemDismissed();
+    renderSystemDocs();
+    renderSystemSelected();
+    renderTzCard();
+    syncPackageBar();
+  }
+  async function startSystemCheck(keysOverride = null) {
+    if (state.systemBusy || !isSystemView() || !state.selectedHouse) return;
+    const keys = Array.isArray(keysOverride)
+      ? keysOverride.filter((key) => state.systemDocs.some((doc) => doc.key === key && doc.available))
+      : state.systemDocs.filter((doc) => doc.available && state.systemSelected.has(doc.key)).map((doc) => doc.key);
+    if (!keys.length) return;
+    for (const key of keys) state.systemDismissed.delete(key);
+    saveSystemDismissed();
+    state.systemBusy = true;
+    systemStatus = { text: '', tone: '' };
+    renderSystemDocs();
+    renderSystemSelected();
+    syncPackageBar();
+    try {
+      const response = await fetch('/api/standards/run', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ quarter: state.selectedHouse.quarter, house: state.selectedHouse.house, documents: keys }),
+      });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      systemStatus = { text: `Проверка запущена · документов: ${keys.length}`, tone: '' };
+      state.systemBusy = false;
+      await loadSystemState();
+      scheduleSystemPoll();
+    } catch (error) {
+      systemStatus = { text: `Проверка не запустилась: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, tone: 'error' };
+    } finally {
+      state.systemBusy = false;
+      if (isSystemView()) {
+        renderSystemDocs();
+        renderSystemSelected();
+        syncPackageBar();
+      }
     }
   }
 
@@ -1083,16 +1384,89 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const revision = state.data?.revision;
     const doc = state.activeDoc;
     if (!revision || !doc) return;
+    const systemCheck = activeSystemCheck();
+    const cover = $('#tz-cover');
+    const art = $('#tz-cover-art');
+    const kicker = $('#tz-cover-kicker');
+    const num = $('#tz-cover-num');
+    if (systemCheck) {
+      $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
+      $('#revision-label').title = `Системная проверка: ${systemCheck.name}`;
+      kicker.textContent = systemCheck.short;
+      num.textContent = pad2(systemCheck.revision);
+      kicker.hidden = true;
+      num.hidden = true;
+      if (art) {
+        if (!art.dataset.ready) {
+          art.innerHTML = SYSTEM_COVER_SVG;
+          art.dataset.ready = '1';
+        }
+        art.hidden = false;
+      }
+      if (cover) cover.classList.add('is-system');
+      $('#tz-title').textContent = systemCheck.name;
+      const card = $('#tz-card');
+      card.title = `Выбрать проверку: ${systemCheck.name}`;
+      card.setAttribute('aria-label', `Выбрать проверку: ${systemCheck.name}`);
+      return;
+    }
     $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
     $('#revision-label').title = isDocumentView() ? `Документ требований: ${doc.name}` : `Ревизия ${revision.n} от ${revision.date}`;
-    $('#tz-cover-kicker').textContent = doc.short;
-    $('#tz-cover-num').textContent = pad2(doc.revision);
+    kicker.textContent = doc.short;
+    num.textContent = pad2(doc.revision);
+    kicker.hidden = false;
+    num.hidden = false;
+    if (art) art.hidden = true;
+    if (cover) cover.classList.remove('is-system');
     $('#tz-title').textContent = doc.name;
     const card = $('#tz-card');
     card.title = `Выбрать документ требований: ${doc.name}`;
     card.setAttribute('aria-label', `Выбрать документ требований: ${doc.name}`);
   }
+  function renderSystemTzCard() {
+    const docs = state.systemDocs;
+    const results = visibleSystemResults();
+    const activeJobs = state.systemJobs.filter((job) => SYSTEM_ACTIVE_PHASES.has(job.phase));
+    const doneResults = results.filter((item) => item.status === 'done');
+    const failedResults = results.filter((item) => item.status === 'failed');
+    const checkedKeys = new Set([...doneResults, ...failedResults].map((item) => item.key));
+    const checked = docs.filter((doc) => checkedKeys.has(doc.key)).length;
+    const resultsByKey = new Map(doneResults.map((item) => [item.key, item]));
+    const withInactive = docs.filter((doc) => (resultsByKey.get(doc.key)?.counts?.inactive ?? 0) > 0).length;
+    const sums = { active: 0, inactive: 0, notFound: 0 };
+    const knownKeys = new Set(docs.map((doc) => doc.key));
+    for (const result of results) {
+      if (knownKeys.size && !knownKeys.has(result.key)) continue;
+      const counts = result.counts ?? {};
+      sums.active += counts.active ?? 0;
+      sums.inactive += counts.inactive ?? 0;
+      sums.notFound += counts.notFound ?? 0;
+    }
+    const pendingDocs = Math.max(0, docs.length - checked - activeJobs.length);
+    const check = activeSystemCheck();
+    $('#tz-chapter').textContent = check
+      ? `Системная проверка · ${check.description}`
+      : 'Системная проверка';
+    const metrics = [
+      { value: docs.length, label: 'документов', tone: '' },
+      { value: checked, label: 'проверено', tone: 'is-accent' },
+      { value: withInactive, label: 'с неактуальными', tone: withInactive ? 'is-muted' : '' },
+    ];
+    $('#tz-metrics').innerHTML = metrics.map((metric) => `<span class="tz-metric ${metric.tone}"><b>${fmtCount(metric.value)}</b><span>${metric.label}</span></span>`).join('');
+    const pills = [
+      { tone: 'pass', label: 'действующих', value: sums.active },
+      { tone: 'fail', label: 'неактуальных', value: sums.inactive },
+      { tone: 'nd', label: 'не найдено', value: sums.notFound },
+    ];
+    if (activeJobs.length) pills.push({ tone: 'pending', label: 'в работе', value: activeJobs.length });
+    if (pendingDocs) pills.push({ tone: 'pending', label: 'не проверено', value: pendingDocs });
+    $('#tz-pills').innerHTML = pills.map((pill) => `<span class="status-pill is-${pill.tone}"><b>${pill.value}</b> ${pill.label}</span>`).join('');
+  }
   function renderTzCard() {
+    if (isSystemView()) {
+      renderSystemTzCard();
+      return;
+    }
     const chapter = state.chapterByPart.get(state.activeChapterId) ?? state.chapters[0];
     if (!chapter) return;
     const stats = statsFor(chapter);
@@ -1121,9 +1495,23 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function renderDocumentsModal() {
     const body = $('#documents-body');
     if (!body) return;
-    body.innerHTML = state.documents.map((doc) => {
+    const systemHtml = SYSTEM_CHECKS.map((check) => {
+      const current = state.activeSystem === check.id;
+      const loaded = state.systemDocs.length;
+      const meta = loaded ? `Загружено документов: ${loaded} · ${check.service}` : `${check.service} · ${check.description}`;
+      return `<button type="button" class="system-option" data-system-check="${esc(check.id)}" aria-pressed="${current}">
+        <span class="document-cover system-cover" aria-hidden="true">${SYSTEM_COVER_SVG}</span>
+        <span class="document-main">
+          <span class="document-name">${esc(check.name)}</span>
+          <span class="document-meta">Системная проверка · ${esc(check.description)}</span>
+          <span class="document-count">${esc(meta)}</span>
+        </span>
+        ${current ? '<span class="document-current">выбран</span>' : ''}
+      </button>`;
+    }).join('');
+    const userHtml = state.documents.map((doc) => {
       const { total, configured } = documentCounts(doc);
-      const current = doc.id === state.activeDocId;
+      const current = !isSystemView() && doc.id === state.activeDocId;
       const source = doc.kind === 'document'
         ? `${doc.sourceFile} · ${doc.sourceVersion}`
         : `ревизия ${doc.revision}${doc.date ? ` от ${doc.date}` : ''}`;
@@ -1140,6 +1528,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         ${current ? '<span class="document-current">выбран</span>' : ''}
       </button>`;
     }).join('');
+    body.innerHTML = `<section class="documents-group" aria-label="Системные проверки">
+      <h3 class="documents-group-title">Системные проверки</h3>
+      ${systemHtml}
+    </section>
+    <section class="documents-group" aria-label="Пользовательские проверки">
+      <h3 class="documents-group-title">Пользовательские проверки</h3>
+      ${userHtml}
+    </section>`;
   }
   function treeNodeHtml(node, chapter, level) {
     const key = node.key;
@@ -1174,6 +1570,216 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       return;
     }
     $('#tree').innerHTML = state.chapters.map((chapter) => treeNodeHtml(chapter.outline, chapter, 1)).join('');
+  }
+
+  /* ---------- Отрисовка системной проверки актуальности норм ---------- */
+
+  function systemDocRowHtml(doc) {
+    const status = systemStatusOf(doc.key);
+    const pressed = state.systemSelected.has(doc.key);
+    const job = systemJobOf(doc.key);
+    const meta = [doc.versionLabel, doc.sheets ? `${doc.sheets} л.` : '', doc.uploadedAt].filter(Boolean).join(' · ');
+    const note = doc.available ? '' : ' · нет локального файла';
+    const checkIcon = pressed
+      ? '<svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.2 2.3 2.3 4.7-4.8"/></svg>'
+      : '';
+    const title = doc.available ? `Отметить для проверки: ${doc.file}` : `Файл ${doc.file} не найден локально в NW_documents_raw`;
+    const runDisabled = !doc.available || Boolean(job) || state.systemBusy;
+    const runText = job ? (job.phase === 'queued' ? 'В очереди' : 'Идёт…') : 'Проверить';
+    const runTitle = !doc.available ? `Файл ${doc.file} не найден локально в NW_documents_raw`
+      : job ? 'Проверка уже идёт' : `Проверить актуальность норм в документе ${doc.file}`;
+    return `<div class="system-doc-row" data-system-doc-row="${esc(doc.key)}">
+      <button type="button" class="system-doc" data-system-doc="${esc(doc.key)}" aria-pressed="${pressed}"${doc.available ? '' : ' disabled'} title="${esc(title)}">
+        <span class="system-doc-box" aria-hidden="true">${checkIcon}</span>
+        <span class="system-doc-main"><span class="system-doc-name">${esc(doc.file)}</span><span class="system-doc-meta">${esc(`${meta}${note}`)}</span></span>
+        <span class="verdict verdict-${status.tone}" title="${esc(status.title)}">${esc(status.label)}</span>
+      </button>
+      <button type="button" class="btn btn-sm system-doc-run" data-system-run-doc="${esc(doc.key)}"${runDisabled ? ' disabled' : ''} title="${esc(runTitle)}">${esc(runText)}</button>
+    </div>`;
+  }
+  function renderSystemDocs() {
+    const box = $('#system-docs');
+    if (!box) return;
+    if (state.systemError && !state.systemDocs.length) {
+      box.innerHTML = `<div class="selected-empty"><b>Документы недоступны</b><span>${esc(state.systemError)}</span><button type="button" class="btn btn-sm" data-action="retry-system">Повторить загрузку</button></div>`;
+      return;
+    }
+    if (state.systemLoading && !state.systemDocs.length) {
+      box.innerHTML = '<p class="sel-group-note">Загружаю документы дома…</p>';
+      return;
+    }
+    if (!state.systemDocs.length) {
+      box.innerHTML = '<div class="selected-empty"><b>Документов нет</b><span>В выбранном доме нет загруженных PDF-документов.</span></div>';
+      return;
+    }
+    const groups = new Map();
+    for (const doc of state.systemDocs) {
+      const group = String(doc.group || 'Прочее');
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(doc);
+    }
+    const head = `<div class="system-docs-head">
+      <span class="system-docs-title">Загруженные документы · дом ${esc(state.selectedHouse?.house ?? '')} · ${state.systemDocs.length}</span>
+      <span class="system-docs-links"><button type="button" class="system-docs-link" data-system-select="all">выбрать все</button>·<button type="button" class="system-docs-link" data-system-select="none">снять</button></span>
+    </div>`;
+    box.innerHTML = head + [...groups.entries()].map(([group, docs]) => `<section class="system-doc-group" data-system-group="${esc(group)}">
+      <div class="sel-group-head"><span class="sel-group-title">${esc(group)}</span><span class="sel-group-count">${docs.length}</span></div>
+      ${docs.map(systemDocRowHtml).join('')}
+    </section>`).join('');
+  }
+  function systemPagesText(pages) {
+    const list = Array.isArray(pages) ? pages.filter((page) => Number.isInteger(page) && page > 0) : [];
+    return list.length ? `стр. ${list.slice(0, 30).join(', ')}${list.length > 30 ? '…' : ''}` : '—';
+  }
+  function systemStandardRowHtml(item, inactive = false) {
+    const replacement = item.replacement_final || item.replacement_code || '';
+    const name = item.name || (item.status === 'not_found' ? 'Нет в локальной базе normy.by' : '—');
+    return `<div class="system-standard-row${inactive ? ' is-inactive' : ''}">
+      <span class="system-standard-code">${esc(item.code)}</span>
+      <span class="system-standard-pages">${esc(systemPagesText(item.pages))}</span>
+      <span class="system-standard-name">${esc(name)}</span>
+      ${inactive ? `<span class="system-standard-replace">Заменён на: <b>${esc(replacement || '—')}</b></span>` : ''}
+    </div>`;
+  }
+  function systemResultBodyHtml(result) {
+    const counts = result.counts ?? {};
+    const standards = Array.isArray(result.standards) ? result.standards : [];
+    const inactive = standards.filter((item) => item.status === 'inactive');
+    const notFound = standards.filter((item) => item.status === 'not_found');
+    const active = standards.filter((item) => item.status === 'active');
+    const checkedMs = result.checkedAt ? Date.parse(result.checkedAt) : 0;
+    const meta = [
+      `Уникальных норм: ${result.total ?? standards.length}`,
+      `упоминаний: ${result.mentions ?? 0}`,
+      checkedMs ? `проверено ${formatStamp(checkedMs)}` : '',
+    ].filter(Boolean).join(' · ');
+    const parts = [];
+    if (inactive.length) {
+      parts.push(`<section class="system-standards is-inactive"><h4>Неактуальные стандарты (${inactive.length})</h4><div class="system-standards-list">${inactive.map((item) => systemStandardRowHtml(item, true)).join('')}</div></section>`);
+    }
+    if (notFound.length) {
+      parts.push(`<section class="system-standards"><h4>Не найдены в базе (${notFound.length})</h4><div class="system-standards-list is-scroll">${notFound.map((item) => systemStandardRowHtml(item, false)).join('')}</div></section>`);
+    }
+    if (active.length) {
+      parts.push(`<details class="system-standards"><summary>Действующие стандарты (${active.length})</summary><div class="system-standards-list is-scroll">${active.map((item) => systemStandardRowHtml(item, false)).join('')}</div></details>`);
+    }
+    if (!standards.length) parts.push('<p class="system-meta">В документе не найдено ссылок на нормативные документы.</p>');
+    return `<div class="system-counts">
+        <span class="status-pill is-pass"><b>${counts.active ?? 0}</b> действующих</span>
+        <span class="status-pill is-fail"><b>${counts.inactive ?? 0}</b> неактуальных</span>
+        <span class="status-pill is-nd"><b>${counts.notFound ?? 0}</b> не найдено</span>
+      </div>
+      <p class="system-meta">${esc(meta)}</p>
+      ${parts.join('')}`;
+  }
+  function systemCardHtml(key) {
+    const doc = systemDocOf(key);
+    const job = systemJobOf(key);
+    const result = systemResultOf(key);
+    const file = doc?.file ?? job?.file ?? result?.file ?? key;
+    const group = doc?.group ?? job?.group ?? result?.group ?? '';
+    const versionLabel = doc?.versionLabel ?? job?.versionLabel ?? result?.versionLabel ?? '';
+    const status = systemStatusOf(key);
+    const metaParts = [group, versionLabel].filter(Boolean).join(' · ');
+    let body = '';
+    if (job) {
+      const progress = job.progress ?? {};
+      const percent = progress.totalPages
+        ? Math.max(0, Math.min(100, Math.round(((progress.currentPage ?? 0) / progress.totalPages) * 100)))
+        : 0;
+      const note = job.phase === 'queued' ? 'В очереди на проверку'
+        : job.phase === 'sent' ? 'Документ отправлен в сервис standards.dev-bim.com'
+          : `Проверяется: стр. ${progress.currentPage ?? 0} из ${progress.totalPages || '—'}${progress.found ? ` · найдено норм: ${progress.found}` : ''}`;
+      body = `<div class="system-progress">
+        ${progress.totalPages ? `<span class="system-progress-bar"><span class="system-progress-fill" style="width:${percent}%"></span></span>` : ''}
+        <span class="system-progress-note">${esc(note)}</span>
+      </div>`;
+    } else if (result?.status === 'failed') {
+      const checkedMs = result.checkedAt ? Date.parse(result.checkedAt) : 0;
+      body = `<p class="system-failed">${esc(result.error || 'Проверка не завершилась')}</p>${checkedMs ? `<p class="system-meta">Проверено ${esc(formatStamp(checkedMs))}</p>` : ''}`;
+    } else if (result) {
+      body = systemResultBodyHtml(result);
+    }
+    const actions = `<div class="system-card-actions">
+      <span class="verdict verdict-${status.tone}" title="${esc(status.title)}">${esc(status.label)}</span>
+      ${job ? '' : `<button type="button" class="btn btn-sm system-card-run" data-system-run-doc="${esc(key)}"${state.systemBusy ? ' disabled' : ''} title="Проверить документ ещё раз">Проверить</button>
+      <button type="button" class="req-icon system-card-dismiss" data-system-dismiss="${esc(key)}" aria-label="Убрать документ ${esc(file)} из списка проверок" title="Убрать из списка проверок">${CLOSE_ICON}</button>`}
+    </div>`;
+    return `<article class="system-card" data-system-result="${esc(key)}">
+      <div class="system-card-head">
+        <div class="check-main">
+          <div class="check-id">${esc(metaParts || status.label)}</div>
+          <h3 class="system-card-file">${esc(file)}</h3>
+        </div>
+        ${actions}
+      </div>
+      ${body}
+    </article>`;
+  }
+  function renderSystemSummary() {
+    const box = $('#selected-summary');
+    if (!state.loaded) {
+      box.innerHTML = '<div class="summary-line">Загрузка…</div>';
+      return;
+    }
+    if (state.systemError && !state.systemDocs.length) {
+      box.innerHTML = `<div class="summary-line">Документы недоступны</div><div class="summary-note">${esc(state.systemError)}</div>`;
+      return;
+    }
+    const docs = state.systemDocs;
+    if (state.systemLoading && !docs.length) {
+      box.innerHTML = '<div class="summary-line">Загрузка документов дома…</div>';
+      return;
+    }
+    const resultsByKey = new Map(visibleSystemResults().map((item) => [item.key, item]));
+    const done = docs.filter((doc) => resultsByKey.get(doc.key)?.status === 'done');
+    const failed = docs.filter((doc) => resultsByKey.get(doc.key)?.status === 'failed');
+    const activeJobs = docs.filter((doc) => systemJobOf(doc.key));
+    const sums = { active: 0, inactive: 0, notFound: 0 };
+    let withInactive = 0;
+    for (const doc of done) {
+      const counts = resultsByKey.get(doc.key).counts ?? {};
+      sums.active += counts.active ?? 0;
+      sums.inactive += counts.inactive ?? 0;
+      sums.notFound += counts.notFound ?? 0;
+      if ((counts.inactive ?? 0) > 0) withInactive += 1;
+    }
+    const unchecked = Math.max(0, docs.length - done.length - failed.length - activeJobs.length);
+    const selectedCount = docs.filter((doc) => doc.available && state.systemSelected.has(doc.key)).length;
+    const pills = [
+      { tone: 'pass', label: 'действующих', value: sums.active },
+      { tone: 'fail', label: 'неактуальных', value: sums.inactive },
+      { tone: 'nd', label: 'не найдено', value: sums.notFound },
+    ];
+    if (activeJobs.length) pills.push({ tone: 'pending', label: 'в работе', value: activeJobs.length });
+    if (failed.length) pills.push({ tone: 'fail', label: 'ошибок', value: failed.length });
+    if (unchecked) pills.push({ tone: 'pending', label: 'не проверено', value: unchecked });
+    box.innerHTML = `<div class="summary-line"><span>Документов: <b>${docs.length}</b> · проверено <b>${done.length + failed.length}</b> · с неактуальными <b>${withInactive}</b></span><span class="summary-note">${selectedCount ? `Отмечено для проверки: <b>${selectedCount}</b>` : 'Отметьте документы слева для запуска'}</span></div>
+      <div class="status-pills">${pills.map((pill) => `<span class="status-pill is-${pill.tone}"><b>${pill.value}</b> ${pill.label}</span>`).join('')}</div>`;
+  }
+  function renderSystemSelected() {
+    const list = $('#selected-list');
+    const scroll = list.scrollTop;
+    renderSystemSummary();
+    if (!state.loaded) {
+      list.innerHTML = '<div class="selected-empty"><b>Загрузка…</b></div>';
+      return;
+    }
+    const keys = new Set([...visibleSystemResults().map((item) => item.key), ...state.systemJobs.map((job) => job.key)]);
+    const ordered = [];
+    for (const doc of state.systemDocs) {
+      if (keys.has(doc.key)) {
+        ordered.push(doc.key);
+        keys.delete(doc.key);
+      }
+    }
+    for (const key of keys) ordered.push(key);
+    if (!ordered.length) {
+      list.innerHTML = '<div class="selected-empty"><b>Статусы проверок пусты</b><span>Отметьте загруженные документы в списке слева и нажмите «Проверить актуальность».</span></div>';
+    } else {
+      list.innerHTML = ordered.map(systemCardHtml).join('');
+    }
+    list.scrollTop = scroll;
   }
 
   /* ---------- Отрисовка правой панели ---------- */
@@ -1332,7 +1938,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const box = $('#doc-markers');
     if (!box) return;
     const docs = loadedDocs();
-    box.hidden = !docs.length;
+    box.hidden = isSystemView() || !docs.length;
     const closeIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l6 6M9 3L3 9"/></svg>';
     const openIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 2.5v7M2.5 6h7"/></svg>';
     box.innerHTML = docs.map((domain) => {
@@ -1345,9 +1951,22 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function renderAll() {
     renderRevision();
     renderTzCard();
+    const system = isSystemView();
+    $('#tree').hidden = system;
+    const systemBox = $('#system-docs');
+    if (systemBox) systemBox.hidden = !system;
+    const checksTitle = $('#checks-title');
+    if (checksTitle) checksTitle.textContent = system ? 'Документы' : 'Проверки';
+    const selectedTitle = $('#selected-title');
+    if (selectedTitle) selectedTitle.textContent = system ? 'статусы проверок' : 'выбрано';
     renderDocMarkers();
-    renderTree();
-    renderSelected();
+    if (system) {
+      renderSystemDocs();
+      renderSystemSelected();
+    } else {
+      renderTree();
+      renderSelected();
+    }
     syncPackageBar();
   }
 
@@ -1671,6 +2290,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   let packageRun = null;
   let packageStatus = { text: '', tone: '' };
   let logState = { text: 'Ход пакетной проверки появится здесь.', tone: '' };
+  let systemStatus = { text: '', tone: '' };
+  let systemTimer = 0;
   let liveMaterials = null;
   let reloadTimer = 0;
 
@@ -1946,7 +2567,53 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const stopButton = $('#package-stop');
     const status = $('#package-status');
     const log = $('#run-log');
+    const systemRun = $('#system-run');
+    const clearButton = $('#clear-list');
     if (!runButton || !stopButton || !status || !log) return;
+    if (isSystemView()) {
+      runButton.hidden = true;
+      stopButton.hidden = true;
+      if (systemRun) systemRun.hidden = false;
+      if (clearButton) clearButton.hidden = true;
+      const selected = state.systemDocs.filter((doc) => doc.available && state.systemSelected.has(doc.key));
+      if (systemRun) {
+        systemRun.disabled = state.systemBusy || !selected.length;
+        systemRun.title = state.systemBusy ? 'Запуск проверки…'
+          : selected.length ? 'Запустить проверку актуальности норм для отмеченных документов'
+            : 'Отметьте загруженные документы в списке слева';
+        systemRun.textContent = selected.length ? `Проверить актуальность (${selected.length})` : 'Проверить актуальность';
+      }
+      const active = state.systemJobs.filter((job) => SYSTEM_ACTIVE_PHASES.has(job.phase));
+      const queued = active.filter((job) => job.phase === 'queued').length;
+      const running = active.length - queued;
+      if (state.systemBusy) {
+        status.textContent = 'Запуск проверки…';
+        status.className = 'package-status';
+      } else if (systemStatus.text) {
+        status.textContent = systemStatus.text;
+        status.className = `package-status${systemStatus.tone ? ` is-${systemStatus.tone}` : ''}`;
+      } else if (active.length) {
+        status.textContent = `Проверка идёт · в работе ${running}${queued ? ` · в очереди ${queued}` : ''}`;
+        status.className = 'package-status';
+      } else {
+        status.textContent = '';
+        status.className = 'package-status';
+      }
+      if (active.length) {
+        log.textContent = `Проверка актуальности норм: в работе ${running}${queued ? `, в очереди ${queued}` : ''} · статусы обновляются автоматически`;
+        log.className = 'run-log is-running';
+      } else if (systemStatus.text) {
+        log.textContent = systemStatus.text;
+        log.className = `run-log${systemStatus.tone ? ` is-${systemStatus.tone}` : ''}`;
+      } else {
+        log.textContent = 'Выберите загруженные документы слева и нажмите «Проверить актуальность».';
+        log.className = 'run-log';
+      }
+      return;
+    }
+    if (systemRun) systemRun.hidden = true;
+    runButton.hidden = false;
+    if (clearButton) clearButton.hidden = false;
     const visible = includedRecords().length;
     status.textContent = packageRun ? '' : packageStatus.text;
     status.className = `package-status${packageStatus.tone ? ` is-${packageStatus.tone}` : ''}`;
@@ -2459,6 +3126,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     } else if (name === 'prompt-revert') setPromptField(savedTaskText(promptKey));
     else if (name === 'prompt-save') savePromptTask();
     else if (name === 'retry-data') void loadData({ initial: !state.loaded });
+    else if (name === 'retry-system') void loadSystemState();
     else if (name === 'dismiss' && record) dismissRecord(record.id);
     else if (name === 'show-prompt' && record) openPrompt(record);
     else if (name === 'show-report' && record) showReport(record);
@@ -2484,8 +3152,37 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       event.currentTarget.close();
       return;
     }
+    const systemOption = event.target.closest('[data-system-check]');
+    if (systemOption) {
+      selectSystemCheck(systemOption.dataset.systemCheck);
+      return;
+    }
     const option = event.target.closest('[data-document]');
     if (option) selectDocument(option.dataset.document);
+  });
+  $('#system-docs').addEventListener('click', (event) => {
+    const mode = event.target.closest('[data-system-select]');
+    if (mode) {
+      selectSystemDocs(mode.dataset.systemSelect);
+      return;
+    }
+    const runDoc = event.target.closest('[data-system-run-doc]');
+    if (runDoc) {
+      void startSystemCheck([runDoc.dataset.systemRunDoc]);
+      return;
+    }
+    const row = event.target.closest('[data-system-doc]');
+    if (row) toggleSystemDoc(row.dataset.systemDoc);
+  });
+  $('#selected-list').addEventListener('click', (event) => {
+    if (!isSystemView()) return;
+    const dismiss = event.target.closest('[data-system-dismiss]');
+    if (dismiss) {
+      dismissSystemResult(dismiss.dataset.systemDismiss);
+      return;
+    }
+    const run = event.target.closest('[data-system-run-doc]');
+    if (run) void startSystemCheck([run.dataset.systemRunDoc]);
   });
   $('#prompt-dialog').addEventListener('input', (event) => {
     if (event.target.id === 'prompt-task-text') setPromptDraft(event.target.value);
@@ -2495,6 +3192,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
   $('#package-run').addEventListener('click', () => { void startPackage(); });
   $('#package-stop').addEventListener('click', () => { void stopPackage(); });
+  $('#system-run').addEventListener('click', () => { void startSystemCheck(); });
   $('#clear-list').addEventListener('click', clearSelection);
   $('#doc-markers').addEventListener('click', (event) => {
     const marker = event.target.closest('.doc-marker');
@@ -2545,5 +3243,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   setInterval(pollPageState, 15_000);
 })();
 </script>
+<script src="/assistant-render.js"></script>
+<script src="/assistant.js"></script>
 </body>
 </html>

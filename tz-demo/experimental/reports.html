@@ -30,6 +30,7 @@ p { margin: 0 0 18px; color: var(--ink-2); }
 @media (max-width: 1024px) { .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px 24px; row-gap: 8px; } .system-title { font-size: clamp(18px, 1.8vw, 23px); } .page-nav { flex-basis: 100%; justify-content: flex-end; } }
 @media (max-width: 720px) { .topbar { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "title" "nav"; gap: 8px; padding: 10px 16px; } .brand { grid-area: brand; } .brand-sep { display: none; } .system-title { grid-area: title; font-size: 16px; white-space: normal; overflow: visible; } .page-nav { grid-area: nav; justify-self: end; flex-basis: auto; } .page { padding: 20px 16px; } .panel { padding: 24px 18px; } }
 </style>
+<link rel="stylesheet" href="/assistant.css">
 </head>
 <body>
 <header class="topbar">
@@ -49,5 +50,7 @@ p { margin: 0 0 18px; color: var(--ink-2); }
     <a class="btn" href="/index.html">Перейти к проверкам</a>
   </section>
 </main>
+<script src="/assistant-render.js"></script>
+<script src="/assistant.js"></script>
 </body>
 </html>

@@ -1,0 +1,652 @@
+{
+  "version": 1,
+  "results": [
+    {
+      "quarter": "Квартал 7",
+      "house": "7.3",
+      "key": "КЖ1|doc_20261118195244_ccb149|1",
+      "group": "КЖ1",
+      "file": "05-01-2026-1Пр-КЖ1.pdf",
+      "version": "1",
+      "versionLabel": "1",
+      "documentId": "doc_20261118195244_ccb149",
+      "status": "done",
+      "checkedAt": "2026-12-18T12:32:57.791Z",
+      "taskId": "00a46cb4-a052-49a5-b3e2-186059482630",
+      "error": "",
+      "mentions": 281,
+      "total": 5,
+      "standards": [
+        {
+          "code": "ГОСТ 34028-2016",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            7,
+            10,
+            13,
+            17
+          ]
+        },
+        {
+          "code": "СН 1.03.02-2019",
+          "name": "Геодезические работы в строительстве. Основные положения",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "code": "СН 3.02.07-2020",
+          "name": "Объекты строительства. Классификация",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "code": "СП 5.01.01-2023",
+          "name": "Общие положения по проектированию оснований и фундаментов зданий и сооружений",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СП",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "code": "СТБ 1704-2012",
+          "name": "Арматура ненапрягаемая для железобетонных конструкций. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            7,
+            10,
+            13,
+            17
+          ]
+        }
+      ],
+      "counts": {
+        "active": 4,
+        "inactive": 0,
+        "notFound": 1
+      }
+    },
+    {
+      "quarter": "Квартал 7",
+      "house": "7.3",
+      "key": "АИ|doc_20261118185000_bbc541|1",
+      "group": "АИ",
+      "file": "05.05_2026-7.3-АИ изм.1.pdf",
+      "version": "1",
+      "versionLabel": "1",
+      "documentId": "doc_20261118185000_bbc541",
+      "status": "done",
+      "checkedAt": "2026-12-18T12:42:47.085Z",
+      "taskId": "35aa41f2-ee91-4c86-af55-fdfcd61f790d",
+      "error": "",
+      "mentions": 4,
+      "total": 1,
+      "standards": [
+        {
+          "code": "СТБ 1843-2008",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            28,
+            55,
+            82,
+            109
+          ]
+        }
+      ],
+      "counts": {
+        "active": 0,
+        "inactive": 0,
+        "notFound": 1
+      }
+    },
+    {
+      "quarter": "Квартал 7",
+      "house": "7.3",
+      "key": "АР|doc_20261108122056_db47fe|1",
+      "group": "АР",
+      "file": "21.08_2025-7.3-АР.pdf",
+      "version": "1",
+      "versionLabel": "v1",
+      "documentId": "doc_20261108122056_db47fe",
+      "status": "done",
+      "checkedAt": "2026-12-18T13:11:31.213Z",
+      "taskId": "6ac9b2f8-4342-4ed1-b91a-993cca258b3a",
+      "error": "",
+      "mentions": 816,
+      "total": 35,
+      "standards": [
+        {
+          "code": "ГОСТ 103-2006",
+          "name": "Прокат сортовой стальной горячекатаный полосовой. Сортамент",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            36,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            71,
+            72,
+            79
+          ]
+        },
+        {
+          "code": "ГОСТ 10354-82",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            56,
+            57
+          ]
+        },
+        {
+          "code": "ГОСТ 13996-2019",
+          "name": "Плитки керамические. Общие технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            3
+          ]
+        },
+        {
+          "code": "ГОСТ 14918-2020",
+          "name": "Прокат тонколистовой оцинкованный с непрерывных линий. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            79
+          ]
+        },
+        {
+          "code": "ГОСТ 27772-2021",
+          "name": "Прокат для строительных стальных конструкций. Общие технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            36,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            71,
+            72
+          ]
+        },
+        {
+          "code": "ГОСТ 28013-98",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            37
+          ]
+        },
+        {
+          "code": "ГОСТ 32310-2020",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            37
+          ]
+        },
+        {
+          "code": "ГОСТ 32614-2012",
+          "name": "Плиты гипсовые строительные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            5
+          ]
+        },
+        {
+          "code": "ГОСТ 8509-93",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            79
+          ]
+        },
+        {
+          "code": "ГОСТ 8639-82",
+          "name": "Трубы стальные квадратные. Сортамент",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            67,
+            68
+          ]
+        },
+        {
+          "code": "ГОСТ 8645-68",
+          "name": "Трубы стальные прямоугольные. Сортамент",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            36,
+            67,
+            68,
+            69,
+            71,
+            72,
+            79
+          ]
+        },
+        {
+          "code": "ГОСТ Р 51671-2020",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            99
+          ]
+        },
+        {
+          "code": "ГОСТ Р 52875-2007",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            99
+          ]
+        },
+        {
+          "code": "СН 3.02.12-2020",
+          "name": "Среда обитания для физически ослабленных лиц",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            99
+          ]
+        },
+        {
+          "code": "СН 5.08.01-2019",
+          "name": "Кровли",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            37
+          ]
+        },
+        {
+          "code": "СНИП 2.03.13-88",
+          "name": "Полы",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СНиП",
+          "pages": [
+            56
+          ]
+        },
+        {
+          "code": "СП 1.03.01-2019",
+          "name": "Отделочные работы",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СП",
+          "pages": [
+            3,
+            4,
+            44
+          ]
+        },
+        {
+          "code": "СТБ 1035-96",
+          "name": "Смеси бетонные. Технические условия.",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            56,
+            57
+          ]
+        },
+        {
+          "code": "СТБ 1071-2007",
+          "name": "Плиты бетонные и железобетонные для тротуаров и дорог. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            37
+          ]
+        },
+        {
+          "code": "СТБ 1107-2022",
+          "name": "Материалы рулонные кровельные и гидроизоляционные на битумном и битумно-полимерном вяжущем. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            37,
+            81,
+            84
+          ]
+        },
+        {
+          "code": "СТБ 1107-98",
+          "name": "Материалы рулонные кровельные и гидроизоляционные на битумном и битумно-полимерном вяжущем. Технические условия",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "СТБ 1107-2022",
+          "replacement_final": "СТБ 1107-2022",
+          "type_group": "СТБ",
+          "pages": [
+            37
+          ]
+        },
+        {
+          "code": "СТБ 1160-99",
+          "name": "Кирпич и камни керамические. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            5
+          ]
+        },
+        {
+          "code": "СТБ 1263-2001",
+          "name": "Композиции защитно-отделочные строительные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            3,
+            4,
+            37,
+            44,
+            56,
+            57
+          ]
+        },
+        {
+          "code": "СТБ 1307-2012",
+          "name": "Смеси растворные и растворы строительные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            3,
+            4,
+            5,
+            37,
+            56,
+            57
+          ]
+        },
+        {
+          "code": "СТБ 1381-2003",
+          "name": "Ограждения лестниц, балконов и крыш стальные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            71
+          ]
+        },
+        {
+          "code": "СТБ 1382-2003",
+          "name": "Профили металлические холодногнутые для кровель и комплектующие изделия к ним. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            81,
+            84
+          ]
+        },
+        {
+          "code": "СТБ 1394-2003",
+          "name": "Двери, ворота и люки противопожарные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            62
+          ]
+        },
+        {
+          "code": "СТБ 1437-2004",
+          "name": "Плиты пенополистирольные теплоизоляционные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            56
+          ]
+        },
+        {
+          "code": "СТБ 1543-2005",
+          "name": "Смеси сухие гидроизоляционные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            56
+          ]
+        },
+        {
+          "code": "СТБ 1548-2005",
+          "name": "Изделия погонажные профильные поливинилхлоридные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            58
+          ]
+        },
+        {
+          "code": "СТБ 1549-2005",
+          "name": "Изделия стальные гнутые для систем наружного водоотвода с кровель зданий и сооружений. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            74,
+            82
+          ]
+        },
+        {
+          "code": "СТБ 1609-2020",
+          "name": "Витрины и витражи металлические. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            59,
+            61
+          ]
+        },
+        {
+          "code": "СТБ 2433-2015",
+          "name": "Блоки дверные. Общие технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            59,
+            61,
+            62
+          ]
+        },
+        {
+          "code": "СТБ 939-2013",
+          "name": "Блоки оконные и дверные балконные. Общие технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СТБ",
+          "pages": [
+            58,
+            60
+          ]
+        },
+        {
+          "code": "ТР 2009/013/BY",
+          "name": "Технический регламент \"Здания и сооружения, строительные материалы и изделия. Безопасность\"",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ТР",
+          "pages": [
+            58
+          ]
+        }
+      ],
+      "counts": {
+        "active": 26,
+        "inactive": 3,
+        "notFound": 6
+      }
+    },
+    {
+      "quarter": "Квартал 7",
+      "house": "7.3",
+      "key": "ТЗ|tz_20261125152506_e3d599|v1",
+      "group": "ТЗ",
+      "file": "ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf",
+      "version": "v1",
+      "versionLabel": "ревизия 5",
+      "documentId": "tz_20261125152506_e3d599",
+      "status": "failed",
+      "checkedAt": "2026-12-18T12:42:10.651Z",
+      "taskId": "",
+      "error": "<html>\r\n<head><title>413 Payload Too Large</title></head>\r\n<body>\r\n<center><h1>413 Payload Too Large</h1></center>\r\n<hr><center>cloudflare</center>\r\n</body>\r\n</html>",
+      "mentions": 0,
+      "total": 0,
+      "standards": [],
+      "counts": {
+        "active": 0,
+        "inactive": 0,
+        "notFound": 0
+      }
+    }
+  ]
+}

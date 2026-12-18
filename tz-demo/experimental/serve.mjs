@@ -18,6 +18,10 @@ import {
   updateRequirementDocumentTask,
   httpStatusOfError,
 } from './structuring/index.mjs';
+import { createStandardsChecks } from './standards.mjs';
+import { createDoc6Client } from './assistant-doc6.mjs';
+import { createConsultantClient } from './assistant-consultant.mjs';
+import { createAssistantRoutes } from './assistant.mjs';
 import { typicalTask } from '../tools/agent-tasks.mjs';
 import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer } from '../tools/structured-update.mjs';
 
@@ -25,6 +29,21 @@ const DEFAULT_PORT = 8770;
 const DEFAULT_BACKEND = 'http://127.0.0.1:8766';
 const DEFAULT_NW_URL = process.env.TZ_DEMO_NW_URL ?? 'http://127.0.0.1:3081';
 const SITE_DIR = dirname(fileURLToPath(import.meta.url));
+// Системная проверка актуальности норм: сервис standards.dev-bim.com и локальные PDF чертежей/ТЗ.
+const DEFAULT_STANDARDS_URL = 'https://standards.dev-bim.com';
+const DEFAULT_DRAWINGS_DIR = resolve(SITE_DIR, '..', '..', 'NW_documents_raw', 'drawings');
+const DEFAULT_TZ_DIR = resolve(SITE_DIR, '..', '..', 'NW_documents_raw', 'TZ');
+const DEFAULT_STANDARDS_RESULTS = resolve(SITE_DIR, '..', 'data', 'standards-checks.json');
+const STANDARDS_STATE_API = '/api/standards/state';
+const STANDARDS_RUN_API = '/api/standards/run';
+// Ассистент: DOC6.0, агент-консультант сайта NW и статика оверлея.
+const DEFAULT_DOC6_URL = 'https://doc6.dev-bim.com';
+const DEFAULT_DOC_AGENT = 'custom/agent-11';
+const ASSISTANT_STATIC = {
+  '/assistant.js': { file: 'assistant.js', type: 'text/javascript; charset=utf-8' },
+  '/assistant.css': { file: 'assistant.css', type: 'text/css; charset=utf-8' },
+  '/assistant-render.js': { file: 'assistant-render.js', type: 'text/javascript; charset=utf-8' },
+};
 const STATIC_PAGES = {
   '/': 'index.html',
   '/index.html': 'index.html',
@@ -108,6 +127,7 @@ function readJsonBody(req) {
 
 function statusOfError(error) {
   if (error instanceof RequestError) return error.status;
+  if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 600) return error.status;
   return httpStatusOfError(error);
 }
 
@@ -171,6 +191,21 @@ export function extractStructuredData(html) {
  * @param {number} [options.jobSlots] Предел одновременных прогонов проверок документов.
  * @param {number} [options.jobPollMs] Пауза опроса прогона проверки документа на сайте NW.
  * @param {number} [options.jobTimeoutMs] Срок ожидания ответа прогона проверки документа.
+ * @param {string} [options.standardsUrl] Адрес сервиса проверки актуальности норм.
+ * @param {string} [options.standardsApiKey] Bearer-ключ сервиса норм.
+ * @param {string} [options.drawingsDir] Папка локальных PDF чертежей (NW_documents_raw/drawings).
+ * @param {string} [options.tzDir] Папка локальных PDF требований (NW_documents_raw/TZ).
+ * @param {string} [options.standardsResultsPath] Файл сохранённых результатов проверки норм.
+ * @param {number} [options.standardsJobSlots] Предел одновременных проверок норм.
+ * @param {number} [options.standardsPollMs] Пауза опроса результата проверки норм.
+ * @param {number} [options.standardsTimeoutMs] Срок ожидания результата проверки норм.
+ * @param {typeof fetch} [options.standardsFetch] Функция fetch для сервиса норм (подменяется в тестах).
+ * @param {string} [options.doc6Url] Адрес DOC6.0 для нормативного режима ассистента.
+ * @param {string} [options.doc6Key] Ключ DOC6 (DOCEXP_CHAT_KEY); пусто — гостевой доступ.
+ * @param {string} [options.docAgentId] Идентификатор агента-консультанта на сайте NW.
+ * @param {number} [options.assistantTimeoutMs] Таймаут запроса ассистента к DOC6/NW.
+ * @param {number} [options.assistantPollMs] Интервал опроса дип-ресерча и прогона консультанта.
+ * @param {number} [options.assistantRunTimeoutMs] Предел ожидания прогона консультанта.
  * @returns {import('node:http').Server} HTTP-сервер, готовый к listen.
  */
 export function createExperimentServer({
@@ -183,12 +218,35 @@ export function createExperimentServer({
   jobSlots = JOB_SLOTS,
   jobPollMs = JOB_POLL_MS,
   jobTimeoutMs = JOB_TIMEOUT_MS,
+  standardsUrl = process.env.TZ_STANDARDS_URL ?? process.env.STANDARDS_BASE_URL ?? DEFAULT_STANDARDS_URL,
+  standardsApiKey = process.env.TZ_STANDARDS_API_KEY ?? process.env.STANDARDS_API_KEY ?? '',
+  drawingsDir = process.env.TZ_DRAWINGS_DIR ?? DEFAULT_DRAWINGS_DIR,
+  tzDir = process.env.TZ_TZ_DIR ?? DEFAULT_TZ_DIR,
+  standardsResultsPath = process.env.TZ_STANDARDS_RESULTS ?? DEFAULT_STANDARDS_RESULTS,
+  standardsJobSlots = Math.max(1, Number.parseInt(process.env.TZ_STANDARDS_SLOTS ?? '', 10) || 2),
+  standardsPollMs = Math.max(100, Number.parseInt(process.env.TZ_STANDARDS_POLL_MS ?? '', 10) || 2000),
+  standardsTimeoutMs = 15 * 60_000,
+  standardsFetch = fetch,
+  doc6Url = process.env.TZ_ASSISTANT_DOC6_URL ?? DEFAULT_DOC6_URL,
+  doc6Key = process.env.DOCEXP_CHAT_KEY ?? '',
+  docAgentId = process.env.TZ_ASSISTANT_DOC_AGENT ?? DEFAULT_DOC_AGENT,
+  assistantTimeoutMs = Number.parseInt(process.env.TZ_ASSISTANT_REQUEST_TIMEOUT_MS ?? '', 10) || 120_000,
+  assistantPollMs = Number.parseInt(process.env.TZ_ASSISTANT_POLL_MS ?? '', 10) || 2000,
+  assistantRunTimeoutMs = Number.parseInt(process.env.TZ_ASSISTANT_RUN_TIMEOUT_MS ?? '', 10) || 900_000,
 } = {}) {
   const backendUrl = new URL(backend);
   if (!/^https?:$/.test(backendUrl.protocol)) throw new Error(`адрес живого демо должен быть http(s): ${backend}`);
   const nwBase = new URL(nwUrl);
   if (!/^https?:$/.test(nwBase.protocol)) throw new Error(`адрес сайта NW должен быть http(s): ${nwUrl}`);
   if (!Number.isInteger(jobSlots) || jobSlots < 1) throw new Error('jobSlots должен быть положительным целым');
+  const standards = createStandardsChecks({
+    backendUrl: backendUrl.href, standardsUrl, apiKey: standardsApiKey, drawingsDir, tzDir,
+    resultsPath: standardsResultsPath, jobSlots: standardsJobSlots, pollMs: standardsPollMs,
+    timeoutMs: standardsTimeoutMs, fetchImpl: standardsFetch,
+  });
+  const doc6 = createDoc6Client({ baseUrl: doc6Url, apiKey: doc6Key, timeoutMs: assistantTimeoutMs });
+  const consultant = createConsultantClient({ nwUrl, agentId: docAgentId, timeoutMs: assistantTimeoutMs });
+  const assistantRoute = createAssistantRoutes({ doc6, consultant, pollMs: assistantPollMs, runTimeoutMs: assistantRunTimeoutMs });
   const root = resolve(siteDir);
   const requestBackend = backendUrl.protocol === 'https:' ? httpsRequest : httpRequest;
   let cache = null;
@@ -483,6 +541,48 @@ export function createExperimentServer({
     return true;
   }
 
+  // Системная проверка актуальности норм: список загруженных PDF дома/ТЗ и статусы, запуск проверки.
+  async function standardsRoute(req, res, pathname, search) {
+    if (pathname !== STANDARDS_STATE_API && pathname !== STANDARDS_RUN_API) return false;
+    try {
+      const method = req.method ?? 'GET';
+      if (pathname === STANDARDS_STATE_API) {
+        if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, `метод ${method} не поддерживается`);
+        const params = new URLSearchParams(search);
+        const quarter = params.get('quarter') ?? '';
+        const house = params.get('house') ?? '';
+        if (!quarter.trim() || !house.trim() || quarter.length > 128 || house.length > 128) {
+          throw new RequestError(400, 'нужны параметры quarter и house — строки до 128 знаков');
+        }
+        sendJson(res, 200, await standards.stateFor(quarter, house));
+      } else {
+        if (method !== 'POST') throw new RequestError(405, `метод ${method} не поддерживается`);
+        const body = await readJsonBody(req);
+        if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+          throw new RequestError(400, 'ожидается JSON с полями quarter, house и documents');
+        }
+        const field = (name, limit) => {
+          if (typeof body[name] !== 'string' || body[name].trim() === '' || body[name].length > limit) {
+            throw new RequestError(400, `поле «${name}» — непустая строка до ${limit} знаков`);
+          }
+          return body[name];
+        };
+        const quarter = field('quarter', 128);
+        const house = field('house', 128);
+        const docs = body.documents;
+        if (!Array.isArray(docs) || docs.length < 1 || docs.length > 64
+          || docs.some((item) => typeof item !== 'string' || item.trim() === '' || item.length > 256)) {
+          throw new RequestError(400, 'поле «documents» — массив из 1…64 ключей документов');
+        }
+        const jobs = await standards.startJobs({ quarter, house, keys: docs.map((item) => item.trim()) });
+        sendJson(res, 201, { jobs });
+      }
+    } catch (error) {
+      sendJson(res, statusOfError(error), { error: error.message });
+    }
+    return true;
+  }
+
   // Прокси к живому демо: запрос уходит на 127.0.0.1:8766 с его именем хоста, поэтому проверки
   // Origin/Host сервера демо проходят как для петли; ответ возвращается с кодом и заголовками.
   function proxyToBackend(req, res) {
@@ -523,7 +623,8 @@ export function createExperimentServer({
       res.writeHead(204).end();
       return;
     }
-    const name = STATIC_PAGES[pathname];
+    const asset = ASSISTANT_STATIC[pathname];
+    const name = STATIC_PAGES[pathname] ?? asset?.file;
     if (!name) {
       sendText(res, 404, 'Не найдено');
       return;
@@ -535,7 +636,7 @@ export function createExperimentServer({
     }
     try {
       const body = await readFile(file);
-      res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' });
+      res.writeHead(200, { 'content-type': asset?.type ?? TYPES['.html'], 'cache-control': 'no-store' });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch {
       sendText(res, 404, 'Не найдено');
@@ -544,8 +645,11 @@ export function createExperimentServer({
 
   return createServer(async (req, res) => {
     let pathname;
+    let search = '';
     try {
-      pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+      const parsed = new URL(req.url, 'http://127.0.0.1');
+      pathname = decodeURIComponent(parsed.pathname);
+      search = parsed.search;
     } catch (error) {
       sendText(res, 400, `путь запроса не разбирается: ${error.message}`);
       return;
@@ -553,6 +657,8 @@ export function createExperimentServer({
     if (await experimentDataRoute(req, res, pathname)) return;
     if (await documentTasksRoute(req, res, pathname)) return;
     if (await experimentJobsRoute(req, res, pathname)) return;
+    if (await standardsRoute(req, res, pathname, search)) return;
+    if (await assistantRoute(req, res, pathname, search)) return;
     if (pathname.startsWith(PROXY_API_PREFIX)) {
       proxyToBackend(req, res);
       return;
@@ -572,6 +678,12 @@ export function createExperimentServer({
 const isMain = process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url;
 
 if (isMain) {
+  try {
+    process.loadEnvFile(resolve(SITE_DIR, '..', '..', '.env'));
+  } catch (error) {
+    // .env необязателен — настройки читаются из окружения.
+    void error;
+  }
   const port = Number(process.env.TZ_EXPERIMENT_PORT ?? process.env.EXPERIMENT_PORT ?? DEFAULT_PORT);
   const backend = process.env.TZ_DEMO_BACKEND ?? DEFAULT_BACKEND;
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
@@ -582,6 +694,13 @@ if (isMain) {
   server.listen(port, '127.0.0.1', () => {
     console.log(`Экспериментальный интерфейс проверок ТЗ: http://127.0.0.1:${port}/`);
     console.log(`Данные и API — от живого демо: ${new URL(backend).origin}; документы требований — ${DOCUMENTS_DIR}`);
+    const standardsUrl = process.env.TZ_STANDARDS_URL ?? process.env.STANDARDS_BASE_URL ?? DEFAULT_STANDARDS_URL;
+    const hasKey = Boolean((process.env.TZ_STANDARDS_API_KEY ?? process.env.STANDARDS_API_KEY ?? '').trim());
+    console.log(`Проверка актуальности норм: ${standardsUrl}; ключ ${hasKey ? 'задан' : 'не задан (TZ_STANDARDS_API_KEY)'}`);
+    const assistantDoc6 = process.env.TZ_ASSISTANT_DOC6_URL ?? DEFAULT_DOC6_URL;
+    const assistantKey = Boolean((process.env.DOCEXP_CHAT_KEY ?? '').trim());
+    const assistantAgent = process.env.TZ_ASSISTANT_DOC_AGENT ?? DEFAULT_DOC_AGENT;
+    console.log(`Ассистент: DOC6 ${assistantDoc6}; ключ ${assistantKey ? 'задан' : 'не задан (гостевой доступ)'}; агент ${assistantAgent}`);
     console.log('Остановка — Ctrl+C.');
   });
   server.on('error', (error) => {

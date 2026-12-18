@@ -129,3 +129,49 @@ test('сервер: недоступное живое демо отвечает 
   const proxiedBody = await proxied.json();
   assert.match(proxiedBody.error, /не отвечает/);
 });
+
+test('сервер: статика ассистента, маршрут /api/assistant/config до прокси и подключение в страницах', async (t) => {
+  const backendSeen = [];
+  const backend = createServer((req, res) => {
+    backendSeen.push(req.url);
+    if (req.url === '/') res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+    else res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет маршрута"}');
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => new Promise((resolvePromise) => backend.close(resolvePromise)));
+
+  const server = createExperimentServer({
+    backend: backendUrl,
+    doc6Url: 'http://127.0.0.1:1',
+    doc6Key: 'secret-key',
+    docAgentId: 'custom/agent-11',
+    assistantPollMs: 15,
+  });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const config = await fetch(`${base}/api/assistant/config`);
+  assert.equal(config.status, 200);
+  const body = await config.json();
+  assert.deepEqual(body, { norm: { keyConfigured: true }, docs: { agentId: 'custom/agent-11' }, pollMs: 15 });
+  assert.equal(backendSeen.some((url) => url.startsWith('/api/assistant/')), false, 'маршрут ассистента не уходит в прокси');
+
+  const js = await fetch(`${base}/assistant.js`);
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get('content-type') || '', /text\/javascript/);
+  assert.match(await js.text(), /tz-assistant-root/);
+  const css = await fetch(`${base}/assistant.css`);
+  assert.equal(css.status, 200);
+  assert.match(css.headers.get('content-type') || '', /text\/css/);
+  assert.match(await css.text(), /\.as-panel/);
+  const renderJs = await fetch(`${base}/assistant-render.js`);
+  assert.equal(renderJs.status, 200);
+  assert.match(await renderJs.text(), /TZAssistantRender/);
+
+  for (const page of ['/', '/uploads.html', '/reports.html']) {
+    const html = await (await fetch(`${base}${page}`)).text();
+    assert.match(html, /<link rel="stylesheet" href="\/assistant\.css">/, `${page}: стили ассистента`);
+    assert.match(html, /<script src="\/assistant-render\.js"><\/script>/, `${page}: рендерер ассистента`);
+    assert.match(html, /<script src="\/assistant\.js"><\/script>/, `${page}: скрипт ассистента`);
+  }
+});

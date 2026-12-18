@@ -687,3 +687,172 @@ test('пакетный запуск проверок документа идёт
   assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (2)');
   assert.equal(window.__demoErrors, undefined);
 });
+
+const SYSTEM_DOCS = [
+  {
+    key: 'ТЗ|tz_doc|v1', group: 'ТЗ', kind: 'tz', file: 'ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf',
+    version: 'v1', versionLabel: 'ревизия 5', documentId: 'tz_doc', pages: 292, available: true,
+  },
+  {
+    key: 'АР|doc_ar|1', group: 'АР', kind: 'house', file: '21.08_2025-7.3-АР.pdf',
+    version: '1', versionLabel: 'v1', documentId: 'doc_ar', sheets: 100, uploadedAt: '08.11.2026 13:18', available: true,
+  },
+  {
+    key: 'ОВ|doc_ov|1', group: 'ОВ', kind: 'house', file: 'missing.pdf',
+    version: '1', versionLabel: 'v1', documentId: 'doc_ov', sheets: 12, available: false,
+  },
+];
+const SYSTEM_RESULT = {
+  key: 'АР|doc_ar|1', group: 'АР', file: '21.08_2025-7.3-АР.pdf', version: '1', versionLabel: 'v1',
+  documentId: 'doc_ar', status: 'done', checkedAt: '2026-12-18T12:00:00.000Z', taskId: 'task-1',
+  mentions: 6, total: 3, counts: { active: 1, inactive: 1, notFound: 1 },
+  standards: [
+    { code: 'ГОСТ 12345-2001', name: '', status: 'not_found', is_active: false, pages: [4] },
+    { code: 'СН 2.04.01-2020', name: 'Защита от шума', status: 'active', is_active: true, pages: [1, 2] },
+    { code: 'ТКП 45-2.04-153-2009', name: 'Шум и вибрация', status: 'inactive', is_active: false, replacement_code: 'СН 2.04.01-2020', replacement_final: 'СН 2.04.01-2020', pages: [1, 2] },
+  ],
+};
+
+test('системная проверка: модальное окно делит проверки, документы слева и статусы норм справа', async (t) => {
+  let jobPhase = 'idle';
+  const runBodies = [];
+  const dom = openPage(t, {
+    documents: [structuredClone(CHECK_DOCUMENT)],
+    onFetch(url, init, method) {
+      const path = decodeURIComponent(url.pathname);
+      if (path === '/api/standards/state') {
+        return responseOf(200, {
+          quarter: 'Квартал 7', house: '7.3', documents: SYSTEM_DOCS,
+          jobs: jobPhase === 'running'
+            ? [{ id: 'std-1', key: 'АР|doc_ar|1', group: 'АР', file: '21.08_2025-7.3-АР.pdf', version: '1', versionLabel: 'v1', phase: 'running', progress: { currentPage: 2, totalPages: 3, found: 5 } }]
+            : [],
+          results: jobPhase === 'done' ? [SYSTEM_RESULT] : [],
+        });
+      }
+      if (path === '/api/standards/run' && method === 'POST') {
+        runBodies.push(JSON.parse(init.body));
+        jobPhase = 'running';
+        return responseOf(201, { jobs: [{ id: 'std-1', key: 'АР|doc_ar|1', phase: 'queued' }] });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined);
+
+  click(window, document.getElementById('tz-card'));
+  const dialog = document.getElementById('documents-dialog');
+  assert.equal(dialog.open, true);
+  assert.deepEqual([...document.querySelectorAll('#documents-body .documents-group-title')].map((node) => node.textContent), [
+    'Системные проверки', 'Пользовательские проверки',
+  ]);
+  const systemOptions = [...document.querySelectorAll('#documents-body .system-option')];
+  assert.equal(systemOptions.length, 1);
+  assert.equal(systemOptions[0].dataset.systemCheck, 'standards');
+  assert.match(systemOptions[0].textContent, /Проверка актуальности норм/);
+  assert.match(systemOptions[0].textContent, /standards\.dev-bim\.com/);
+  assert.ok(systemOptions[0].querySelector('.system-cover svg'), 'у системной проверки в окне есть иллюстрация документа');
+  assert.deepEqual([...document.querySelectorAll('#documents-body .document-option')].map((node) => node.dataset.document), ['tz', 'tz_20261218093922_9e1990']);
+
+  click(window, systemOptions[0]);
+  await settle();
+  assert.equal(dialog.open, false);
+  assert.match(window.location.href, /system=standards/);
+  assert.doesNotMatch(window.location.href, /document=/);
+  assert.equal(document.getElementById('tz-title').textContent, 'Проверка актуальности норм');
+  assert.equal(document.getElementById('tz-cover-kicker').textContent, 'СН');
+  assert.equal(document.getElementById('tz-cover-kicker').hidden, true, 'текст обложки заменён иллюстрацией');
+  assert.equal(document.getElementById('tz-cover-art').hidden, false);
+  const coverArt = document.querySelector('#tz-cover-art svg');
+  assert.ok(coverArt, 'в банере системной проверки — графика документа');
+  assert.ok(coverArt.querySelector('path[stroke="#8b99ab"]'), 'серая галочка');
+  assert.ok(coverArt.querySelector('path[stroke="#e04646"]'), 'красный крестик');
+  assert.equal(document.getElementById('checks-title').textContent, 'Документы');
+  assert.equal(document.getElementById('selected-title').textContent, 'статусы проверок');
+  assert.equal(document.getElementById('tree').hidden, true, 'дерева проверок в системном виде нет');
+  assert.equal(document.getElementById('system-docs').hidden, false);
+  assert.equal(document.getElementById('doc-markers').hidden, true);
+  assert.equal(document.getElementById('package-run').hidden, true);
+  assert.equal(document.getElementById('system-run').hidden, false);
+  assert.equal(document.getElementById('system-run').disabled, true);
+  const rows = [...document.querySelectorAll('#system-docs [data-system-doc]')];
+  assert.deepEqual(rows.map((node) => node.dataset.systemDoc), ['ТЗ|tz_doc|v1', 'АР|doc_ar|1', 'ОВ|doc_ov|1']);
+  assert.deepEqual([...document.querySelectorAll('#system-docs .system-doc-group')].map((node) => node.dataset.systemGroup), ['ТЗ', 'АР', 'ОВ']);
+  assert.equal(rows[2].disabled, true, 'документ без локального файла не выбирается');
+  assert.match(rows[0].textContent, /ревизия 5/);
+  assert.match(rows[1].textContent, /21\.08_2025-7\.3-АР\.pdf/);
+  assert.match(rows[1].textContent, /не проверен/);
+  assert.match(document.getElementById('selected-list').textContent, /Статусы проверок пусты/);
+  const runButtons = [...document.querySelectorAll('#system-docs [data-system-run-doc]')];
+  assert.deepEqual(runButtons.map((node) => node.textContent), ['Проверить', 'Проверить', 'Проверить']);
+  assert.equal(runButtons[2].disabled, true, 'у документа без локального файла нет запуска');
+
+  click(window, rows[1]);
+  const pickedRow = document.querySelector('#system-docs [data-system-doc="АР|doc_ar|1"]');
+  assert.equal(pickedRow.getAttribute('aria-pressed'), 'true');
+  assert.equal(document.getElementById('system-run').disabled, false);
+  assert.equal(document.getElementById('system-run').textContent, 'Проверить актуальность (1)');
+
+  document.getElementById('system-run').click();
+  await settle(80);
+  assert.equal(runBodies.length, 1);
+  assert.deepEqual(runBodies[0], { quarter: 'Квартал 7', house: '7.3', documents: ['АР|doc_ar|1'] });
+  assert.match(document.getElementById('system-docs').textContent, /проверяется 2\/3/);
+  assert.match(document.getElementById('selected-list').textContent, /21\.08_2025-7\.3-АР\.pdf/);
+  assert.match(document.getElementById('selected-list').textContent, /стр\. 2 из 3/);
+  assert.match(document.getElementById('selected-summary').textContent, /1 в работе/);
+
+  jobPhase = 'done';
+  await settle(2300);
+  assert.match(document.getElementById('selected-list').textContent, /Неактуальные стандарты \(1\)/);
+  assert.match(document.getElementById('selected-list').textContent, /ТКП 45-2\.04-153-2009/);
+  assert.match(document.getElementById('selected-list').textContent, /Заменён на: СН 2\.04\.01-2020/);
+  assert.match(document.getElementById('selected-list').textContent, /стр\. 1, 2/);
+  assert.match(document.getElementById('selected-list').textContent, /Не найдены в базе \(1\)/);
+  assert.match(document.getElementById('selected-list').textContent, /Действующие стандарты \(1\)/);
+  assert.match(document.getElementById('selected-list').textContent, /1 действующих/);
+  assert.match(document.getElementById('selected-list').textContent, /1 неактуальных/);
+  assert.match(document.getElementById('selected-list').textContent, /1 не найдено/);
+  assert.match(document.getElementById('selected-summary').textContent, /Документов: 3 · проверено 1 · с неактуальными 1/);
+  assert.match(document.getElementById('system-docs').textContent, /неактуальные: 1/);
+  assert.match(document.getElementById('package-status').textContent, /Проверка завершена/);
+  const card = document.querySelector('.system-card[data-system-result="АР|doc_ar|1"]');
+  assert.ok(card.querySelector('[data-system-run-doc="АР|doc_ar|1"]'), 'в карточке есть кнопка «Проверить»');
+  const dismiss = card.querySelector('[data-system-dismiss="АР|doc_ar|1"]');
+  assert.ok(dismiss, 'в карточке есть крестик удаления из списка проверок');
+  assert.equal(dismiss.getAttribute('title'), 'Убрать из списка проверок');
+
+  click(window, dismiss);
+  assert.equal(document.querySelector('.system-card[data-system-result="АР|doc_ar|1"]'), null);
+  assert.match(document.getElementById('selected-list').textContent, /Статусы проверок пусты/);
+  assert.match(document.getElementById('selected-summary').textContent, /Документов: 3 · проверено 0 · с неактуальными 0/);
+  assert.match(document.querySelector('#system-docs [data-system-doc="АР|doc_ar|1"]').textContent, /не проверен/);
+
+  const runAr = document.querySelector('#system-docs [data-system-run-doc="АР|doc_ar|1"]');
+  assert.equal(runAr.textContent, 'Проверить');
+  click(window, runAr);
+  await settle(80);
+  assert.equal(runBodies.length, 2);
+  assert.deepEqual(runBodies[1], { quarter: 'Квартал 7', house: '7.3', documents: ['АР|doc_ar|1'] });
+  assert.match(document.getElementById('selected-list').textContent, /стр\. 2 из 3/);
+  assert.match(document.getElementById('system-docs').textContent, /Идёт…/);
+
+  click(window, document.getElementById('tz-card'));
+  const activeSystem = document.querySelector('#documents-body .system-option');
+  assert.equal(activeSystem.getAttribute('aria-pressed'), 'true');
+  click(window, document.querySelector('#documents-body [data-document="tz"]'));
+  await settle();
+  assert.doesNotMatch(window.location.href, /system=/);
+  assert.equal(document.getElementById('tree').hidden, false);
+  assert.equal(document.getElementById('system-docs').hidden, true);
+  assert.equal(document.getElementById('package-run').hidden, false);
+  assert.equal(document.getElementById('system-run').hidden, true);
+  assert.equal(document.getElementById('selected-title').textContent, 'выбрано');
+  assert.match(document.getElementById('tz-title').textContent, /ТЗ rev 5 north waterfront/);
+  assert.equal(document.getElementById('tz-cover-art').hidden, true);
+  assert.equal(document.getElementById('tz-cover-kicker').hidden, false);
+  assert.equal(document.getElementById('documents-dialog').open, false);
+  assert.equal(window.__demoErrors, undefined);
+});
