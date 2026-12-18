@@ -113,6 +113,12 @@ test('страница показывает объект, проектную д�
   assert.equal(row.querySelector('.section-current').textContent, '№5');
   assert.match(row.querySelector('.section-meta').textContent, /^1 версия · последняя загрузка 25\.11\.2026 15:25 · Техническое задание$/);
   assert.equal(row.querySelector('.requirement-upload').textContent, 'Загрузить версию');
+  const sectionUpload = document.getElementById('sections-upload');
+  const requirementUpload = document.getElementById('requirements-upload');
+  assert.equal(sectionUpload.textContent, 'Загрузить документы');
+  assert.equal(requirementUpload.textContent, 'Загрузить документы');
+  assert.equal(sectionUpload.disabled, false);
+  assert.equal(requirementUpload.disabled, false);
   const body = row.querySelector('.section-body');
   assert.equal(body.hidden, true, 'строка требований свернута, как разделы проектной документации');
 
@@ -123,6 +129,18 @@ test('страница показывает объект, проектную д�
   assert.match(body.querySelector('.version-file').textContent, /ТЗ по жилым домам\. Ревизия 5 от 06\.08\.2026\.pdf/);
   assert.equal(body.querySelector('.version-sheets').textContent, '292 стр.');
   assert.equal(body.querySelector('.version-date').textContent, '25.11.2026 15:25');
+
+  click(window, sectionUpload);
+  assert.equal(document.getElementById('upload-dialog').open, true);
+  assert.equal(document.getElementById('upload-target').textContent, 'Квартал 3 · дом 3.3');
+  document.getElementById('upload-close').click();
+  assert.equal(document.getElementById('upload-dialog').open, false);
+
+  click(window, requirementUpload);
+  assert.equal(document.getElementById('requirement-dialog').open, true);
+  assert.equal(document.getElementById('requirement-target').textContent, 'ТЗ · Техническое задание · следующая версия: Ревизия №6');
+  document.getElementById('requirement-cancel').click();
+  assert.equal(document.getElementById('requirement-dialog').open, false);
 });
 
 test('блок требований поддерживает несколько видов требований из дерева сервера', async (t) => {
@@ -198,6 +216,7 @@ test('окно загрузки требования отправляет PDF н
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.equal(start.disabled, false);
   click(window, start);
+  await settle(20);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].method, 'POST');
   assert.equal(requests[0].url, '/api/uploads/tz');
@@ -213,4 +232,92 @@ test('окно загрузки требования отправляет PDF н
   assert.equal(row.querySelector('.section-body').hidden, false, 'после загрузки строка раскрывается и показывает новую ревизию');
   assert.match(row.querySelector('.section-body').textContent, /Ревизия №6/);
   assert.match(document.getElementById('status-line').textContent, /Загружена новая версия требования ТЗ — Ревизия №6/);
+});
+
+test('окно загрузки требования принимает PDF, DOCX, XLSX и TXT и отклоняет другие форматы', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const fileInput = document.getElementById('requirement-file');
+  const start = document.getElementById('requirement-start');
+  const error = document.getElementById('requirement-error');
+  const hint = document.getElementById('requirement-hint');
+  for (const name of ['.txt', '.docx', '.xlsx']) assert.match(fileInput.getAttribute('accept'), new RegExp(name.replace('.', '\\.')), `accept включает ${name}`);
+  assert.doesNotMatch(fileInput.getAttribute('accept'), /(?:^|,)\.doc(?:,|$)/, 'старый .doc не принимается: Чертежи NW ожидают .docx');
+  assert.equal(fileInput.hasAttribute('multiple'), false);
+
+  click(window, document.getElementById('requirements-upload'));
+  assert.equal(document.getElementById('requirement-dialog').open, true);
+  const files = [
+    ['Требования.txt', 'text/plain', true],
+    ['Требования.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', true],
+    ['Требования.pdf', 'application/pdf', true],
+    ['Требования.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true],
+    ['Требования.doc', 'application/msword', false],
+    ['Требования.csv', 'text/csv', false],
+  ];
+  for (const [name, type, supported] of files) {
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: [new window.File(['%PDF-1.4'], name, { type })],
+    });
+    fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+    assert.equal(start.disabled, !supported, `${name}: кнопка загрузки ${supported ? 'доступна' : 'заблокирована'}`);
+    assert.equal(error.hidden, supported, `${name}: сообщение об ошибке ${supported ? 'скрыто' : 'показано'}`);
+    if (!supported) assert.match(error.textContent, /неподдерживаемый формат.*PDF, DOCX, XLSX или TXT/);
+    assert.equal(hint.hidden, !(supported && /\.txt$/i.test(name)), `${name}: подсказка о преобразовании TXT`);
+  }
+  document.getElementById('requirement-cancel').click();
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('TXT требования преобразуется в DOCX перед отправкой на /api/uploads/tz', async (t) => {
+  const requests = [];
+  class FakeXHR {
+    constructor() {
+      this.upload = { addEventListener() {} };
+      this.listeners = {};
+      requests.push(this);
+    }
+    open(method, url) { this.method = method; this.url = url; }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    send(form) { this.form = form; this.sent = true; }
+    abort() { this.aborted = true; }
+  }
+  const dom = openPage(t);
+  const { window } = dom;
+  window.XMLHttpRequest = FakeXHR;
+  await settle();
+  const document = window.document;
+  click(window, document.getElementById('requirements-upload'));
+  assert.equal(document.getElementById('requirement-dialog').open, true);
+  const fileInput = document.getElementById('requirement-file');
+  const text = 'Проверка звукоизоляции\nВторая строка <&>\tтаб';
+  Object.defineProperty(fileInput, 'files', {
+    configurable: true,
+    value: [new window.File([text], 'проверка звкоизоляции.txt', { type: 'text/plain' })],
+  });
+  fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(document.getElementById('requirement-start').disabled, false);
+  assert.equal(document.getElementById('requirement-hint').hidden, false);
+  assert.match(document.getElementById('requirement-hint').textContent, /TXT будет преобразован в DOCX/);
+  click(window, document.getElementById('requirement-start'));
+  await settle(40);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].url, '/api/uploads/tz');
+  assert.equal(requests[0].sent, true);
+  const upload = requests[0].form.get('file');
+  assert.equal(upload.name, 'проверка звкоизоляции.docx');
+  assert.equal(upload.type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  const bytes = new Uint8Array(await upload.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04], 'файл начинается с локального заголовка ZIP');
+  const zip = new TextDecoder().decode(bytes);
+  assert.match(zip, /\[Content_Types\]\.xml/);
+  assert.match(zip, /word\/document\.xml/);
+  assert.match(zip, /Проверка звукоизоляции/);
+  assert.match(zip, /Вторая строка &lt;&amp;&gt; {4}таб/);
+  document.getElementById('requirement-cancel').click();
+  assert.equal(window.__demoErrors, undefined);
 });

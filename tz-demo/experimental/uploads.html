@@ -261,6 +261,7 @@ dialog h3 { font-size: 18px; }
         <h2 id="sections-title">Проектная документация</h2>
         <p class="card-sub" id="sections-sub"></p>
       </div>
+      <button type="button" class="btn btn-primary" id="sections-upload" disabled>Загрузить документы</button>
     </div>
     <div class="sections" id="sections"></div>
   </section>
@@ -271,6 +272,7 @@ dialog h3 { font-size: 18px; }
         <h2 id="requirements-title">Загрузка требований</h2>
         <p class="card-sub" id="requirements-sub"></p>
       </div>
+      <button type="button" class="btn btn-primary" id="requirements-upload" disabled>Загрузить документы</button>
     </div>
     <div class="sections" id="requirements"></div>
   </section>
@@ -334,7 +336,8 @@ dialog h3 { font-size: 18px; }
 <dialog class="requirement-dialog" id="requirement-dialog" aria-labelledby="requirement-dialog-title">
   <h3 id="requirement-dialog-title">Загрузка новой версии требования</h3>
   <p class="dialog-target" id="requirement-target"></p>
-  <input type="file" class="requirement-file" id="requirement-file" accept="application/pdf,.pdf">
+  <input type="file" class="requirement-file" id="requirement-file" accept=".pdf,.txt,.docx,.xlsx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+  <p class="dialog-hint" id="requirement-hint" hidden></p>
   <p class="dialog-error" id="requirement-error" role="alert" hidden></p>
   <div class="progress" id="requirement-progress" hidden>
     <div class="progress-bar"><div class="progress-fill" id="requirement-progress-fill"></div></div>
@@ -357,6 +360,9 @@ const SEED = {
 // Виды требований: сейчас живое демо отдаёт только ТЗ, поэтому по умолчанию блок строится из tree.tz.
 // Если сервер передаст tree.requirements, каждый элемент станет отдельной строкой блока «Загрузка требований».
 const REQUIREMENT_FALLBACKS = [{ key: 'tz', code: 'ТЗ', title: 'Техническое задание', uploadUrl: '/api/uploads/tz' }];
+// Чертежи NW принимают для ТЗ PDF, DOCX и XLSX; TXT преобразуется в DOCX на странице.
+const REQUIREMENT_FILE_PATTERN = /\.(?:pdf|txt|docx|xlsx)$/i;
+const REQUIREMENT_DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const COMMON = 'Прочее';
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -423,6 +429,10 @@ const requirementDefinitions = () => {
   }));
 };
 const requirementByKey = (key) => requirementDefinitions().find((kind) => kind.key === key) ?? null;
+const uploadableRequirement = () => {
+  const uploadable = requirementDefinitions().filter((kind) => kind.uploadUrl);
+  return uploadable.find((kind) => kind.key === 'tz') ?? uploadable[0] ?? null;
+};
 const requirementShortLabel = (version) => (version?.n !== undefined ? `№${version.n}` : version?.label ?? `v${version?.version ?? 1}`);
 const requirementVersionLabel = (version) => (version?.n !== undefined ? `Ревизия №${version.n}` : version?.label ?? 'Версия');
 
@@ -492,6 +502,7 @@ function versionTag(file) {
 function renderSections() {
   const house = currentHouse();
   const box = $('sections');
+  $('sections-upload').disabled = !live || !house;
   if (!house) {
     $('sections-sub').textContent = 'Дом не выбран';
     box.innerHTML = `<div class="empty"><p>${state.quarter ? 'В квартале пока нет домов. Создайте дом, чтобы загрузить в него документацию.' : 'Создайте квартал и дом, чтобы загрузить документацию.'}</p>
@@ -540,6 +551,7 @@ function renderRequirements() {
   const box = $('requirements');
   const kinds = requirementDefinitions();
   const total = kinds.reduce((sum, kind) => sum + kind.versions.length, 0);
+  $('requirements-upload').disabled = !live || !uploadableRequirement();
   $('requirements-sub').textContent = `Компания · ${kinds.length} ${plural(kinds.length, 'требование', 'требования', 'требований')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
   box.innerHTML = kinds.map((kind, index) => {
     const current = kind.versions.at(-1);
@@ -885,6 +897,7 @@ function cancelActiveUpload() {
 }
 
 $('upload-open').addEventListener('click', () => openUpload(null));
+$('sections-upload').addEventListener('click', () => openUpload(null));
 $('upload-cancel').addEventListener('click', cancelActiveUpload);
 $('upload-close').addEventListener('click', () => {
   uploadDialog.close();
@@ -1246,17 +1259,130 @@ $('delete-house').addEventListener('click', () => {
 });
 
 // ─── Загрузка требований ─────────────────────────────────────────────────────
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+const crc32 = (bytes) => {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+};
+const xmlEscape = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]);
+
+// Минимальный ZIP без сжатия (STORE) с записями DOCX.
+function zipStore(entries) {
+  const encoder = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+  const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    const data = typeof entry.data === 'string' ? encoder.encode(entry.data) : entry.data;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0x0800, true);
+    localView.setUint16(8, 0, true);
+    localView.setUint16(10, dosTime, true);
+    localView.setUint16(12, dosDate, true);
+    localView.setUint32(14, crc, true);
+    localView.setUint32(18, data.length, true);
+    localView.setUint32(22, data.length, true);
+    localView.setUint16(26, nameBytes.length, true);
+    localView.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    parts.push(local, data);
+
+    const entryHeader = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(entryHeader.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x0800, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint16(12, dosTime, true);
+    centralView.setUint16(14, dosDate, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, data.length, true);
+    centralView.setUint32(24, data.length, true);
+    centralView.setUint16(28, nameBytes.length, true);
+    centralView.setUint32(42, offset, true);
+    entryHeader.set(nameBytes, 46);
+    central.push(entryHeader);
+    offset += local.length + data.length;
+  }
+  const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, entries.length, true);
+  endView.setUint16(10, entries.length, true);
+  endView.setUint32(12, centralSize, true);
+  endView.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: REQUIREMENT_DOCX_TYPE });
+}
+
+function docxFromText(text) {
+  const paragraphs = String(text).replace(/\r\n?/g, '\n').split('\n').map((line) => {
+    const value = line.replace(/\t/g, '    ');
+    return value ? `<w:p><w:r><w:t xml:space="preserve">${xmlEscape(value)}</w:t></w:r></w:p>` : '<w:p/>';
+  }).join('');
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1131" w:right="850" w:bottom="1131" w:left="1701"/></w:sectPr></w:body></w:document>`;
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  const relationships = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  return zipStore([
+    { name: '[Content_Types].xml', data: contentTypes },
+    { name: '_rels/.rels', data: relationships },
+    { name: 'word/document.xml', data: documentXml },
+  ]);
+}
+
+const decodeTextBytes = (bytes) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (error) {
+    try {
+      return new TextDecoder('windows-1251').decode(bytes);
+    } catch (fallbackError) {
+      void error;
+      void fallbackError;
+      return new TextDecoder().decode(bytes);
+    }
+  }
+};
+
+async function prepareRequirementFile(file) {
+  if (!/\.txt$/i.test(file.name)) return file;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const name = `${file.name.replace(/\.txt$/i, '')}.docx`;
+  return new File([docxFromText(decodeTextBytes(bytes))], name, { type: REQUIREMENT_DOCX_TYPE });
+}
+
 const requirementDialog = $('requirement-dialog');
 const requirementFile = $('requirement-file');
 let requirementRequest = null;
 let requirementKey = 'tz';
+let requirementToken = 0;
 
 function openRequirementUpload(key) {
   const kind = requirementByKey(key);
   if (!kind?.uploadUrl) return;
   requirementKey = key;
+  requirementToken += 1;
   requirementFile.value = '';
   $('requirement-error').hidden = true;
+  $('requirement-hint').hidden = true;
   $('requirement-progress').hidden = true;
   $('requirement-progress-fill').style.width = '0%';
   $('requirement-progress-label').textContent = '0%';
@@ -1269,27 +1395,54 @@ function openRequirementUpload(key) {
 requirementFile.addEventListener('change', () => {
   const file = requirementFile.files[0];
   $('requirement-error').hidden = true;
-  $('requirement-start').disabled = !file || !/\.pdf$/i.test(file.name);
-  if (file && !/\.pdf$/i.test(file.name)) {
-    $('requirement-error').textContent = `«${file.name}» — не PDF. Выберите файл в формате PDF.`;
+  $('requirement-hint').hidden = true;
+  const supported = Boolean(file) && REQUIREMENT_FILE_PATTERN.test(file.name);
+  $('requirement-start').disabled = !supported;
+  if (file && !supported) {
+    $('requirement-error').textContent = `«${file.name}» — неподдерживаемый формат. Выберите PDF, DOCX, XLSX или TXT.`;
     $('requirement-error').hidden = false;
+  } else if (file && /\.txt$/i.test(file.name)) {
+    $('requirement-hint').textContent = 'TXT будет преобразован в DOCX перед загрузкой.';
+    $('requirement-hint').hidden = false;
   }
 });
 
-$('requirement-cancel').addEventListener('click', () => { requirementRequest?.abort(); requirementDialog.close(); });
-requirementDialog.addEventListener('cancel', (event) => { event.preventDefault(); requirementRequest?.abort(); requirementDialog.close(); });
-$('requirement-start').addEventListener('click', () => {
+const closeRequirementDialog = () => {
+  requirementRequest?.abort();
+  requirementToken += 1;
+  requirementDialog.close();
+};
+$('requirements-upload').addEventListener('click', () => {
+  const kind = uploadableRequirement();
+  if (kind) openRequirementUpload(kind.key);
+});
+$('requirement-cancel').addEventListener('click', closeRequirementDialog);
+requirementDialog.addEventListener('cancel', (event) => { event.preventDefault(); closeRequirementDialog(); });
+$('requirement-start').addEventListener('click', async () => {
   const file = requirementFile.files[0];
   const kind = requirementByKey(requirementKey);
-  if (!file || !kind?.uploadUrl) return;
+  if (!file || !kind?.uploadUrl || !REQUIREMENT_FILE_PATTERN.test(file.name)) return;
+  const token = requirementToken;
   $('requirement-start').disabled = true;
   $('requirement-progress').hidden = false;
   const fill = $('requirement-progress-fill');
   const label = $('requirement-progress-label');
+  let uploadFile;
+  try {
+    uploadFile = await prepareRequirementFile(file);
+  } catch (error) {
+    if (token !== requirementToken || !requirementDialog.open) return;
+    $('requirement-error').textContent = `Не удалось подготовить файл: ${error.message || error}`;
+    $('requirement-error').hidden = false;
+    $('requirement-progress').hidden = true;
+    $('requirement-start').disabled = false;
+    return;
+  }
+  if (token !== requirementToken || !requirementDialog.open) return;
   const xhr = new XMLHttpRequest();
   requirementRequest = xhr;
   const form = new FormData();
-  form.append('file', file, file.name);
+  form.append('file', uploadFile, uploadFile.name);
   xhr.open('POST', kind.uploadUrl);
   xhr.upload.addEventListener('progress', (event) => {
     if (!event.lengthComputable) return;
