@@ -803,6 +803,7 @@ test('системная проверка: модальное окно дели�
   assert.match(document.getElementById('selected-list').textContent, /21\.08_2025-7\.3-АР\.pdf/);
   assert.match(document.getElementById('selected-list').textContent, /стр\. 2 из 3/);
   assert.match(document.getElementById('selected-summary').textContent, /1 в работе/);
+  assert.ok(document.getElementById('run-log').classList.contains('is-running'), 'ход проверки идёт с волной');
 
   jobPhase = 'done';
   await settle(2300);
@@ -820,6 +821,23 @@ test('системная проверка: модальное окно дели�
   assert.match(document.getElementById('package-status').textContent, /Проверка завершена/);
   const card = document.querySelector('.system-card[data-system-result="АР|doc_ar|1"]');
   assert.ok(card.querySelector('[data-system-run-doc="АР|doc_ar|1"]'), 'в карточке есть кнопка «Проверить»');
+  const reportButton = card.querySelector('[data-system-report="АР|doc_ar|1"]');
+  assert.ok(reportButton, 'в карточке статуса есть кнопка «Отчет»');
+  assert.equal(reportButton.textContent, 'Отчет');
+  assert.equal(reportButton.className, 'report-link');
+  click(window, reportButton);
+  const reportDialog = document.getElementById('report-dialog');
+  assert.equal(reportDialog.open, true);
+  assert.match(document.getElementById('report-title').textContent, /Отчет проверки актуальности норм · 21\.08_2025-7\.3-АР\.pdf/);
+  const reportBody = document.getElementById('report-body');
+  assert.match(reportBody.textContent, /Неактуальные стандарты \(1\)/);
+  assert.match(reportBody.textContent, /ТКП 45-2\.04-153-2009/);
+  assert.match(reportBody.textContent, /Заменён на: СН 2\.04\.01-2020/);
+  assert.match(reportBody.textContent, /Действующие стандарты \(1\)/);
+  assert.match(reportBody.textContent, /Задание сервиса/);
+  assert.match(reportBody.textContent, /task-1/);
+  click(window, reportDialog.querySelector('[data-action="close-report"]'));
+  assert.equal(reportDialog.open, false);
   const dismiss = card.querySelector('[data-system-dismiss="АР|doc_ar|1"]');
   assert.ok(dismiss, 'в карточке есть крестик удаления из списка проверок');
   assert.equal(dismiss.getAttribute('title'), 'Убрать из списка проверок');

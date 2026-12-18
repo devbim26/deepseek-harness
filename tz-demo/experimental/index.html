@@ -239,7 +239,7 @@ body.is-req-dragging .tree-check { cursor: grabbing; }
 .package-status:empty { display: none; }
 .package-status.is-error { color: var(--fail-ink); }
 .run-log { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-3); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-.run-log.is-running { border-color: var(--accent); background-color: #f7fbff; background-image: linear-gradient(100deg, rgba(30, 136, 229, 0) 0%, rgba(30, 136, 229, .06) 30%, rgba(30, 136, 229, .24) 50%, rgba(30, 136, 229, .06) 70%, rgba(30, 136, 229, 0) 100%); background-repeat: no-repeat; background-size: 220% 100%; color: var(--accent-strong); animation: run-log-wave 1.8s linear infinite; }
+.run-log.is-running { border-color: var(--accent); background-color: #f7fbff; background-image: linear-gradient(100deg, rgba(30, 136, 229, 0) 0%, rgba(30, 136, 229, .08) 28%, rgba(30, 136, 229, .3) 50%, rgba(30, 136, 229, .08) 72%, rgba(30, 136, 229, 0) 100%); background-repeat: no-repeat; background-size: 220% 100%; color: var(--accent-strong); animation: run-log-wave 1.8s linear infinite; }
 .run-log.is-error { border-color: var(--fail-ink); color: var(--fail-ink); }
 .run-log.is-ok { border-color: var(--pass-ink); color: var(--pass-ink); }
 @keyframes run-log-wave { from { background-position: 180% 0; } to { background-position: -80% 0; } }
@@ -356,7 +356,10 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .system-card { display: grid; gap: 8px; min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
 .system-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .system-card-actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.system-card-actions .report-link { min-height: 24px; padding: 1px 8px; font-size: 11.5px; }
 .system-card-run { min-height: 26px; padding: 0 8px; font-size: 11.5px; }
+.system-report .system-standards-list.is-scroll { max-height: 320px; }
+.report-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .system-card-dismiss { width: 24px; height: 24px; }
 .system-card-dismiss svg { width: 13px; height: 13px; }
 .system-card-dismiss:hover { background: var(--fail-bg); color: var(--fail-ink); }
@@ -1704,7 +1707,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
     const actions = `<div class="system-card-actions">
       <span class="verdict verdict-${status.tone}" title="${esc(status.title)}">${esc(status.label)}</span>
-      ${job ? '' : `<button type="button" class="btn btn-sm system-card-run" data-system-run-doc="${esc(key)}"${state.systemBusy ? ' disabled' : ''} title="Проверить документ ещё раз">Проверить</button>
+      ${job ? '' : `${result ? `<button type="button" class="report-link" data-system-report="${esc(key)}" title="Открыть отчет проверки актуальности норм в окне">Отчет</button>` : ''}
+      <button type="button" class="btn btn-sm system-card-run" data-system-run-doc="${esc(key)}"${state.systemBusy ? ' disabled' : ''} title="Проверить документ ещё раз">Проверить</button>
       <button type="button" class="req-icon system-card-dismiss" data-system-dismiss="${esc(key)}" aria-label="Убрать документ ${esc(file)} из списка проверок" title="Убрать из списка проверок">${CLOSE_ICON}</button>`}
     </div>`;
     return `<article class="system-card" data-system-result="${esc(key)}">
@@ -1717,6 +1721,64 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       </div>
       ${body}
     </article>`;
+  }
+  function systemReportHtml(key, result, doc) {
+    const file = doc?.file ?? result.file ?? key;
+    const group = doc?.group ?? result.group ?? '';
+    const versionLabel = doc?.versionLabel ?? result.versionLabel ?? '';
+    const status = systemStatusOf(key);
+    const checkedMs = result.checkedAt ? Date.parse(result.checkedAt) : 0;
+    const counts = result.counts ?? {};
+    const standards = Array.isArray(result.standards) ? result.standards : [];
+    const inactive = standards.filter((item) => item.status === 'inactive');
+    const notFound = standards.filter((item) => item.status === 'not_found');
+    const active = standards.filter((item) => item.status === 'active');
+    const meta = `<dl>
+      <dt>Документ</dt><dd>${esc(file)}</dd>
+      <dt>Раздел и версия</dt><dd>${esc([group, versionLabel].filter(Boolean).join(' · ') || '—')}</dd>
+      <dt>Статус</dt><dd><span class="verdict verdict-${status.tone}">${esc(status.label)}</span></dd>
+      <dt>Проверено</dt><dd>${esc(checkedMs ? formatStamp(checkedMs) : '—')}</dd>
+      <dt>Задание сервиса</dt><dd>${esc(result.taskId || '—')}</dd>
+      <dt>Нормы</dt><dd>упоминаний: ${esc(String(result.mentions ?? 0))} · уникальных: ${esc(String(result.total ?? standards.length))}</dd>
+    </dl>`;
+    if (result.status === 'failed') {
+      return `<div class="req-detail system-report">
+        <p class="req-note">Проверка актуальности норм не завершилась.</p>
+        <p class="system-failed">${esc(result.error || 'Причина не указана')}</p>
+        ${meta}
+      </div>`;
+    }
+    const parts = [];
+    if (!standards.length) parts.push('<p class="system-meta">В документе не найдено ссылок на нормативные документы.</p>');
+    if (inactive.length) {
+      parts.push(`<section class="system-standards is-inactive"><h4>Неактуальные стандарты (${inactive.length})</h4><div class="system-standards-list">${inactive.map((item) => systemStandardRowHtml(item, true)).join('')}</div></section>`);
+    }
+    if (notFound.length) {
+      parts.push(`<section class="system-standards"><h4>Не найдены в базе (${notFound.length})</h4><div class="system-standards-list is-scroll">${notFound.map((item) => systemStandardRowHtml(item, false)).join('')}</div></section>`);
+    }
+    if (active.length) {
+      parts.push(`<section class="system-standards"><h4>Действующие стандарты (${active.length})</h4><div class="system-standards-list is-scroll">${active.map((item) => systemStandardRowHtml(item, false)).join('')}</div></section>`);
+    }
+    return `<div class="req-detail system-report">
+      <div class="system-counts">
+        <span class="status-pill is-pass"><b>${counts.active ?? 0}</b> действующих</span>
+        <span class="status-pill is-fail"><b>${counts.inactive ?? 0}</b> неактуальных</span>
+        <span class="status-pill is-nd"><b>${counts.notFound ?? 0}</b> не найдено</span>
+      </div>
+      <p class="system-meta">Проверка выполнена сервисом standards.dev-bim.com. Уникальных норм: ${esc(String(result.total ?? standards.length))} · упоминаний: ${esc(String(result.mentions ?? 0))}.</p>
+      ${parts.join('')}
+      ${meta}
+    </div>`;
+  }
+  function showSystemReport(key) {
+    if (!isSystemView()) return;
+    const result = systemResultOf(key);
+    if (!result) return;
+    const doc = systemDocOf(key);
+    const file = doc?.file ?? result.file ?? key;
+    $('#report-title').textContent = `Отчет проверки актуальности норм · ${file}`;
+    $('#report-body').innerHTML = systemReportHtml(key, result, doc);
+    $('#report-dialog').showModal();
   }
   function renderSystemSummary() {
     const box = $('#selected-summary');
@@ -3178,6 +3240,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
   $('#selected-list').addEventListener('click', (event) => {
     if (!isSystemView()) return;
+    const report = event.target.closest('[data-system-report]');
+    if (report) {
+      showSystemReport(report.dataset.systemReport);
+      return;
+    }
     const dismiss = event.target.closest('[data-system-dismiss]');
     if (dismiss) {
       dismissSystemResult(dismiss.dataset.systemDismiss);
