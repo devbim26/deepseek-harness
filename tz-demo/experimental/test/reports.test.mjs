@@ -14,6 +14,12 @@ function openPage(t) {
     url: 'http://127.0.0.1:8770/reports.html',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
+    beforeParse(window) {
+      if (window.HTMLDialogElement && !window.HTMLDialogElement.prototype.showModal) {
+        window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+        window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
+      }
+    },
   });
   t.after(() => dom.window.close());
   return dom;
@@ -32,7 +38,7 @@ test('страница показывает сводку и 12 пакетов п
   assert.equal(window.__demoErrors, undefined, 'скрипт страницы отрабатывает без ошибок');
   assert.equal(document.querySelector('.page-nav a[aria-current="page"]').textContent.trim(), 'Итоги');
   assert.equal(document.querySelector('.demo-badge').textContent.trim(), 'демо-данные', 'шаблон явно помечен как демо');
-  assert.deepEqual(['sum-packs', 'sum-checks', 'sum-pass', 'sum-partial', 'sum-fail', 'sum-nd'].map((id) => document.getElementById(id).textContent), ['12', '621', '446', '30', '70', '75']);
+  assert.equal(document.querySelector('.summary'), null, 'верхней сводки со статистикой нет');
   assert.equal(document.getElementById('result-count').textContent, 'Показано 12 из 12');
   assert.deepEqual(rows(document), ['28', '27', '26', '25', '24', '23', '22', '21', '20', '19', '18', '17']);
   assert.equal(document.querySelectorAll('#filter-house option').length, 3, 'все дома плюс два дома из данных');
@@ -124,7 +130,6 @@ test('фильтр периода отбирает последние 24 час�
   assert.deepEqual(rows(document), ['28', '27', '26'], 'за 24 часа от свежего пакета');
   assert.equal(document.getElementById('result-count').textContent, 'Показано 3 из 12');
   assert.equal(document.getElementById('reset-filters').disabled, false);
-  assert.equal(document.getElementById('sum-packs').textContent, '3');
 
   change(window, period, '7d');
   assert.deepEqual(rows(document), ['28', '27', '26', '25', '24', '23', '22'], 'за неделю');
@@ -132,7 +137,6 @@ test('фильтр периода отбирает последние 24 час�
 
   click(window, document.querySelector('.sort-btn[data-sort="date"]'));
   assert.deepEqual(rows(document), ['22', '23', '24', '25', '26', '27', '28'], 'период сочетается с сортировкой по дате');
-  assert.equal(document.getElementById('sum-checks').textContent, '375', 'сводка считает только попавшие в период');
 
   change(window, period, '30d');
   assert.equal(rows(document).length, 12, 'за месяц попадают все демо-пакеты');
@@ -141,6 +145,50 @@ test('фильтр периода отбирает последние 24 час�
   assert.equal(period.value, '');
   assert.equal(document.getElementById('result-count').textContent, 'Показано 12 из 12');
   assert.equal(document.getElementById('reset-filters').disabled, true);
+});
+
+test('кнопка «Отчеты» в строке пакета открывает его модальные отчёты', (t) => {
+  const { window } = openPage(t);
+  const { document } = window;
+  const dialog = document.getElementById('reports-dialog');
+  assert.equal(document.getElementById('reports-open'), null, 'общей кнопки в шапке нет');
+  assert.equal(document.querySelectorAll('.run-report-btn').length, 12, 'у каждого пакета своя кнопка «Отчеты»');
+  assert.deepEqual([...document.querySelectorAll('.run-report-btn')].map((node) => node.textContent.trim()), Array(12).fill('Отчеты'));
+  assert.equal(dialog.open, false);
+
+  const firstButton = document.querySelector('.run-row[data-package="28"] .run-report-btn');
+  assert.equal(firstButton.getAttribute('aria-label'), 'Отчеты пакета № 28');
+  assert.equal(firstButton.closest('.run-cell-action'), document.querySelector('.run-row[data-package="28"] .run-cell-action'), 'кнопка стоит справа в строке пакета');
+  click(window, firstButton);
+  assert.equal(dialog.open, true, 'клик открывает модальное окно');
+  assert.equal(document.getElementById('reports-title').textContent, 'Отчеты пакета № 28');
+  assert.equal(document.getElementById('reports-meta').textContent, '18.12.2026 · 16:42 · Квартал 7 · дом 7.3 · 2 файла');
+  assert.match(dialog.querySelector('.reports-note').textContent, /демо-данных/i, 'демо-статус PDF явно указан');
+  const cards = [...dialog.querySelectorAll('.report-card')];
+  assert.equal(cards.length, 1, 'окно показывает отчёты только выбранного пакета');
+  assert.equal(cards[0].dataset.package, '28');
+  assert.equal(cards[0].querySelector('.report-card-title').textContent, 'ТЗ, ревизия 5');
+  assert.equal(cards[0].querySelector('.report-card-meta').textContent, 'Разделы: АР, КР, ОВ, ВК');
+  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-type')].map((node) => node.textContent), ['Протокол прогона', 'Приложение к протоколу']);
+  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-file')].map((node) => node.textContent), ['01_Протокол_прогона_Пакет-28.pdf', '02_Приложение_к_протоколу_Пакет-28.pdf']);
+  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-state')].map((node) => node.textContent), ['PDF готов', 'PDF готов']);
+  assert.equal(cards[0].querySelectorAll('button.btn-sm:disabled').length, 4, 'демо-кнопки открытия и скачивания недоступны');
+
+  click(window, document.getElementById('reports-close'));
+  assert.equal(dialog.open, false, 'кнопка «Закрыть» закрывает окно');
+
+  click(window, document.querySelector('.run-row[data-package="20"] .run-report-btn'));
+  assert.equal(dialog.open, true);
+  assert.equal(document.getElementById('reports-title').textContent, 'Отчеты пакета № 20');
+  assert.equal(document.getElementById('reports-meta').textContent, '08.12.2026 · 14:22 · Квартал 7 · дом 7.3 · 1 файл');
+  assert.deepEqual([...dialog.querySelectorAll('.report-doc-state')].map((node) => node.textContent), ['PDF готов', 'PDF не создан'], 'у пакета без приложения видно его отсутствие');
+  assert.equal(dialog.querySelector('.report-doc-state.is-missing'), dialog.querySelectorAll('.report-doc-state')[1]);
+  click(window, dialog);
+  assert.equal(dialog.open, false, 'клик по фону закрывает окно');
+
+  change(window, document.getElementById('filter-period'), '24h');
+  click(window, document.querySelector('.run-row[data-package="27"] .run-report-btn'));
+  assert.equal(document.getElementById('reports-title').textContent, 'Отчеты пакета № 27', 'кнопки работают после перерисовки списка фильтрами');
 });
 
 test('пустой результат показывает сообщение и сбрасывает фильтры', (t) => {
@@ -152,8 +200,6 @@ test('пустой результат показывает сообщение и
   assert.deepEqual(rows(document), []);
   assert.equal(document.getElementById('result-count').textContent, 'Показано 0 из 12');
   assert.equal(document.getElementById('empty-state').hidden, false);
-  assert.equal(document.getElementById('sum-packs').textContent, '0');
-  assert.equal(document.getElementById('sum-checks').textContent, '0');
 
   click(window, document.getElementById('reset-empty'));
   assert.equal(document.getElementById('empty-state').hidden, true);

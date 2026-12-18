@@ -20,7 +20,7 @@
   --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
   --shadow: 0 1px 2px rgba(15, 27, 45, .06);
-  --run-cols: 190px 160px 155px minmax(0, 1fr) 190px;
+  --run-cols: 190px 160px 155px minmax(0, 1fr) 190px auto;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -53,18 +53,8 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
 .demo-badge { padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--nd-bg); color: var(--ink-2); font-size: 12px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
 .lead { max-width: 72ch; color: var(--ink-2); }
 
-.summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
-.summary-item { display: grid; gap: 2px; min-width: 0; padding: 14px 20px; }
-.summary-item + .summary-item { border-left: 1px solid var(--line); }
-.summary-value { font-size: 26px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.summary-label { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
-.summary-value.is-pass { color: var(--pass-ink); }
-.summary-value.is-partial { color: var(--partial-ink); }
-.summary-value.is-fail { color: var(--fail-ink); }
-.summary-value.is-nd { color: var(--nd-ink); }
-
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
-.toolbar { margin-top: var(--s4); overflow: hidden; }
+.toolbar { margin-top: var(--s5); overflow: hidden; }
 .toolbar-main { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); padding: 14px var(--s4); }
 .search-field { position: relative; display: block; flex: 1 1 260px; min-width: 0; }
 .search-icon { position: absolute; top: 50%; left: 11px; width: 16px; height: 16px; color: var(--ink-3); transform: translateY(-50%); pointer-events: none; }
@@ -75,9 +65,14 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
 .field-label { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
 .field select { width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; }
 .field select:focus-visible { border-color: var(--accent); }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-tint); }
 .btn:disabled { border-color: var(--line); background: var(--bg); color: var(--ink-3); cursor: not-allowed; }
+.btn-primary { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.btn-primary:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: #fff; }
+.btn-icon { flex: none; width: 15px; height: 15px; }
+.btn-sm { min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.run-report-btn { gap: 5px; }
 .toolbar-sort { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: 10px var(--s4); border-top: 1px solid var(--line); background: #fbfcfe; }
 .sort-label { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; white-space: nowrap; }
 .sort-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
@@ -124,11 +119,36 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
 .verdict.is-clean { background: var(--pass-bg); color: var(--pass-ink); }
 .verdict.is-stopped { background: var(--nd-bg); color: var(--nd-ink); }
 .run-meta { color: var(--ink-3); font-size: 12px; line-height: 1.4; }
+.run-cell-action { display: flex; align-items: center; justify-content: flex-end; }
 
 .empty { margin-top: var(--s5); padding: 36px var(--s5); border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); text-align: center; }
 .empty-title { margin-bottom: 4px; color: var(--ink); font-size: 16px; font-weight: 500; }
 .empty p { margin: 0; }
 .empty .btn { margin-top: var(--s4); }
+
+.reports-dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
+.reports-dialog:not([open]) { display: none; }
+.reports-dialog[open] { display: flex; flex-direction: column; }
+.reports-dialog::backdrop { background: rgba(15, 27, 45, .35); }
+.reports-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.reports-head-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s3); min-width: 0; }
+.reports-head h2 { font-size: 18px; }
+.reports-meta { color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.reports-body { display: grid; gap: var(--s3); min-height: 0; padding: var(--s4) var(--s5) var(--s5); overflow: auto; background: var(--surface); }
+.reports-note { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.reports-list { display: grid; gap: var(--s3); }
+.report-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.report-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--s3); padding: 9px var(--s4); border-bottom: 1px solid var(--line); background: #fbfcfe; }
+.report-card-title { color: var(--ink); font-size: 14px; font-weight: 600; }
+.report-card-meta { color: var(--ink-3); font-size: 12px; }
+.report-doc { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto auto; align-items: center; gap: var(--s3); padding: 10px var(--s4); }
+.report-doc + .report-doc { border-top: 1px dashed var(--line); }
+.report-doc-type { color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.report-doc-file { min-width: 0; color: var(--ink-3); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.report-doc-state { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.report-doc-state.is-ready { background: var(--accent-tint); color: var(--accent-strong); }
+.report-doc-state.is-missing { background: var(--partial-bg); color: var(--partial-ink); }
+.report-doc-actions { display: inline-flex; justify-content: flex-end; gap: 6px; }
 
 @media (hover: hover) {
   .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
@@ -142,17 +162,13 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
   .page-nav { flex-basis: 100%; justify-content: flex-end; }
   .list-head { display: none; }
   .run-list { margin-top: var(--s5); }
-  .run-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pkg verdict" "house sections" "checks checks"; gap: 10px var(--s4); align-items: start; }
+  .run-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pkg verdict" "house sections" "checks action"; gap: 10px var(--s4); align-items: start; }
   .run-cell-pkg { grid-area: pkg; }
   .run-cell-verdict { grid-area: verdict; align-items: flex-end; text-align: right; }
   .run-cell-house { grid-area: house; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s3); }
   .run-cell-sections { grid-area: sections; justify-self: start; }
   .run-cell-checks { grid-area: checks; padding-top: 10px; border-top: 1px dashed var(--line); }
-}
-@media (max-width: 900px) {
-  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .summary-item:nth-child(3n + 1) { border-left: 0; }
-  .summary-item:nth-child(n + 4) { border-top: 1px solid var(--line); }
+  .run-cell-action { grid-area: action; align-self: end; padding-top: 10px; border-top: 1px dashed var(--line); }
 }
 @media (max-width: 720px) {
   .topbar { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "title" "nav"; gap: var(--s2); padding: 10px var(--s4); height: auto; }
@@ -168,19 +184,23 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
   .toolbar-sort { padding: 10px var(--s3); }
   .run-row { padding: 12px var(--s3); }
   .result-count { margin-left: 0; }
+  .reports-head { padding: var(--s3); }
+  .reports-body { padding: var(--s3) var(--s3) var(--s4); }
+  .report-doc { grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--s3); padding: 10px var(--s3); }
+  .report-doc-type { grid-column: 1; }
+  .report-doc-state { grid-column: 2; justify-self: end; }
+  .report-doc-file { grid-column: 1 / -1; }
+  .report-doc-actions { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
   .page-nav a { padding: 0 10px; }
   .page-nav a svg { display: none; }
-  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary-item { border-left: 1px solid var(--line); }
-  .summary-item:nth-child(2n + 1) { border-left: 0; }
-  .summary-item:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .sort-label { flex-basis: 100%; }
   .result-count { flex-basis: 100%; }
-  .run-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pkg" "house" "sections" "checks" "verdict"; }
+  .run-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pkg" "house" "sections" "checks" "verdict" "action"; }
   .run-cell-verdict { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s2); text-align: left; }
   .run-meta { flex-basis: 100%; }
+  .run-cell-action { border-top: 0; padding-top: 0; justify-self: end; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -212,15 +232,6 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
       <p class="lead">Прогоны пакетов проверок по домам и разделам: дата, состав, результаты и готовность отчёта. Шаблон страницы на демонстрационных данных.</p>
     </div>
   </header>
-
-  <section class="summary" aria-label="Сводка по показанным пакетам">
-    <div class="summary-item"><b class="summary-value" id="sum-packs">0</b><span class="summary-label">пакетов</span></div>
-    <div class="summary-item"><b class="summary-value" id="sum-checks">0</b><span class="summary-label">проверок</span></div>
-    <div class="summary-item"><b class="summary-value is-pass" id="sum-pass">0</b><span class="summary-label">ок</span></div>
-    <div class="summary-item"><b class="summary-value is-partial" id="sum-partial">0</b><span class="summary-label">частично</span></div>
-    <div class="summary-item"><b class="summary-value is-fail" id="sum-fail">0</b><span class="summary-label">не ок</span></div>
-    <div class="summary-item"><b class="summary-value is-nd" id="sum-nd">0</b><span class="summary-label">не проверено</span></div>
-  </section>
 
   <section class="panel toolbar" aria-label="Поиск, фильтры и сортировка">
     <div class="toolbar-main">
@@ -259,7 +270,7 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
   </section>
 
   <div class="list-head" aria-hidden="true">
-    <span>Пакет</span><span>Дом</span><span>Разделы</span><span>Проверки</span><span>Итог</span>
+    <span>Пакет</span><span>Дом</span><span>Разделы</span><span>Проверки</span><span>Итог</span><span></span>
   </div>
   <section class="run-list" id="run-list" aria-labelledby="list-title">
     <h2 class="sr-only" id="list-title">Прогоны пакетов</h2>
@@ -270,6 +281,19 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
     <button type="button" class="btn" id="reset-empty">Сбросить фильтры</button>
   </div>
 </main>
+<dialog class="reports-dialog" id="reports-dialog" aria-labelledby="reports-title">
+  <div class="reports-head">
+    <div class="reports-head-title">
+      <h2 id="reports-title">Отчеты</h2>
+      <span class="reports-meta" id="reports-meta"></span>
+    </div>
+    <button type="button" class="btn" id="reports-close">Закрыть</button>
+  </div>
+  <div class="reports-body">
+    <p class="reports-note">Шаблон на демо-данных: протокол и приложение к протоколу пакета. PDF-файлы ещё не подключены к журналу прогонов, поэтому кнопки «Открыть» и «Скачать» пока недоступны.</p>
+    <div class="reports-list" id="reports-list" aria-label="Отчеты пакета"></div>
+  </div>
+</dialog>
 <script>
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
 </script>
@@ -310,6 +334,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const SORT_TEXT = { date: 'дата', house: 'дом', section: 'разделы', checks: 'число проверок', fail: 'число не ок' };
   const SORT_DEFAULTS = { date: 'desc', house: 'asc', section: 'asc', checks: 'desc', fail: 'desc' };
   const REPORT_TEXT = { full: 'протокол + приложение', protocol: 'только протокол', none: 'отчёта нет' };
+  const REPORT_DISABLED_TITLE = 'Демо-данные: PDF-файлы ещё не подключены к журналу прогонов';
   const PERIOD_MS = { '24h': 24 * 60 * 60 * 1000, '7d': 7 * 24 * 60 * 60 * 1000, '30d': 30 * 24 * 60 * 60 * 1000 };
   // В шаблоне периоды считаются от самого свежего демо-пакета; с журналом прогонов опорой станет Date.now().
   const NOW = Math.max(...RUNS.map((run) => Date.parse(run.at)));
@@ -374,21 +399,42 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     });
   }
 
-  function updateSummary(list) {
-    const totals = { total: 0, pass: 0, partial: 0, fail: 0, nd: 0 };
-    for (const run of list) {
-      totals.total += run.total;
-      totals.pass += run.pass;
-      totals.partial += run.partial;
-      totals.fail += run.fail;
-      totals.nd += run.nd;
-    }
-    $('#sum-packs').textContent = fmt(list.length);
-    $('#sum-checks').textContent = fmt(totals.total);
-    $('#sum-pass').textContent = fmt(totals.pass);
-    $('#sum-partial').textContent = fmt(totals.partial);
-    $('#sum-fail').textContent = fmt(totals.fail);
-    $('#sum-nd').textContent = fmt(totals.nd);
+  function reportDocs(run) {
+    const protocolReady = run.report === 'full' || run.report === 'protocol';
+    const appendixReady = run.report === 'full';
+    return [
+      { type: 'Протокол прогона', file: `01_Протокол_прогона_Пакет-${run.n}.pdf`, ready: protocolReady },
+      { type: 'Приложение к протоколу', file: `02_Приложение_к_протоколу_Пакет-${run.n}.pdf`, ready: appendixReady },
+    ];
+  }
+
+  function reportDocHtml(doc) {
+    const state = doc.ready ? 'PDF готов' : 'PDF не создан';
+    const title = doc.ready ? REPORT_DISABLED_TITLE : 'PDF не сформирован';
+    return `<div class="report-doc">
+      <span class="report-doc-type">${esc(doc.type)}</span>
+      <span class="report-doc-file">${esc(doc.file)}</span>
+      <span class="report-doc-state ${doc.ready ? 'is-ready' : 'is-missing'}">${state}</span>
+      <span class="report-doc-actions">
+        <button type="button" class="btn btn-sm" disabled title="${esc(title)}">Открыть</button>
+        <button type="button" class="btn btn-sm" disabled title="${esc(title)}">Скачать</button>
+      </span>
+    </div>`;
+  }
+
+  function renderReportsDialog(run) {
+    const docs = reportDocs(run);
+    const readyFiles = docs.filter((doc) => doc.ready).length;
+    const filesText = readyFiles === 0 ? 'файлов нет' : `${readyFiles} ${plural(readyFiles, 'файл', 'файла', 'файлов')}`;
+    $('#reports-title').textContent = `Отчеты пакета № ${run.n}`;
+    $('#reports-meta').textContent = `${formatDateTime(run.at)} · ${run.quarter} · дом ${run.house} · ${filesText}`;
+    $('#reports-list').innerHTML = `<article class="report-card" data-package="${run.n}">
+      <div class="report-card-head">
+        <span class="report-card-title">ТЗ, ревизия ${esc(run.tz)}</span>
+        <span class="report-card-meta">Разделы: ${run.sections.map(esc).join(', ')}</span>
+      </div>
+      ${docs.map(reportDocHtml).join('')}
+    </article>`;
   }
 
   function rowHtml(run) {
@@ -430,6 +476,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         <span class="verdict ${verdict.cls}">${esc(verdict.label)}</span>
         <span class="run-meta">${esc(meta)}</span>
       </div>
+      <div class="run-cell run-cell-action">
+        <button type="button" class="btn btn-sm run-report-btn" data-action="open-reports" data-package="${run.n}" aria-label="Отчеты пакета № ${run.n}"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3v8h-8z"/><path d="M9.5 2.5v3h3"/><path d="M6 8h4M6 10.5h4"/></svg>Отчеты</button>
+      </div>
     </article>`;
   }
 
@@ -449,7 +498,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   function render() {
     const shown = sortRuns(RUNS.filter(matches));
-    updateSummary(shown);
     $('#result-count').textContent = `Показано ${shown.length} из ${RUNS.length}`;
     $('#run-list').innerHTML = shown.map(rowHtml).join('');
     $('#empty-state').hidden = shown.length > 0;
@@ -481,6 +529,27 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   $('#filter-result').addEventListener('change', (event) => { state.result = event.target.value; render(); });
   $('#reset-filters').addEventListener('click', resetFilters);
   $('#reset-empty').addEventListener('click', resetFilters);
+
+  const reportsDialog = $('#reports-dialog');
+  const openReportsDialog = (run) => {
+    renderReportsDialog(run);
+    if (typeof reportsDialog.showModal === 'function') reportsDialog.showModal();
+    else reportsDialog.setAttribute('open', '');
+  };
+  const closeReportsDialog = () => {
+    if (typeof reportsDialog.close === 'function') reportsDialog.close();
+    else reportsDialog.removeAttribute('open');
+  };
+  $('#run-list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="open-reports"]');
+    if (!button) return;
+    const run = RUNS.find((item) => String(item.n) === button.dataset.package);
+    if (run) openReportsDialog(run);
+  });
+  $('#reports-close').addEventListener('click', closeReportsDialog);
+  reportsDialog.addEventListener('click', (event) => {
+    if (event.target === reportsDialog) closeReportsDialog();
+  });
 
   for (const button of document.querySelectorAll('.sort-btn')) {
     button.addEventListener('click', () => {
