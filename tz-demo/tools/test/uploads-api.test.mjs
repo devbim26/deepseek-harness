@@ -50,6 +50,33 @@ async function startFakeNw(t, state) {
         res.writeHead(status, { 'content-type': JSON_TYPE });
         res.end(JSON.stringify(payload));
       };
+      if (req.method === 'DELETE' && /^\/tz\/documents\/[^/]+\/versions\/[^/]+$/.test(url.pathname)) {
+        if (req.headers.authorization !== 'Bearer tok-rest') {
+          send(401, { error: 'токен не принят' });
+          return;
+        }
+        const parts = url.pathname.split('/');
+        const id = decodeURIComponent(parts[3]);
+        const version = decodeURIComponent(parts[5]);
+        const index = state.tzDocs.findIndex((item) => item.document_id === id);
+        const doc = state.tzDocs[index];
+        const at = doc?.versions.findIndex((item) => item.version === version) ?? -1;
+        if (!doc || at < 0) {
+          send(404, { error: `версия ${version} не найдена` });
+          return;
+        }
+        state.deleted.push({ path: 'rest:/tz/documents/versions', request: { document_id: id, version } });
+        doc.versions.splice(at, 1);
+        const documentDeleted = doc.versions.length === 0;
+        if (documentDeleted) state.tzDocs.splice(index, 1);
+        else {
+          const last = doc.versions.at(-1);
+          doc.status = last.status;
+          doc.file_type = last.file_type ?? doc.file_type;
+        }
+        send(200, { deleted: true, document_id: id, version, document_deleted: documentDeleted });
+        return;
+      }
       const api = '/plugins/drawing5/api';
       if (!url.pathname.startsWith(api)) {
         res.writeHead(404).end();
@@ -147,6 +174,18 @@ async function startFakeNw(t, state) {
           state.tzDocs.push(doc);
           send(200, { document_id: documentId, name: fileName, version: 'v1', status: 'processing' });
         }
+        return;
+      }
+      if (req.method === 'POST' && path === '/tz/delete') {
+        const payload = JSON.parse(body.toString('utf8'));
+        state.deleted.push({ path, request: payload });
+        const index = state.tzDocs.findIndex((item) => item.document_id === payload.document_id);
+        if (index === -1) {
+          send(404, { error: `документ ТЗ '${payload.document_id}' не найден` });
+          return;
+        }
+        const [document] = state.tzDocs.splice(index, 1);
+        send(200, { deleted: true, document_id: document.document_id });
         return;
       }
       if (req.method === 'POST' && path === '/delete') {
@@ -395,6 +434,53 @@ test('загрузки: документ ТЗ уходит в ТЗ «Черте�
   assert.deepEqual(tree.tz.versions.map((version) => version.n), [5, 6]);
   assert.equal(tree.tz.versions[1].status, 'processing');
   assert.equal((await call(base, '/api/uploads/tz', { method: 'POST', headers: { 'content-type': JSON_TYPE }, body: '{}' })).status, 400);
+});
+
+test('загрузки: документ ТЗ удаляется со всеми версиями через «Чертежи», дерево обновляется', async (t) => {
+  const { base, state } = await startDemo(t);
+  const deleted = await deleteCall(base, '/api/uploads/tz/documents/tz_1');
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.json.deleted, true);
+  assert.equal(deleted.json.document_id, 'tz_1');
+  assert.equal(state.deleted.at(-1).path, '/tz/delete');
+  assert.deepEqual(state.deleted.at(-1).request, { document_id: 'tz_1' });
+  assert.deepEqual(deleted.json.tree.tz.versions, []);
+
+  const missing = await deleteCall(base, '/api/uploads/tz/documents/tz_unknown');
+  assert.equal(missing.status, 404);
+  assert.match(missing.json.error, /не найден/);
+  assert.equal((await call(base, '/api/uploads/tz/documents/tz_1')).status, 405);
+  assert.equal((await deleteCall(base, '/api/uploads/tz/documents/bad%20id')).status, 400);
+});
+
+test('загрузки: версия требования удаляется через REST «Чертежей», остальные версии остаются', async (t) => {
+  const state = makeDrawing5();
+  const doc = state.tzDocs.find((item) => item.document_id === 'tz_1');
+  doc.versions.push({ version: 'v2', file: doc.name, status: 'ready', created: '2026-12-18T10:00:00Z', pages: 10 });
+  const savedUrl = process.env.DRAWING5_SERVER_URL;
+  const savedKey = process.env.DRAWING5_API_KEY;
+  const { base, nw } = await startDemo(t, state);
+  process.env.DRAWING5_SERVER_URL = nw.base;
+  process.env.DRAWING5_API_KEY = 'tok-rest';
+  t.after(() => {
+    if (savedUrl === undefined) delete process.env.DRAWING5_SERVER_URL; else process.env.DRAWING5_SERVER_URL = savedUrl;
+    if (savedKey === undefined) delete process.env.DRAWING5_API_KEY; else process.env.DRAWING5_API_KEY = savedKey;
+  });
+  const deleted = await deleteCall(base, '/api/uploads/tz/documents/tz_1/versions/v1');
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.json.deleted, true);
+  assert.equal(deleted.json.document_id, 'tz_1');
+  assert.equal(deleted.json.version, 'v1');
+  assert.equal(deleted.json.document_deleted, false);
+  assert.deepEqual(state.deleted.at(-1), { path: 'rest:/tz/documents/versions', request: { document_id: 'tz_1', version: 'v1' } });
+  assert.deepEqual(deleted.json.tree.tz.versions.map((version) => version.version), ['v2']);
+  assert.equal((await deleteCall(base, '/api/uploads/tz/documents/tz_1/versions/v9')).status, 404);
+  const last = await deleteCall(base, '/api/uploads/tz/documents/tz_1/versions/v2');
+  assert.equal(last.status, 200);
+  assert.equal(last.json.document_deleted, true);
+  assert.deepEqual(last.json.tree.tz.versions, []);
+  assert.equal((await deleteCall(base, '/api/uploads/tz/documents/tz_1/versions/bad')).status, 400);
+  assert.equal((await call(base, '/api/uploads/tz/documents/tz_1/versions/v1')).status, 405);
 });
 
 test('загрузки: сбой «Чертежей» отдаётся понятной ошибкой, а не пустым деревом', async (t) => {

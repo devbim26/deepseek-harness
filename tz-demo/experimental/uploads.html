@@ -168,6 +168,7 @@ dialog h3 { font-size: 18px; }
 .dialog-field input { width: 100%; }
 .requirement-file { display: block; margin-top: var(--s4); width: 100%; padding: var(--s3); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
 .requirement-empty { margin-top: var(--s2); }
+.requirement-name { min-width: 0; max-width: min(100%, 520px); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .progress { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); }
 .progress-bar { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
 .progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .1s linear; }
@@ -357,10 +358,8 @@ const SEED = {
   sections: [],
   unlisted: [],
 };
-// Виды требований: сейчас живое демо отдаёт только ТЗ, поэтому по умолчанию блок строится из tree.tz.
-// Если сервер передаст tree.requirements, каждый элемент станет отдельной строкой блока «Загрузка требований».
-const REQUIREMENT_FALLBACKS = [{ key: 'tz', code: 'ТЗ', title: 'Техническое задание', uploadUrl: '/api/uploads/tz' }];
 // Чертежи NW принимают для ТЗ PDF, DOCX и XLSX; TXT преобразуется в DOCX на странице.
+const REQUIREMENT_UPLOAD_URL = '/api/uploads/tz';
 const REQUIREMENT_FILE_PATTERN = /\.(?:pdf|txt|docx|xlsx)$/i;
 const REQUIREMENT_DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const COMMON = 'Прочее';
@@ -406,35 +405,31 @@ const currentHouse = () => tree.quarters.find((quarter) => quarter.name === stat
 const versionsOf = (section) => new Set(currentHouse()?.sections.find((item) => item.code === section)?.files.map((file) => file.version) ?? []);
 const nextVersionOf = (section) => Math.max(-1, ...versionsOf(section)) + 1;
 
-// Определения строк блока «Загрузка требований»: ключ, код, название, версии и адрес загрузки.
-const requirementDefinitions = () => {
-  if (Array.isArray(tree.requirements) && tree.requirements.length) {
-    return tree.requirements.map((item, index) => {
-      const key = String(item?.key ?? item?.code ?? `requirement-${index}`);
-      const code = String(item?.code ?? key);
-      const fallback = REQUIREMENT_FALLBACKS.find((kind) => kind.key === key || kind.code === code);
-      const versions = Array.isArray(item?.versions) ? item.versions : (key === 'tz' || fallback?.key === 'tz' ? tree.tz?.versions ?? [] : []);
-      return {
+// Документы требований: сервер отдаёт версии всех документов одним списком tree.tz.versions,
+// поэтому строки блока собираются по documentId — каждая версия остаётся в своём документе.
+const requirementDocuments = () => {
+  const documents = new Map();
+  for (const version of tree.tz?.versions ?? []) {
+    const key = String(version?.documentId || `doc:${version?.file ?? ''}`);
+    if (!documents.has(key)) {
+      documents.set(key, {
         key,
-        code: String(item?.code ?? fallback?.code ?? key.toUpperCase()),
-        title: String(item?.title ?? fallback?.title ?? item?.name ?? 'Требования'),
-        versions,
-        uploadUrl: typeof item?.uploadUrl === 'string' && item.uploadUrl ? item.uploadUrl : fallback?.uploadUrl ?? null,
-      };
-    });
+        documentId: String(version?.documentId ?? ''),
+        name: String(version?.file ?? 'Требование'),
+        versions: [],
+      });
+    }
+    documents.get(key).versions.push(version);
   }
-  return REQUIREMENT_FALLBACKS.map((kind) => ({
-    ...kind,
-    versions: tree.tz?.versions ?? [],
-  }));
+  return [...documents.values()];
 };
-const requirementByKey = (key) => requirementDefinitions().find((kind) => kind.key === key) ?? null;
-const uploadableRequirement = () => {
-  const uploadable = requirementDefinitions().filter((kind) => kind.uploadUrl);
-  return uploadable.find((kind) => kind.key === 'tz') ?? uploadable[0] ?? null;
+const requirementByKey = (key) => requirementDocuments().find((doc) => doc.key === key) ?? null;
+const requirementShortLabel = (version) => String(version?.version ?? version?.label ?? 'v1');
+const requirementVersionLabel = (version) => String(version?.version ?? version?.label ?? 'v1');
+const nextRequirementVersion = (doc) => {
+  const numbers = doc.versions.map((version) => Number(/^v(\d+)$/i.exec(String(version?.version ?? ''))?.[1] ?? 0));
+  return `v${Math.max(0, ...numbers) + 1}`;
 };
-const requirementShortLabel = (version) => (version?.n !== undefined ? `№${version.n}` : version?.label ?? `v${version?.version ?? 1}`);
-const requirementVersionLabel = (version) => (version?.n !== undefined ? `Ревизия №${version.n}` : version?.label ?? 'Версия');
 
 // Выбранный объект хранится в адресе страницы: перезагрузка и ссылка сохраняют квартал и дом.
 function applySelection(quarter, house) {
@@ -549,19 +544,20 @@ function renderSections() {
 
 function renderRequirements() {
   const box = $('requirements');
-  const kinds = requirementDefinitions();
-  const total = kinds.reduce((sum, kind) => sum + kind.versions.length, 0);
-  $('requirements-upload').disabled = !live || !uploadableRequirement();
-  $('requirements-sub').textContent = `Компания · ${kinds.length} ${plural(kinds.length, 'требование', 'требования', 'требований')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
-  box.innerHTML = kinds.map((kind, index) => {
-    const current = kind.versions.at(-1);
-    const expanded = openRequirements.has(kind.key);
+  const documents = requirementDocuments();
+  const total = documents.reduce((sum, doc) => sum + doc.versions.length, 0);
+  $('requirements-upload').disabled = !live;
+  $('requirements-sub').textContent = `Компания · ${documents.length} ${plural(documents.length, 'требование', 'требования', 'требований')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
+  if (!documents.length) {
+    box.innerHTML = '<div class="empty"><p>Требования ещё не загружены. Нажмите «Загрузить документы», чтобы добавить PDF, DOCX, XLSX или TXT.</p></div>';
+    return;
+  }
+  box.innerHTML = documents.map((doc, index) => {
+    const current = doc.versions.at(-1);
+    const expanded = openRequirements.has(doc.key);
     const bodyId = `requirement-body-${index}`;
-    const meta = current
-      ? `${kind.versions.length} ${plural(kind.versions.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current.uploadedAt ?? '—')} · ${esc(kind.title)}`
-      : `версий пока нет · ${esc(kind.title)}`;
-    const versionsHtml = kind.versions.length
-      ? kind.versions.slice().reverse().map((version) => `
+    const meta = `${doc.versions.length} ${plural(doc.versions.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current?.uploadedAt ?? '—')}`;
+    const versionsHtml = doc.versions.slice().reverse().map((version) => `
         <div class="version-row">
           <span class="version-label">${esc(requirementVersionLabel(version))}</span>
           <span class="version-file" title="${esc(version.file)}">${esc(version.file)}${versionTag(version)}</span>
@@ -570,18 +566,18 @@ function renderRequirements() {
           <span class="version-date">${esc(version.uploadedAt ?? '—')}</span>
           <span class="version-actions">
             ${version.href ? `<a class="btn btn-sm" href="${esc(version.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
+            ${live && doc.documentId ? `<button type="button" class="version-delete requirement-version-delete" data-document-id="${esc(doc.documentId)}" data-key="${esc(doc.key)}" data-version="${esc(requirementVersionLabel(version))}" data-file="${esc(doc.name)}" title="Удалить версию ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»" aria-label="Удалить версию ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">✕</button>` : ''}
           </span>
-        </div>`).join('')
-      : '<p class="card-sub requirement-empty">Требования ещё не загружены. Выберите PDF — ревизия определится по имени файла.</p>';
-    return `<div class="section requirement" data-key="${esc(kind.key)}">
+        </div>`).join('');
+    return `<div class="section requirement" data-key="${esc(doc.key)}">
       <div class="section-row">
         <button type="button" class="section-toggle" aria-expanded="${expanded}" aria-controls="${bodyId}">
-          <span class="section-code">${esc(kind.code)}</span>
+          <span class="section-code requirement-name" title="${esc(doc.name)}">${esc(doc.name)}</span>
           ${current ? `<span class="section-current">${esc(requirementShortLabel(current))}</span>` : ''}
           <span class="section-meta">${meta}</span>
           ${CHEVRON}
         </button>
-        <button type="button" class="btn btn-sm requirement-upload" data-key="${esc(kind.key)}"${live && kind.uploadUrl ? '' : ' disabled'}>Загрузить версию</button>
+        <button type="button" class="btn btn-sm requirement-upload" data-key="${esc(doc.key)}"${live ? '' : ' disabled'}>Загрузить версию</button>
       </div>
       <div class="section-body" id="${bodyId}"${expanded ? '' : ' hidden'}>${versionsHtml}</div>
     </div>`;
@@ -591,7 +587,7 @@ function renderRequirements() {
 // Пока «Чертежи» разбирают загруженный документ, страница сама обновляет дерево.
 const hasProcessing = () => tree.quarters.some((quarter) => quarter.houses.some((house) =>
   house.sections.some((section) => section.files.some((file) => file.status === 'processing'))))
-  || requirementDefinitions().some((kind) => kind.versions.some((version) => version.status === 'processing'));
+  || requirementDocuments().some((doc) => doc.versions.some((version) => version.status === 'processing'));
 let processTimer = 0;
 
 function renderAll() {
@@ -1362,23 +1358,32 @@ const decodeTextBytes = (bytes) => {
   }
 };
 
-async function prepareRequirementFile(file) {
-  if (!/\.txt$/i.test(file.name)) return file;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const name = `${file.name.replace(/\.txt$/i, '')}.docx`;
-  return new File([docxFromText(decodeTextBytes(bytes))], name, { type: REQUIREMENT_DOCX_TYPE });
+const requirementUploadName = (file, mode, doc) => {
+  if (mode === 'version' && doc) return doc.name;
+  return /\.txt$/i.test(file.name) ? `${file.name.replace(/\.txt$/i, '')}.docx` : file.name;
+};
+
+async function prepareRequirementFile(file, uploadName = '') {
+  const name = uploadName || requirementUploadName(file, 'document', null);
+  const isTxt = /\.txt$/i.test(file.name);
+  if (!isTxt && name === file.name) return file;
+  const bytes = await file.arrayBuffer();
+  if (isTxt) return new File([docxFromText(decodeTextBytes(new Uint8Array(bytes)))], name, { type: REQUIREMENT_DOCX_TYPE });
+  return new File([bytes], name, { type: file.type || 'application/octet-stream' });
 }
 
 const requirementDialog = $('requirement-dialog');
 const requirementFile = $('requirement-file');
 let requirementRequest = null;
-let requirementKey = 'tz';
+let requirementMode = 'document';
+let requirementKey = '';
 let requirementToken = 0;
 
-function openRequirementUpload(key) {
-  const kind = requirementByKey(key);
-  if (!kind?.uploadUrl) return;
-  requirementKey = key;
+function openRequirementUpload(mode, key = '') {
+  const doc = mode === 'version' ? requirementByKey(key) : null;
+  if (mode === 'version' && !doc) return;
+  requirementMode = mode;
+  requirementKey = doc?.key ?? '';
   requirementToken += 1;
   requirementFile.value = '';
   $('requirement-error').hidden = true;
@@ -1387,8 +1392,13 @@ function openRequirementUpload(key) {
   $('requirement-progress-fill').style.width = '0%';
   $('requirement-progress-label').textContent = '0%';
   $('requirement-start').disabled = true;
-  const nextN = (kind.versions.at(-1)?.n ?? 0) + 1;
-  $('requirement-target').textContent = `${kind.code} · ${kind.title} · следующая версия: Ревизия №${nextN}`;
+  if (mode === 'version') {
+    $('requirement-dialog-title').textContent = 'Загрузка новой версии требования';
+    $('requirement-target').textContent = `${doc.name} · следующая версия: ${nextRequirementVersion(doc)}`;
+  } else {
+    $('requirement-dialog-title').textContent = 'Загрузка нового требования';
+    $('requirement-target').textContent = 'Компания · новый документ требований';
+  }
   requirementDialog.showModal();
 }
 
@@ -1412,24 +1422,28 @@ const closeRequirementDialog = () => {
   requirementToken += 1;
   requirementDialog.close();
 };
-$('requirements-upload').addEventListener('click', () => {
-  const kind = uploadableRequirement();
-  if (kind) openRequirementUpload(kind.key);
-});
+$('requirements-upload').addEventListener('click', () => openRequirementUpload('document'));
 $('requirement-cancel').addEventListener('click', closeRequirementDialog);
 requirementDialog.addEventListener('cancel', (event) => { event.preventDefault(); closeRequirementDialog(); });
 $('requirement-start').addEventListener('click', async () => {
   const file = requirementFile.files[0];
-  const kind = requirementByKey(requirementKey);
-  if (!file || !kind?.uploadUrl || !REQUIREMENT_FILE_PATTERN.test(file.name)) return;
+  const mode = requirementMode;
+  const doc = mode === 'version' ? requirementByKey(requirementKey) : null;
+  if (!file || !REQUIREMENT_FILE_PATTERN.test(file.name) || (mode === 'version' && !doc)) return;
   const token = requirementToken;
+  const uploadName = requirementUploadName(file, mode, doc);
+  if (mode === 'document' && requirementDocuments().some((item) => item.name === uploadName)) {
+    $('requirement-error').textContent = `Документ «${uploadName}» уже есть — нажмите «Загрузить версию» в его строке или выберите файл с другим именем.`;
+    $('requirement-error').hidden = false;
+    return;
+  }
   $('requirement-start').disabled = true;
   $('requirement-progress').hidden = false;
   const fill = $('requirement-progress-fill');
   const label = $('requirement-progress-label');
   let uploadFile;
   try {
-    uploadFile = await prepareRequirementFile(file);
+    uploadFile = await prepareRequirementFile(file, uploadName);
   } catch (error) {
     if (token !== requirementToken || !requirementDialog.open) return;
     $('requirement-error').textContent = `Не удалось подготовить файл: ${error.message || error}`;
@@ -1442,8 +1456,8 @@ $('requirement-start').addEventListener('click', async () => {
   const xhr = new XMLHttpRequest();
   requirementRequest = xhr;
   const form = new FormData();
-  form.append('file', uploadFile, uploadFile.name);
-  xhr.open('POST', kind.uploadUrl);
+  form.append('file', uploadFile, uploadName);
+  xhr.open('POST', REQUIREMENT_UPLOAD_URL);
   xhr.upload.addEventListener('progress', (event) => {
     if (!event.lengthComputable) return;
     const percent = Math.round((event.loaded / event.total) * 100);
@@ -1470,11 +1484,18 @@ $('requirement-start').addEventListener('click', async () => {
       $('requirement-error').hidden = false;
       return;
     }
-    openRequirements.add(kind.key);
+    const recordKey = mode === 'version' ? doc.key : String(body.record.document_id ?? '');
+    if (recordKey) openRequirements.add(recordKey);
     renderRequirements();
     requirementDialog.close();
-    const latest = requirementByKey(kind.key)?.versions.at(-1);
-    announce(`Загружена новая версия требования ${kind.code}${latest?.n !== undefined ? ` — Ревизия №${latest.n}` : ''}`);
+    if (mode === 'version') {
+      const updated = requirementByKey(doc.key);
+      announce(`Загружена новая версия требования «${updated?.name ?? doc.name}» — ${requirementVersionLabel(updated?.versions.at(-1))}`);
+    } else {
+      const loaded = requirementDocuments().find((item) => item.documentId && item.documentId === String(body.record.document_id ?? ''))
+        ?? requirementDocuments().find((item) => item.name === (body.record.name ?? uploadName));
+      announce(`Загружено новое требование «${loaded?.name ?? body.record.name ?? uploadName}»`);
+    }
   });
   xhr.addEventListener('error', () => {
     $('requirement-error').textContent = 'Связь с сервером прервана — файл не загружен';
@@ -1485,9 +1506,35 @@ $('requirement-start').addEventListener('click', async () => {
 });
 
 $('requirements').addEventListener('click', (event) => {
+  const deleteBtn = event.target.closest('.requirement-version-delete');
+  if (deleteBtn) {
+    const documentId = deleteBtn.dataset.documentId;
+    const key = deleteBtn.dataset.key;
+    const version = deleteBtn.dataset.version;
+    const file = deleteBtn.dataset.file;
+    const doc = requirementByKey(key);
+    const docName = doc?.name ?? file;
+    const lastVersion = (doc?.versions.length ?? 1) <= 1;
+    openConfirm({
+      title: `Удалить версию ${version} требования «${docName}»?`,
+      message: lastVersion
+        ? 'Это единственная версия документа — требование будет удалено из «Чертежей NW» целиком безвозвратно.'
+        : `Версия ${version} будет удалена из «Чертежей NW» безвозвратно; остальные версии документа сохранятся.`,
+      run: async () => {
+        const response = await api(`/api/uploads/tz/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}`, { method: 'DELETE' });
+        tree = response.tree;
+        if (response.document_deleted) openRequirements.delete(key);
+        renderAll();
+        announce(response.document_deleted
+          ? `Требование «${docName}» удалено`
+          : `Удалена версия ${version} требования «${docName}»`);
+      },
+    });
+    return;
+  }
   const uploadBtn = event.target.closest('.requirement-upload');
   if (uploadBtn) {
-    openRequirementUpload(uploadBtn.dataset.key);
+    openRequirementUpload('version', uploadBtn.dataset.key);
     return;
   }
   const toggle = event.target.closest('.section-toggle');

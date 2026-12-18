@@ -817,6 +817,32 @@ async function deleteDocumentRoute(req, res, pathname, drawing5) {
   sendJson(res, 200, { deleted: true, document_id: id, tree: await uploadsTreeFromDrawing5(drawing5) });
 }
 
+// Удаление документа требований со всеми версиями: DELETE /api/uploads/tz/documents/<documentId> → drawing5.
+async function deleteTzDocumentRoute(req, res, pathname, drawing5) {
+  const id = pathname.slice(`${UPLOADS_API}/tz/documents/`.length);
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Reply(400, 'идентификатор документа не распознан');
+  await drawing5.deleteTz(id);
+  sendJson(res, 200, { deleted: true, document_id: id, tree: await uploadsTreeFromDrawing5(drawing5) });
+}
+
+// Удаление одной версии требования: DELETE /api/uploads/tz/documents/<documentId>/versions/<version> → drawing5.
+async function deleteTzVersionRoute(req, res, pathname, drawing5) {
+  const rest = pathname.slice(`${UPLOADS_API}/tz/documents/`.length);
+  const marker = '/versions/';
+  const at = rest.indexOf(marker);
+  if (at < 0) throw new Reply(400, 'не распознан путь версии требования');
+  const id = rest.slice(0, at);
+  const version = rest.slice(at + marker.length);
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Reply(400, 'идентификатор документа не распознан');
+  if (!/^v\d+$/i.test(version)) throw new Reply(400, 'метка версии — вида v1, v2, …');
+  const payload = await drawing5.deleteTzVersion(id, version);
+  sendJson(res, 200, {
+    deleted: true, document_id: id, version,
+    document_deleted: Boolean(payload.document_deleted),
+    tree: await uploadsTreeFromDrawing5(drawing5),
+  });
+}
+
 // Удаление квартала или дома: DELETE /api/uploads/objects?quarter=&house= → drawing5.
 async function deleteObjectRoute(req, res, search, drawing5) {
   const params = new URLSearchParams(search);
@@ -888,6 +914,10 @@ async function uploadsRoutes(req, res, pathname, search, drawing5) {
     } else if (pathname.startsWith(`${UPLOADS_API}/documents/`)) {
       if (method !== 'DELETE') throw unsupported();
       await deleteDocumentRoute(req, res, pathname, drawing5);
+    } else if (pathname.startsWith(`${UPLOADS_API}/tz/documents/`)) {
+      if (method !== 'DELETE') throw unsupported();
+      if (pathname.includes('/versions/')) await deleteTzVersionRoute(req, res, pathname, drawing5);
+      else await deleteTzDocumentRoute(req, res, pathname, drawing5);
     } else if (pathname === `${UPLOADS_API}/objects`) {
       if (method === 'DELETE') await deleteObjectRoute(req, res, search, drawing5);
       else if (method === 'POST') await createObjectRoute(req, res, drawing5);

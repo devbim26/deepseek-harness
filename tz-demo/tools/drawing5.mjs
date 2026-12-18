@@ -249,6 +249,51 @@ export const createDrawing5 = ({ baseUrl }) => {
       const params = new URLSearchParams({ level, category });
       return forwardMultipart(req, `${root}/tz/upload?${params.toString()}`, 'загрузка ТЗ');
     },
+    /**
+     * Удалить документ ТЗ/брифа компании со всеми версиями: роут плагина /tz/delete или REST DELETE.
+     * @param {string} documentId Идентификатор документа требований.
+     * @returns {Promise<object>} Ответ «Чертежей NW».
+     */
+    async deleteTz(documentId) {
+      return remove({
+        pluginPath: '/tz/delete', body: { document_id: documentId },
+        restPath: `/tz/documents/${encodeURIComponent(documentId)}`, what: 'удаление ТЗ',
+      });
+    },
+    /**
+     * Удалить одну версию документа ТЗ/брифа через REST «Чертежей NW».
+     * @param {string} documentId Идентификатор документа требований.
+     * @param {string} version Метка версии, например v2.
+     * @returns {Promise<object>} Ответ «Чертежей NW».
+     */
+    async deleteTzVersion(documentId, version) {
+      const restUrl = String(process.env.DRAWING5_SERVER_URL ?? '').trim();
+      const token = String(process.env.DRAWING5_API_KEY ?? '').trim();
+      if (!restUrl || !token) {
+        throw new Drawing5Error('Чертежи NW: удаление версии ТЗ — DRAWING5_SERVER_URL/DRAWING5_API_KEY не заданы', 502);
+      }
+      let response;
+      try {
+        response = await fetch(`${restUrl.replace(/\/+$/, '')}/tz/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}`, {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch (error) {
+        const cause = error instanceof Error && error.name === 'TimeoutError'
+          ? 'сервер drawing5 не ответил вовремя'
+          : (error instanceof Error ? error.message : String(error));
+        throw new Drawing5Error(`Чертежи NW недоступны: удаление версии ТЗ — ${cause}`, 502);
+      }
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = typeof payload?.error === 'string' && payload.error.trim()
+          ? payload.error
+          : `сервер drawing5 ответил ${response.status}`;
+        throw new Drawing5Error(`Чертежи NW: удаление версии ТЗ — ${message}`, response.status);
+      }
+      return payload ?? {};
+    },
     /** Удалить комплекс (документ) из здания. */
     async deleteDocument(documentId) {
       return remove({

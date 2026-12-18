@@ -1,5 +1,5 @@
 // Страница «Загрузка документов» экспериментального интерфейса: объект, проектная документация
-// и универсальный блок «Загрузка требований» с ТЗ как одним из видов требований.
+// и универсальный блок «Загрузка требований» с отдельными документами и их версиями.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,10 +9,11 @@ import { JSDOM } from 'jsdom';
 
 const PAGE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'uploads.html'), 'utf8');
 
+const TZ_NAME = 'ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf';
 const TZ_VERSIONS = [
   {
     n: 5,
-    file: 'ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf',
+    file: TZ_NAME,
     path: 'drawing5/tz_1/v1',
     size: null,
     date: '25.11.2026',
@@ -57,12 +58,42 @@ const TREE = {
   sections: ['АР'],
   unlisted: [],
 };
+const CHECK_VERSION = {
+  ...TZ_VERSIONS[0],
+  n: 6,
+  file: 'проверка звкоизоляции.docx',
+  path: 'drawing5/tz_2/v1',
+  date: '18.12.2026',
+  uploadedAt: '18.12.2026 09:39',
+  pages: null,
+  documentId: 'tz_2',
+  version: 'v1',
+};
 const responseOf = (status, payload) => ({
   ok: status >= 200 && status < 300,
   status,
   json: async () => payload,
   text: async () => JSON.stringify(payload),
 });
+
+function xhrClass(requests) {
+  return class FakeXHR {
+    constructor() {
+      this.upload = { addEventListener() {} };
+      this.listeners = {};
+      requests.push(this);
+    }
+    open(method, url) { this.method = method; this.url = url; }
+    addEventListener(type, listener) { this.listeners[type] = listener; }
+    send(form) { this.form = form; this.sent = true; }
+    abort() { this.aborted = true; }
+    respond(status, payload) {
+      this.status = status;
+      this.responseText = JSON.stringify(payload);
+      this.listeners.load?.();
+    }
+  };
+}
 
 function openPage(t, { tree = TREE, onFetch } = {}) {
   let currentTree = structuredClone(tree);
@@ -94,7 +125,7 @@ function openPage(t, { tree = TREE, onFetch } = {}) {
 const settle = (ms = 40) => new Promise((resolvePromise) => { setTimeout(resolvePromise, ms); });
 const click = (window, node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 
-test('страница показывает объект, проектную документацию и универсальный блок требований с ТЗ', async (t) => {
+test('страница показывает объект, проектную документацию и документы требований', async (t) => {
   const dom = openPage(t);
   await settle();
   const { window } = dom;
@@ -103,15 +134,14 @@ test('страница показывает объект, проектную д�
   assert.deepEqual([...document.querySelectorAll('main h2')].map((node) => node.textContent), [
     'Объект', 'Проектная документация', 'Загрузка требований',
   ]);
-  assert.doesNotMatch(document.querySelector('main').textContent, /Загрузить новую версию ТЗ/, 'старой ТЗ-карточки с чипами нет');
   assert.equal(document.getElementById('object-sub').textContent, 'Квартал 3 · дом 3.3 · 1 раздел · 1 файл');
   assert.equal(document.getElementById('sections-sub').textContent, 'Дом 3.3 · 1 раздел · 1 файл');
   assert.equal(document.getElementById('requirements-sub').textContent, 'Компания · 1 требование · 1 файл');
   const row = document.querySelector('.requirement');
-  assert.equal(row.dataset.key, 'tz');
-  assert.equal(row.querySelector('.section-code').textContent, 'ТЗ');
-  assert.equal(row.querySelector('.section-current').textContent, '№5');
-  assert.match(row.querySelector('.section-meta').textContent, /^1 версия · последняя загрузка 25\.11\.2026 15:25 · Техническое задание$/);
+  assert.equal(row.dataset.key, 'tz_1');
+  assert.equal(row.querySelector('.requirement-name').textContent, TZ_NAME);
+  assert.equal(row.querySelector('.section-current').textContent, 'v1');
+  assert.match(row.querySelector('.section-meta').textContent, /^1 версия · последняя загрузка 25\.11\.2026 15:25$/);
   assert.equal(row.querySelector('.requirement-upload').textContent, 'Загрузить версию');
   const sectionUpload = document.getElementById('sections-upload');
   const requirementUpload = document.getElementById('requirements-upload');
@@ -125,7 +155,7 @@ test('страница показывает объект, проектную д�
   click(window, row.querySelector('.section-toggle'));
   assert.equal(body.hidden, false);
   assert.equal(row.querySelector('.section-toggle').getAttribute('aria-expanded'), 'true');
-  assert.equal(body.querySelector('.version-label').textContent, 'Ревизия №5');
+  assert.equal(body.querySelector('.version-label').textContent, 'v1');
   assert.match(body.querySelector('.version-file').textContent, /ТЗ по жилым домам\. Ревизия 5 от 06\.08\.2026\.pdf/);
   assert.equal(body.querySelector('.version-sheets').textContent, '292 стр.');
   assert.equal(body.querySelector('.version-date').textContent, '25.11.2026 15:25');
@@ -138,59 +168,131 @@ test('страница показывает объект, проектную д�
 
   click(window, requirementUpload);
   assert.equal(document.getElementById('requirement-dialog').open, true);
-  assert.equal(document.getElementById('requirement-target').textContent, 'ТЗ · Техническое задание · следующая версия: Ревизия №6');
+  assert.equal(document.getElementById('requirement-dialog-title').textContent, 'Загрузка нового требования');
+  assert.equal(document.getElementById('requirement-target').textContent, 'Компания · новый документ требований');
+  document.getElementById('requirement-cancel').click();
+  assert.equal(document.getElementById('requirement-dialog').open, false);
+
+  click(window, row.querySelector('.requirement-upload'));
+  assert.equal(document.getElementById('requirement-dialog').open, true);
+  assert.equal(document.getElementById('requirement-dialog-title').textContent, 'Загрузка новой версии требования');
+  assert.equal(document.getElementById('requirement-target').textContent, `${TZ_NAME} · следующая версия: v2`);
   document.getElementById('requirement-cancel').click();
   assert.equal(document.getElementById('requirement-dialog').open, false);
 });
 
-test('блок требований поддерживает несколько видов требований из дерева сервера', async (t) => {
-  const tree = {
-    ...TREE,
-    requirements: [
-      { key: 'tz', code: 'ТЗ', title: 'Техническое задание', versions: TZ_VERSIONS, uploadUrl: '/api/uploads/tz' },
-      { key: 'brief', code: 'БР', title: 'Бриф', versions: [], uploadUrl: '/api/uploads/brief' },
-    ],
-  };
+test('документы требований группируются по documentId и не склеиваются в ревизии ТЗ', async (t) => {
+  const tree = structuredClone(TREE);
+  tree.tz.versions = [TZ_VERSIONS[0], CHECK_VERSION];
   const dom = openPage(t, { tree });
   await settle();
   const document = dom.window.document;
-  assert.equal(document.getElementById('requirements-sub').textContent, 'Компания · 2 требования · 1 файл');
+  assert.equal(document.getElementById('requirements-sub').textContent, 'Компания · 2 требования · 2 файла');
   const rows = [...document.querySelectorAll('.requirement')];
-  assert.deepEqual(rows.map((row) => row.dataset.key), ['tz', 'brief']);
-  assert.deepEqual(rows.map((row) => row.querySelector('.section-code').textContent), ['ТЗ', 'БР']);
-  assert.match(rows[1].querySelector('.section-meta').textContent, /^версий пока нет · Бриф$/);
-  click(dom.window, rows[1].querySelector('.section-toggle'));
-  assert.equal(rows[1].querySelector('.section-body').hidden, false);
-  assert.match(rows[1].querySelector('.section-body').textContent, /Требования ещё не загружены/);
-  assert.equal(rows[1].querySelector('.requirement-upload').disabled, false);
+  assert.deepEqual(rows.map((row) => row.dataset.key), ['tz_1', 'tz_2']);
+  assert.deepEqual(rows.map((row) => row.querySelector('.requirement-name').textContent), [
+    TZ_NAME, 'проверка звкоизоляции.docx',
+  ]);
+  assert.deepEqual(rows.map((row) => row.querySelector('.section-current').textContent), ['v1', 'v1']);
+  assert.deepEqual(rows.map((row) => row.querySelector('.section-meta').textContent), [
+    '1 версия · последняя загрузка 25.11.2026 15:25',
+    '1 версия · последняя загрузка 18.12.2026 09:39',
+  ]);
+
+  const versioned = structuredClone(TREE);
+  versioned.tz.versions = [
+    TZ_VERSIONS[0],
+    { ...TZ_VERSIONS[0], n: 6, version: 'v2', file: TZ_NAME, uploadedAt: '18.12.2026 11:00' },
+  ];
+  const dom2 = openPage(t, { tree: versioned });
+  await settle();
+  const rows2 = [...dom2.window.document.querySelectorAll('.requirement')];
+  assert.equal(rows2.length, 1);
+  assert.equal(rows2[0].querySelector('.section-current').textContent, 'v2');
+  assert.match(rows2[0].querySelector('.section-meta').textContent, /^2 версии · последняя загрузка 18\.12\.2026 11:00$/);
+  click(dom2.window, rows2[0].querySelector('.section-toggle'));
+  assert.deepEqual([...rows2[0].querySelectorAll('.section-body .version-label')].map((node) => node.textContent), ['v2', 'v1']);
 });
 
-test('окно загрузки требования отправляет PDF на адрес вида требований и обновляет строку ТЗ', async (t) => {
+test('загрузка нового требования создаёт отдельный документ и отклоняет совпадающее имя', async (t) => {
   const requests = [];
   let uploaded = false;
-  class FakeXHR {
-    constructor() {
-      this.upload = { addEventListener() {} };
-      this.listeners = {};
-      requests.push(this);
-    }
-    open(method, url) { this.method = method; this.url = url; }
-    addEventListener(type, listener) { this.listeners[type] = listener; }
-    send() { this.sent = true; }
-    abort() { this.aborted = true; }
-    respond(status, payload) {
-      this.status = status;
-      this.responseText = JSON.stringify(payload);
-      this.listeners.load?.();
-    }
-  }
+  const dom = openPage(t, {
+    onFetch(url, init, method, getTree) {
+      if (url.pathname === '/api/uploads' && uploaded) {
+        const tree = getTree();
+        tree.tz.versions = [...tree.tz.versions, CHECK_VERSION];
+        return responseOf(200, { tree });
+      }
+      return null;
+    },
+  });
+  const { window } = dom;
+  window.XMLHttpRequest = xhrClass(requests);
+  await settle();
+  const document = window.document;
+  click(window, document.getElementById('requirements-upload'));
+  assert.equal(document.getElementById('requirement-dialog-title').textContent, 'Загрузка нового требования');
+  assert.equal(document.getElementById('requirement-target').textContent, 'Компания · новый документ требований');
+  const fileInput = document.getElementById('requirement-file');
+  const text = 'Проверка звукоизоляции\nВторая строка <&>\tтаб';
+  Object.defineProperty(fileInput, 'files', {
+    configurable: true,
+    value: [new window.File([text], 'проверка звкоизоляции.txt', { type: 'text/plain' })],
+  });
+  fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(document.getElementById('requirement-hint').hidden, false);
+  assert.match(document.getElementById('requirement-hint').textContent, /TXT будет преобразован в DOCX/);
+  click(window, document.getElementById('requirement-start'));
+  await settle(40);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].url, '/api/uploads/tz');
+  const upload = requests[0].form.get('file');
+  assert.equal(upload.name, 'проверка звкоизоляции.docx');
+  assert.equal(upload.type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  const bytes = new Uint8Array(await upload.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04], 'файл начинается с локального заголовка ZIP');
+  const zip = new TextDecoder().decode(bytes);
+  assert.match(zip, /\[Content_Types\]\.xml/);
+  assert.match(zip, /word\/document\.xml/);
+  assert.match(zip, /Проверка звукоизоляции/);
+  assert.match(zip, /Вторая строка &lt;&amp;&gt; {4}таб/);
+
+  uploaded = true;
+  requests[0].respond(201, { record: { document_id: 'tz_2', name: 'проверка звкоизоляции.docx', version: 'v1', status: 'ready' } });
+  await settle(60);
+  assert.equal(document.getElementById('requirement-dialog').open, false);
+  const rows = [...document.querySelectorAll('.requirement')];
+  assert.deepEqual(rows.map((row) => row.dataset.key), ['tz_1', 'tz_2']);
+  assert.equal(document.getElementById('requirements-sub').textContent, 'Компания · 2 требования · 2 файла');
+  assert.equal(rows[1].querySelector('.section-body').hidden, false, 'строка нового документа раскрывается');
+  assert.match(document.getElementById('status-line').textContent, /Загружено новое требование «проверка звкоизоляции\.docx»/);
+
+  click(window, document.getElementById('requirements-upload'));
+  Object.defineProperty(fileInput, 'files', {
+    configurable: true,
+    value: [new window.File(['дубль'], 'проверка звкоизоляции.txt', { type: 'text/plain' })],
+  });
+  fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+  click(window, document.getElementById('requirement-start'));
+  await settle(30);
+  assert.equal(requests.length, 1, 'новый документ с тем же именем не отправляется');
+  assert.match(document.getElementById('requirement-error').textContent, /уже есть.*Загрузить версию/);
+  document.getElementById('requirement-cancel').click();
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('кнопка «Загрузить версию» отправляет файл под именем документа и добавляет v2', async (t) => {
+  const requests = [];
+  let uploaded = false;
   const dom = openPage(t, {
     onFetch(url, init, method, getTree) {
       if (url.pathname === '/api/uploads' && uploaded) {
         const tree = getTree();
         tree.tz.versions = [
           ...tree.tz.versions,
-          { ...TZ_VERSIONS[0], n: 6, file: 'ТЗ по жилым домам. Ревизия 6.pdf', uploadedAt: '18.12.2026 12:00' },
+          { ...TZ_VERSIONS[0], n: 6, version: 'v2', file: TZ_NAME, uploadedAt: '18.12.2026 11:00' },
         ];
         return responseOf(200, { tree });
       }
@@ -198,40 +300,36 @@ test('окно загрузки требования отправляет PDF н
     },
   });
   const { window } = dom;
-  window.XMLHttpRequest = FakeXHR;
+  window.XMLHttpRequest = xhrClass(requests);
   await settle();
   const document = window.document;
-  const upload = document.querySelector('.requirement-upload');
-  click(window, upload);
-  assert.equal(document.getElementById('requirement-dialog').open, true);
+  click(window, document.querySelector('.requirement-upload'));
   assert.equal(document.getElementById('requirement-dialog-title').textContent, 'Загрузка новой версии требования');
-  assert.equal(document.getElementById('requirement-target').textContent, 'ТЗ · Техническое задание · следующая версия: Ревизия №6');
+  assert.equal(document.getElementById('requirement-target').textContent, `${TZ_NAME} · следующая версия: v2`);
   const fileInput = document.getElementById('requirement-file');
-  const start = document.getElementById('requirement-start');
-  assert.equal(start.disabled, true);
   Object.defineProperty(fileInput, 'files', {
     configurable: true,
     value: [new window.File(['%PDF-1.4'], 'ТЗ по жилым домам. Ревизия 6.pdf', { type: 'application/pdf' })],
   });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert.equal(start.disabled, false);
-  click(window, start);
-  await settle(20);
+  click(window, document.getElementById('requirement-start'));
+  await settle(40);
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].method, 'POST');
   assert.equal(requests[0].url, '/api/uploads/tz');
-  assert.equal(requests[0].sent, true);
+  assert.equal(requests[0].form.get('file').name, TZ_NAME, 'версия уходит под именем существующего документа');
 
   uploaded = true;
-  requests[0].respond(201, { record: { n: 6, document_id: 'tz_2' } });
-  await settle();
+  requests[0].respond(201, { record: { document_id: 'tz_1', name: TZ_NAME, version: 'v2', status: 'ready' } });
+  await settle(60);
   assert.equal(document.getElementById('requirement-dialog').open, false);
-  const row = document.querySelector('.requirement');
-  assert.equal(row.querySelector('.section-current').textContent, '№6');
-  assert.match(row.querySelector('.section-meta').textContent, /^2 версии · последняя загрузка 18\.12\.2026 12:00/);
-  assert.equal(row.querySelector('.section-body').hidden, false, 'после загрузки строка раскрывается и показывает новую ревизию');
-  assert.match(row.querySelector('.section-body').textContent, /Ревизия №6/);
-  assert.match(document.getElementById('status-line').textContent, /Загружена новая версия требования ТЗ — Ревизия №6/);
+  const rows = [...document.querySelectorAll('.requirement')];
+  assert.equal(rows.length, 1, 'новый документ не создался');
+  assert.equal(rows[0].querySelector('.section-current').textContent, 'v2');
+  assert.match(rows[0].querySelector('.section-meta').textContent, /^2 версии · последняя загрузка 18\.12\.2026 11:00$/);
+  assert.equal(rows[0].querySelector('.section-body').hidden, false);
+  assert.deepEqual([...rows[0].querySelectorAll('.section-body .version-label')].map((node) => node.textContent), ['v2', 'v1']);
+  assert.match(document.getElementById('status-line').textContent, /Загружена новая версия требования «ТЗ по жилым домам\. Ревизия 5 от 06\.08\.2026\.pdf» — v2/);
+  assert.equal(window.__demoErrors, undefined);
 });
 
 test('окно загрузки требования принимает PDF, DOCX, XLSX и TXT и отклоняет другие форматы', async (t) => {
@@ -272,52 +370,82 @@ test('окно загрузки требования принимает PDF, DOC
   assert.equal(window.__demoErrors, undefined);
 });
 
-test('TXT требования преобразуется в DOCX перед отправкой на /api/uploads/tz', async (t) => {
-  const requests = [];
-  class FakeXHR {
-    constructor() {
-      this.upload = { addEventListener() {} };
-      this.listeners = {};
-      requests.push(this);
-    }
-    open(method, url) { this.method = method; this.url = url; }
-    addEventListener(type, listener) { this.listeners[type] = listener; }
-    send(form) { this.form = form; this.sent = true; }
-    abort() { this.aborted = true; }
-  }
-  const dom = openPage(t);
-  const { window } = dom;
-  window.XMLHttpRequest = FakeXHR;
-  await settle();
-  const document = window.document;
-  click(window, document.getElementById('requirements-upload'));
-  assert.equal(document.getElementById('requirement-dialog').open, true);
-  const fileInput = document.getElementById('requirement-file');
-  const text = 'Проверка звукоизоляции\nВторая строка <&>\tтаб';
-  Object.defineProperty(fileInput, 'files', {
-    configurable: true,
-    value: [new window.File([text], 'проверка звкоизоляции.txt', { type: 'text/plain' })],
+test('единственная версия требования удаляется с подтверждением и убирает документ', async (t) => {
+  let deleted = false;
+  const dom = openPage(t, {
+    onFetch(url, init, method, getTree) {
+      if (url.pathname === '/api/uploads/tz/documents/tz_1/versions/v1' && method === 'DELETE') {
+        deleted = true;
+        const tree = getTree();
+        tree.tz.versions = [];
+        return responseOf(200, { deleted: true, document_id: 'tz_1', version: 'v1', document_deleted: true, tree });
+      }
+      return null;
+    },
   });
-  fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
-  assert.equal(document.getElementById('requirement-start').disabled, false);
-  assert.equal(document.getElementById('requirement-hint').hidden, false);
-  assert.match(document.getElementById('requirement-hint').textContent, /TXT будет преобразован в DOCX/);
-  click(window, document.getElementById('requirement-start'));
-  await settle(40);
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].method, 'POST');
-  assert.equal(requests[0].url, '/api/uploads/tz');
-  assert.equal(requests[0].sent, true);
-  const upload = requests[0].form.get('file');
-  assert.equal(upload.name, 'проверка звкоизоляции.docx');
-  assert.equal(upload.type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-  const bytes = new Uint8Array(await upload.arrayBuffer());
-  assert.deepEqual([...bytes.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04], 'файл начинается с локального заголовка ZIP');
-  const zip = new TextDecoder().decode(bytes);
-  assert.match(zip, /\[Content_Types\]\.xml/);
-  assert.match(zip, /word\/document\.xml/);
-  assert.match(zip, /Проверка звукоизоляции/);
-  assert.match(zip, /Вторая строка &lt;&amp;&gt; {4}таб/);
-  document.getElementById('requirement-cancel').click();
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const row = document.querySelector('.requirement');
+  click(window, row.querySelector('.section-toggle'));
+  const button = row.querySelector('.requirement-version-delete');
+  assert.equal(button.title, `Удалить версию v1 требования «${TZ_NAME}»`);
+  click(window, button);
+  assert.equal(document.getElementById('confirm-dialog').open, true);
+  assert.equal(document.getElementById('confirm-title').textContent, `Удалить версию v1 требования «${TZ_NAME}»?`);
+  assert.match(document.getElementById('confirm-message').textContent, /единственная версия документа — требование будет удалено/);
+  assert.equal(deleted, false, 'до подтверждения удаление не отправляется');
+  click(window, document.getElementById('confirm-ok'));
+  await settle(60);
+  assert.equal(deleted, true);
+  assert.equal(document.getElementById('confirm-dialog').open, false);
+  assert.equal(document.querySelectorAll('.requirement').length, 0);
+  assert.equal(document.getElementById('requirements-sub').textContent, 'Компания · 0 требований · 0 файлов');
+  assert.match(document.getElementById('requirements').textContent, /Требования ещё не загружены/);
+  assert.match(document.getElementById('status-line').textContent, /Требование «ТЗ по жилым домам\. Ревизия 5 от 06\.08\.2026\.pdf» удалено/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('из документа с несколькими версиями удаляется только выбранная версия', async (t) => {
+  const tree = structuredClone(TREE);
+  tree.tz.versions = [
+    TZ_VERSIONS[0],
+    { ...TZ_VERSIONS[0], n: 6, version: 'v2', file: TZ_NAME, uploadedAt: '18.12.2026 11:00' },
+  ];
+  let deletedPath = '';
+  const dom = openPage(t, {
+    tree,
+    onFetch(url, init, method, getTree) {
+      if (url.pathname.startsWith('/api/uploads/tz/documents/tz_1/versions/') && method === 'DELETE') {
+        deletedPath = url.pathname;
+        const current = getTree();
+        current.tz.versions = current.tz.versions.filter((version) => version.version !== 'v1');
+        return responseOf(200, { deleted: true, document_id: 'tz_1', version: 'v1', document_deleted: false, tree: current });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const row = document.querySelector('.requirement');
+  click(window, row.querySelector('.section-toggle'));
+  const buttons = [...row.querySelectorAll('.requirement-version-delete')];
+  assert.equal(buttons.length, 2, 'по кнопке удаления на каждую версию');
+  assert.deepEqual(buttons.map((node) => node.dataset.version), ['v2', 'v1']);
+  click(window, buttons[1]);
+  assert.equal(document.getElementById('confirm-title').textContent, `Удалить версию v1 требования «${TZ_NAME}»?`);
+  assert.match(document.getElementById('confirm-message').textContent, /остальные версии документа сохранятся/);
+  click(window, document.getElementById('confirm-ok'));
+  await settle(60);
+  assert.equal(deletedPath, '/api/uploads/tz/documents/tz_1/versions/v1');
+  assert.equal(document.getElementById('confirm-dialog').open, false);
+  const rows = [...document.querySelectorAll('.requirement')];
+  assert.equal(rows.length, 1, 'документ остался');
+  assert.equal(rows[0].querySelector('.section-current').textContent, 'v2');
+  assert.match(rows[0].querySelector('.section-meta').textContent, /^1 версия · последняя загрузка 18\.12\.2026 11:00$/);
+  assert.equal(rows[0].querySelector('.section-body').hidden, false, 'раскрытая строка показывает оставшуюся версию');
+  assert.deepEqual([...rows[0].querySelectorAll('.section-body .version-label')].map((node) => node.textContent), ['v2']);
+  assert.match(document.getElementById('status-line').textContent, /Удалена версия v1 требования «ТЗ по жилым домам\. Ревизия 5 от 06\.08\.2026\.pdf»/);
   assert.equal(window.__demoErrors, undefined);
 });
