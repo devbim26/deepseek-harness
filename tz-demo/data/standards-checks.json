@@ -1594,6 +1594,365 @@
         "inactive": 4,
         "notFound": 2
       }
+    },
+    {
+      "quarter": "Квартал 7",
+      "house": "7.3",
+      "key": "ОВ|doc_20261119113825_63982c|2",
+      "group": "ОВ",
+      "file": "21.08-2025-7.3-ОВ.pdf",
+      "version": "2",
+      "versionLabel": "v2",
+      "documentId": "doc_20261119113825_63982c",
+      "status": "done",
+      "checkedAt": "2026-12-18T14:06:51.212Z",
+      "taskId": "a49186dc-025e-4b92-8beb-444ac6c44ac5",
+      "error": "",
+      "mentions": 58,
+      "total": 26,
+      "standards": [
+        {
+          "code": "ГОСТ 10704-91",
+          "name": "Трубы стальные электросварные прямошовные. Сортамент",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            2,
+            56,
+            58,
+            61,
+            63,
+            65,
+            70,
+            71
+          ]
+        },
+        {
+          "code": "ГОСТ 15836-79",
+          "name": "Мастика битумно-резиновая изоляционная. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            38
+          ]
+        },
+        {
+          "code": "ГОСТ 19904-90",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            49,
+            52
+          ]
+        },
+        {
+          "code": "ГОСТ 2405-88",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            66
+          ]
+        },
+        {
+          "code": "ГОСТ 25129-82",
+          "name": "Грунтовка ГФ-021. Технические условия",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "ГОСТ 25129-2020",
+          "replacement_final": "ГОСТ 25129-2020",
+          "type_group": "ГОСТ",
+          "pages": [
+            2,
+            61,
+            64,
+            65,
+            72
+          ]
+        },
+        {
+          "code": "ГОСТ 25189-82",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            58,
+            69,
+            70
+          ]
+        },
+        {
+          "code": "ГОСТ 32415-2013",
+          "name": "Трубы напорные из термопластов и соединительные детали к ним для систем водоснабженияи отопления. Общие технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "ГОСТ",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "ГОСТ 3262-75",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            2,
+            56,
+            61,
+            64,
+            68,
+            70,
+            71
+          ]
+        },
+        {
+          "code": "ГОСТ 8292-85",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            2,
+            61,
+            64,
+            65,
+            72
+          ]
+        },
+        {
+          "code": "СН 2.02.05-2020",
+          "name": "Пожарная безопасность зданий и сооружений",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 2.02.07-2020",
+          "name": "Противодымная защита зданий и сооружений при пожаре. Системы вентиляции",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 2.04.01-2020",
+          "name": "Защита от шума",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 2.04.02-2020",
+          "name": "Здания и сооружения. Энергетическая эффективность",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 3.02.01-2019",
+          "name": "Жилые здания",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 3.02.02-2019",
+          "name": "Общественные здания",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 3.02.11-2020",
+          "name": "Административные и бытовые здания",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 4.02.01-2019",
+          "name": "Тепловые сети",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 4.02.02-2019",
+          "name": "Тепловая изоляция оборудования и трубопроводов",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 4.02.03-2019",
+          "name": "Отопление, вентиляция и кондиционирование воздуха",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СН",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СН 4.02.03-2022",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СНБ 2.04.02-2000",
+          "name": "Строительная климатология",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "СП 2.04.04-2026",
+          "replacement_final": "СП 2.04.04-2026",
+          "type_group": "СНБ",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СНБ 4.02.01-03",
+          "name": "Отопление, вентиляция и кондиционирование воздуха",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "СН 4.02.03-2019",
+          "replacement_final": "СН 4.02.03-2019",
+          "type_group": "СНБ",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СП 1.03.02-2020",
+          "name": "Монтаж внутренних инженерных систем зданий и сооружений",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СП",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СП 2.04.02-2020",
+          "name": "Тепловая защита жилых и общественных зданий. Энергетические показатели",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СП",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "СП 4.02.06-2024",
+          "name": "Отопление, вентиляция и кондиционирование воздуха",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "СП",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "code": "ТР ЕАЭС 043/2017",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "counts": {
+        "active": 17,
+        "inactive": 2,
+        "notFound": 7
+      }
     }
   ]
 }

@@ -829,7 +829,8 @@ test('системная проверка: модальное окно дели�
   assert.ok(reportButton, 'в карточке статуса есть кнопка «Отчет»');
   assert.equal(reportButton.textContent, 'Отчет');
   assert.ok(reportButton.classList.contains('report-link'));
-  assert.ok(reportButton.closest('.system-card-report-row'), 'кнопка «Отчет» вынесена на отдельную строку');
+  assert.ok(reportButton.closest('.system-card-summary-side'), 'кнопка «Отчет» стоит справа от сводки');
+  assert.equal(reportButton.closest('.system-card-actions'), null, 'кнопка «Отчет» не в верхнем ряду действий');
   click(window, reportButton);
   const reportDialog = document.getElementById('report-dialog');
   assert.equal(reportDialog.open, true);

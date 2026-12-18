@@ -357,7 +357,9 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .system-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .system-card-actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
 .system-card-run { min-height: 26px; padding: 0 8px; font-size: 11.5px; }
-.system-card-report-row { display: flex; }
+.system-card-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.system-card-summary-main { display: grid; gap: 6px; min-width: 0; }
+.system-card-summary-side { display: flex; flex: none; align-items: center; }
 .system-report-link { min-height: 30px; padding: 3px 14px; font-size: 12.5px; }
 .system-result-details { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 0 9px; }
 .system-result-details > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer; list-style: none; }
@@ -1653,7 +1655,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       ${inactive ? `<span class="system-standard-replace">Заменён на: <b>${esc(replacement || '—')}</b></span>` : ''}
     </div>`;
   }
-  function systemResultBodyHtml(result) {
+  function systemResultBodyHtml(result, reportButton = '') {
     const counts = result.counts ?? {};
     const standards = Array.isArray(result.standards) ? result.standards : [];
     const inactive = standards.filter((item) => item.status === 'inactive');
@@ -1678,12 +1680,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const output = standards.length
       ? `<details class="system-result-details"><summary>Список норм (${standards.length})</summary><div class="system-result-body">${sections.join('')}</div></details>`
       : '<p class="system-meta">В документе не найдено ссылок на нормативные документы.</p>';
-    return `<div class="system-counts">
-        <span class="status-pill is-pass"><b>${counts.active ?? 0}</b> действующих</span>
-        <span class="status-pill is-fail"><b>${counts.inactive ?? 0}</b> неактуальных</span>
-        <span class="status-pill is-nd"><b>${counts.notFound ?? 0}</b> не найдено</span>
+    return `<div class="system-card-summary">
+        <div class="system-card-summary-main">
+          <div class="system-counts">
+            <span class="status-pill is-pass"><b>${counts.active ?? 0}</b> действующих</span>
+            <span class="status-pill is-fail"><b>${counts.inactive ?? 0}</b> неактуальных</span>
+            <span class="status-pill is-nd"><b>${counts.notFound ?? 0}</b> не найдено</span>
+          </div>
+          <p class="system-meta">${esc(meta)}</p>
+        </div>
+        ${reportButton ? `<div class="system-card-summary-side">${reportButton}</div>` : ''}
       </div>
-      <p class="system-meta">${esc(meta)}</p>
       ${output}`;
   }
   function systemCardHtml(key) {
@@ -1695,6 +1702,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const versionLabel = doc?.versionLabel ?? job?.versionLabel ?? result?.versionLabel ?? '';
     const status = systemStatusOf(key);
     const metaParts = [group, versionLabel].filter(Boolean).join(' · ');
+    const reportButton = !job && result
+      ? `<button type="button" class="report-link system-report-link" data-system-report="${esc(key)}" title="Открыть отчет проверки актуальности норм в окне">Отчет</button>`
+      : '';
     let body = '';
     if (job) {
       const progress = job.progress ?? {};
@@ -1710,18 +1720,21 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       </div>`;
     } else if (result?.status === 'failed') {
       const checkedMs = result.checkedAt ? Date.parse(result.checkedAt) : 0;
-      body = `<p class="system-failed">${esc(result.error || 'Проверка не завершилась')}</p>${checkedMs ? `<p class="system-meta">Проверено ${esc(formatStamp(checkedMs))}</p>` : ''}`;
+      body = `<div class="system-card-summary">
+        <div class="system-card-summary-main">
+          <p class="system-failed">${esc(result.error || 'Проверка не завершилась')}</p>
+          ${checkedMs ? `<p class="system-meta">Проверено ${esc(formatStamp(checkedMs))}</p>` : ''}
+        </div>
+        ${reportButton ? `<div class="system-card-summary-side">${reportButton}</div>` : ''}
+      </div>`;
     } else if (result) {
-      body = systemResultBodyHtml(result);
+      body = systemResultBodyHtml(result, reportButton);
     }
     const actions = `<div class="system-card-actions">
       <span class="verdict verdict-${status.tone}" title="${esc(status.title)}">${esc(status.label)}</span>
       ${job ? '' : `<button type="button" class="btn btn-sm system-card-run" data-system-run-doc="${esc(key)}"${state.systemBusy ? ' disabled' : ''} title="Проверить документ ещё раз">Проверить</button>
       <button type="button" class="req-icon system-card-dismiss" data-system-dismiss="${esc(key)}" aria-label="Убрать документ ${esc(file)} из списка проверок" title="Убрать из списка проверок">${CLOSE_ICON}</button>`}
     </div>`;
-    const reportRow = !job && result
-      ? `<div class="system-card-report-row"><button type="button" class="report-link system-report-link" data-system-report="${esc(key)}" title="Открыть отчет проверки актуальности норм в окне">Отчет</button></div>`
-      : '';
     return `<article class="system-card" data-system-result="${esc(key)}">
       <div class="system-card-head">
         <div class="check-main">
@@ -1730,7 +1743,6 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         </div>
         ${actions}
       </div>
-      ${reportRow}
       ${body}
     </article>`;
   }
