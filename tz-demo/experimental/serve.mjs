@@ -199,6 +199,7 @@ export function extractStructuredData(html) {
  * @param {number} [options.standardsJobSlots] Предел одновременных проверок норм.
  * @param {number} [options.standardsPollMs] Пауза опроса результата проверки норм.
  * @param {number} [options.standardsTimeoutMs] Срок ожидания результата проверки норм.
+ * @param {number} [options.standardsMaxUploadBytes] Предел размера PDF для /process; крупнее — проверка по тексту.
  * @param {typeof fetch} [options.standardsFetch] Функция fetch для сервиса норм (подменяется в тестах).
  * @param {string} [options.doc6Url] Адрес DOC6.0 для нормативного режима ассистента.
  * @param {string} [options.doc6Key] Ключ DOC6 (DOCEXP_CHAT_KEY); пусто — гостевой доступ.
@@ -226,6 +227,7 @@ export function createExperimentServer({
   standardsJobSlots = Math.max(1, Number.parseInt(process.env.TZ_STANDARDS_SLOTS ?? '', 10) || 2),
   standardsPollMs = Math.max(100, Number.parseInt(process.env.TZ_STANDARDS_POLL_MS ?? '', 10) || 2000),
   standardsTimeoutMs = 15 * 60_000,
+  standardsMaxUploadBytes = 100 * 1024 * 1024,
   standardsFetch = fetch,
   doc6Url = process.env.TZ_ASSISTANT_DOC6_URL ?? DEFAULT_DOC6_URL,
   doc6Key = process.env.DOCEXP_CHAT_KEY ?? '',
@@ -242,7 +244,7 @@ export function createExperimentServer({
   const standards = createStandardsChecks({
     backendUrl: backendUrl.href, standardsUrl, apiKey: standardsApiKey, drawingsDir, tzDir,
     resultsPath: standardsResultsPath, jobSlots: standardsJobSlots, pollMs: standardsPollMs,
-    timeoutMs: standardsTimeoutMs, fetchImpl: standardsFetch,
+    timeoutMs: standardsTimeoutMs, maxUploadBytes: standardsMaxUploadBytes, fetchImpl: standardsFetch,
   });
   const doc6 = createDoc6Client({ baseUrl: doc6Url, apiKey: doc6Key, timeoutMs: assistantTimeoutMs });
   const consultant = createConsultantClient({ nwUrl, agentId: docAgentId, timeoutMs: assistantTimeoutMs });

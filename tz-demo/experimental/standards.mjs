@@ -1,8 +1,10 @@
 // Системная проверка «Проверка актуальности норм»: находит загруженные PDF выбранного дома в
 // NW_documents_raw, отправляет их в сервис standards.dev-bim.com (/process), опрашивает /result,
-// сводит повторы норм по коду и хранит последние результаты в JSON-файле эксперимента.
-// Страница и serve.mjs работают только через этот модуль.
-import { openAsBlob, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+// сводит повторы норм по коду и хранит последние результаты в JSON-файле эксперимента. Для PDF
+// больше предела загрузки Cloudflare (/process отвечает 413) проверка идёт по локальному тексту
+// документа через /v1/chat/completions (модель pdf-standards-parser). Страница и serve.mjs работают
+// только через этот модуль.
+import { openAsBlob, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve, sep } from 'node:path';
 
 /** Ошибка системной проверки с HTTP-статусом ответа маршрута. */
@@ -58,7 +60,15 @@ export function summarizeStandards(payload) {
     const code = safeField(item.code, 120);
     if (!code) continue;
     const status = statusOfItem(item);
+    const pages = [];
     const page = safePage(item.page);
+    if (page !== null) pages.push(page);
+    if (Array.isArray(item.pages)) {
+      for (const value of item.pages) {
+        const parsed = safePage(value);
+        if (parsed !== null) pages.push(parsed);
+      }
+    }
     let entry = byCode.get(code);
     if (!entry) {
       entry = {
@@ -78,7 +88,7 @@ export function summarizeStandards(payload) {
       if (!entry.replacement_final) entry.replacement_final = safeField(item.replacement_final);
       if (!entry.replacement_code) entry.replacement_code = safeField(item.replacement_code);
     }
-    if (page !== null) entry.pages.add(page);
+    for (const value of pages) entry.pages.add(value);
   }
   const standards = [...byCode.values()]
     .map((entry) => ({ ...entry, pages: [...entry.pages].sort((a, b) => a - b).slice(0, 100) }))
@@ -97,16 +107,122 @@ export function safeFileName(name) {
     && name === name.trim() && basename(name) === name && !/[\\/:*?"<>|\u0000-\u001f]/.test(name);
 }
 
-const localPathOf = (dir, file) => {
-  if (!safeFileName(file)) return '';
+const localInfoOf = (dir, file) => {
+  if (!safeFileName(file)) return { path: '', size: 0 };
   const path = resolve(dir, file);
-  if (path !== dir && !path.startsWith(`${dir}${sep}`)) return '';
+  if (path !== dir && !path.startsWith(`${dir}${sep}`)) return { path: '', size: 0 };
   try {
-    return existsSync(path) ? path : '';
+    const info = statSync(path);
+    return info.isFile() ? { path, size: info.size } : { path: '', size: 0 };
   } catch {
-    return '';
+    return { path: '', size: 0 };
   }
 };
+
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Нормализует код нормы из ответа сервиса: пробелы вокруг дефиса и повторные пробелы убираются. */
+const normalizeStandardCode = (value) => String(value ?? '')
+  .replace(/[\u00a0\u2007\u202f]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .replace(/\s*-\s*/g, '-')
+  .trim()
+  .slice(0, 120);
+
+// Регулярное выражение для поиска кода нормы в тексте: пробелы/переносы между частями кода,
+// пробелы вокруг дефиса и необязательный год допускаются.
+const codeSearchPattern = (code) => {
+  const parts = normalizeStandardCode(code).split(' ').filter(Boolean);
+  const body = parts.map((part) => escapeRegex(part).replace(/-/g, '\\s*-\\s*')).join('\\s+');
+  return body ? new RegExp(body, 'giu') : null;
+};
+
+/**
+ * Разбирает Markdown-ответ текстовой проверки сервиса стандартов и сопоставляет коды со страницами
+ * исходного текста (страницы разделяются символом перевода страницы \f).
+ * @param {string} markdown Ответ /v1/chat/completions модели pdf-standards-parser.
+ * @param {string} [text] Исходный текст документа для подсчёта страниц и упоминаний.
+ * @returns {{total_standards: number, standards: object[]}} Нормы с полями ответа /process и страницами.
+ */
+export function parseStandardsTextResult(markdown, text = '') {
+  const lines = String(markdown ?? '').split(/\r?\n/);
+  let section = '';
+  let checked = 0;
+  const byCode = new Map();
+  const rank = { not_found: 0, active: 1, inactive: 2 };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const checkedMatch = /Проверено стандартов:\s*\*{0,2}\s*(\d+)/i.exec(trimmed);
+    if (checkedMatch) {
+      checked = Math.max(checked, Number(checkedMatch[1]) || 0);
+      continue;
+    }
+    if (!trimmed.startsWith('-')) {
+      if (/❌|недействующие|неактуальн/i.test(trimmed)) section = 'inactive';
+      else if (/❓|не найдены/i.test(trimmed)) section = 'not_found';
+      else if (/✅|действующие/i.test(trimmed)) section = 'active';
+      continue;
+    }
+    if (!section) continue;
+    const codeMatch = /`([^`]+)`/.exec(trimmed);
+    if (!codeMatch) continue;
+    const code = normalizeStandardCode(codeMatch[1]);
+    if (!code) continue;
+    const nameMatch = /«(.*)»\s+—\s+/.exec(trimmed);
+    const name = nameMatch ? safeField(nameMatch[1]) : '';
+    let replacementFinal = '';
+    let replacementCode = '';
+    if (section === 'inactive') {
+      const repl = /замен[её]н на\s+`([^`]+)`(?:\s*\(через\s+`([^`]+)`\))?/i.exec(trimmed);
+      if (repl) {
+        replacementFinal = normalizeStandardCode(repl[1]);
+        replacementCode = normalizeStandardCode(repl[2] ?? repl[1]);
+      }
+    }
+    const existing = byCode.get(code);
+    if (!existing) {
+      byCode.set(code, {
+        code,
+        name,
+        status: section,
+        is_active: section === 'active',
+        replacement_code: replacementCode,
+        replacement_final: replacementFinal,
+        pages: [],
+      });
+    } else {
+      if (rank[section] > rank[existing.status]) {
+        existing.status = section;
+        existing.is_active = section === 'active';
+      }
+      if (!existing.name && name) existing.name = name;
+      if (!existing.replacement_final && replacementFinal) {
+        existing.replacement_final = replacementFinal;
+        existing.replacement_code = replacementCode;
+      }
+    }
+  }
+  const standards = [...byCode.values()];
+  const pages = String(text ?? '').split('\f');
+  let mentions = 0;
+  for (const item of standards) {
+    const pattern = codeSearchPattern(item.code);
+    if (!pattern) continue;
+    const found = new Set();
+    let count = 0;
+    for (let index = 0; index < pages.length; index += 1) {
+      pattern.lastIndex = 0;
+      const matches = pages[index].match(pattern);
+      if (matches && matches.length) {
+        count += matches.length;
+        found.add(index + 1);
+      }
+    }
+    item.pages = [...found].sort((a, b) => a - b).slice(0, 100);
+    mentions += count;
+  }
+  return { total_standards: mentions || checked || standards.length, standards };
+}
 
 /**
  * Создаёт сервис системной проверки актуальности норм: список загруженных PDF дома/ТЗ,
@@ -123,6 +239,7 @@ const localPathOf = (dir, file) => {
  * @param {number} [options.timeoutMs] Срок ожидания результата одной проверки.
  * @param {number} [options.requestTimeoutMs] Предел ожидания ответа /process и /result.
  * @param {number} [options.uploadsTtlMs] Сколько миллисекунд кэшировать дерево /api/uploads.
+ * @param {number} [options.maxUploadBytes] Предел размера PDF для /process; крупнее — проверка по тексту.
  * @param {typeof fetch} [options.fetchImpl] Функция fetch (подменяется в тестах).
  * @returns {object} Сервис с методами состояния, запуска и обработки заданий.
  */
@@ -138,6 +255,7 @@ export function createStandardsChecks({
   timeoutMs = 15 * 60_000,
   requestTimeoutMs = 120_000,
   uploadsTtlMs = 5_000,
+  maxUploadBytes = 100 * 1024 * 1024,
   fetchImpl = fetch,
 }) {
   const backend = new URL(backendUrl);
@@ -179,7 +297,9 @@ export function createStandardsChecks({
     return tree;
   }
 
-  const makeDoc = ({ key: docKey, group, kind, file, version, versionLabel, documentId, pages, sheets, date, uploadedAt, sourcePath }) => ({
+  const sidecarTextName = (file) => `${file.replace(/\.pdf$/i, '')}.txt`;
+
+  const makeDoc = ({ key: docKey, group, kind, file, version, versionLabel, documentId, pages, sheets, date, uploadedAt, sourcePath, sourceSize, textPath }) => ({
     key: docKey,
     group,
     kind,
@@ -193,6 +313,8 @@ export function createStandardsChecks({
     uploadedAt: uploadedAt ?? '',
     available: Boolean(sourcePath),
     sourcePath: sourcePath ?? '',
+    sourceSize: sourceSize ?? 0,
+    textPath: textPath ?? '',
   });
 
   async function resolveDocuments(quarter, house) {
@@ -212,11 +334,16 @@ export function createStandardsChecks({
       if (!/\.pdf$/i.test(file)) continue;
       const ver = String(version?.version ?? `v${version?.n ?? 1}`);
       const id = String(version?.documentId ?? '');
+      const source = localInfoOf(tzDir, file);
+      let textPath = source.path ? localInfoOf(tzDir, sidecarTextName(file)).path : '';
+      if (!textPath && source.path && (version?.n === 5 || /Ревизия\s+5\b/i.test(file))) {
+        textPath = localInfoOf(tzDir, 'tz_full_text.txt').path;
+      }
       pushDoc(makeDoc({
         key: `ТЗ|${id || file}|${ver}`, group: 'ТЗ', kind: 'tz', file, version: ver,
         versionLabel: version?.n ? `ревизия ${version.n}` : ver, documentId: id,
         pages: version?.pages ?? null, date: version?.date ?? '', uploadedAt: version?.uploadedAt ?? '',
-        sourcePath: localPathOf(tzDir, file),
+        sourcePath: source.path, sourceSize: source.size, textPath,
       }));
     }
     for (const section of Array.isArray(houseNode.sections) ? houseNode.sections : []) {
@@ -226,11 +353,13 @@ export function createStandardsChecks({
         if (!/\.pdf$/i.test(file)) continue;
         const ver = String(fileInfo?.version ?? fileInfo?.label ?? 'v1');
         const id = String(fileInfo?.documentId ?? '');
+        const source = localInfoOf(drawingsDir, file);
+        const textPath = source.path ? localInfoOf(drawingsDir, sidecarTextName(file)).path : '';
         pushDoc(makeDoc({
           key: `${code}|${id || file}|${ver}`, group: code, kind: 'house', file, version: ver,
           versionLabel: String(fileInfo?.label ?? fileInfo?.version ?? 'v1'), documentId: id,
           sheets: fileInfo?.sheets ?? null, date: fileInfo?.date ?? '', uploadedAt: fileInfo?.uploadedAt ?? '',
-          sourcePath: localPathOf(drawingsDir, file),
+          sourcePath: source.path, sourceSize: source.size, textPath,
         }));
       }
     }
@@ -338,10 +467,61 @@ export function createStandardsChecks({
     pumpJobs();
   }
 
+  // Текстовая проверка для PDF, которые не проходят в /process по размеру (Cloudflare 413):
+  // локальный текст документа отправляется в /v1/chat/completions, ответ Markdown разбирается
+  // в ту же структуру норм, что и у /result, со страницами по исходному тексту.
+  async function startTextJob(job) {
+    job.phase = 'running';
+    let text;
+    try {
+      text = readFileSync(job.textPath, 'utf8');
+    } catch (error) {
+      finishJob(job, 'failed', { error: `текст документа не прочитан: ${error.message}` });
+      return;
+    }
+    let response;
+    try {
+      response = await fetchImpl(new URL('/v1/chat/completions', service), {
+        method: 'POST',
+        headers: authHeaders({ 'content-type': 'application/json' }),
+        body: JSON.stringify({
+          model: 'pdf-standards-parser',
+          messages: [{
+            role: 'user',
+            content: `Проверь актуальность всех стандартов, упомянутых в тексте ниже. Сгруппируй ответ: НЕактуальные (с заменой), Не найдены в базе, Действующие.\n\nТекст:\n${text}`,
+          }],
+          stream: false,
+          temperature: 0,
+        }),
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      });
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      finishJob(job, 'failed', { error: `сервис стандартов ${service.origin} не отвечает: ${cause}` });
+      return;
+    }
+    if (!response.ok) {
+      finishJob(job, 'failed', { error: await serviceErrorText(response) });
+      return;
+    }
+    const payload = await response.json().catch(() => null);
+    const content = typeof payload?.choices?.[0]?.message?.content === 'string' ? payload.choices[0].message.content : '';
+    if (!content.trim()) {
+      finishJob(job, 'failed', { error: `сервис стандартов ${service.origin} не вернул результат текстовой проверки` });
+      return;
+    }
+    const parsed = parseStandardsTextResult(content, text);
+    finishJob(job, 'done', { payload: parsed });
+  }
+
   async function startJob(job) {
     job.phase = 'sent';
     job.startedAt = Date.now();
     active.add(job.id);
+    if (job.sourceSize > maxUploadBytes && job.textPath) {
+      await startTextJob(job);
+      return;
+    }
     let blob;
     try {
       blob = await openAsBlob(job.sourcePath, { type: 'application/pdf' });
@@ -363,6 +543,10 @@ export function createStandardsChecks({
       return;
     }
     if (!response.ok) {
+      if (response.status === 413 && job.textPath) {
+        await startTextJob(job);
+        return;
+      }
       finishJob(job, 'failed', { error: await serviceErrorText(response) });
       return;
     }
@@ -435,7 +619,7 @@ export function createStandardsChecks({
       .map(publicResult);
     return {
       quarter, house,
-      documents: docs.map(({ sourcePath, ...doc }) => doc),
+      documents: docs.map(({ sourcePath, sourceSize, textPath, ...doc }) => doc),
       jobs: activeJobs,
       results,
     };
@@ -466,7 +650,8 @@ export function createStandardsChecks({
       const job = {
         id: `std-${jobSeq += 1}`, quarter, house, key: doc.key, group: doc.group, file: doc.file,
         version: doc.version, versionLabel: doc.versionLabel, documentId: doc.documentId,
-        sourcePath: doc.sourcePath, phase: 'queued', taskId: '', error: '',
+        sourcePath: doc.sourcePath, sourceSize: doc.sourceSize, textPath: doc.textPath,
+        phase: 'queued', taskId: '', error: '',
         currentPage: 0, totalPages: 0, found: 0, at: Date.now(), startedAt: 0, doneAt: 0,
       };
       jobs.set(job.id, job);
