@@ -102,7 +102,13 @@ test('страница показывает сводку главы, дерев�
   const { window } = dom;
   const document = window.document;
   assert.equal(window.__demoErrors, undefined, 'скрипт страницы отрабатывает без ошибок');
-  assert.match(document.getElementById('revision-label').textContent, /REV5 ОТ 06\.08\.2026/);
+  assert.equal(document.getElementById('revision-label').textContent, 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ');
+  assert.equal(document.getElementById('revision-label').title, 'Ревизия 5 от 06.08.2026');
+  assert.deepEqual([...document.querySelectorAll('.page-nav a')].map((node) => node.textContent.trim()), ['Проверки', 'Итоги', 'Загрузить']);
+  assert.equal(document.querySelector('.page-nav a[aria-current="page"]').textContent.trim(), 'Проверки');
+  assert.equal(document.querySelector('.topbar .object-pick'), document.querySelector('.object-pick'), 'выбор объекта перенесен в шапку');
+  assert.equal(document.querySelector('.page-head'), null, 'отдельной строки под шапкой нет');
+  assert.equal(document.querySelector('.harness-link'), null);
   assert.equal(document.getElementById('tz-title').textContent, 'ТЗ rev 5 north waterfront');
   assert.equal(document.getElementById('tz-chapter').textContent, 'Глава 1. Архитектурные решения');
   assert.deepEqual([...document.querySelectorAll('#tz-metrics .tz-metric b')].map((node) => node.textContent), ['488', '10', '478']);
@@ -315,4 +321,68 @@ test('снимок выбора в sessionStorage восстанавливает
   assert.equal(dom.window.__demoErrors, undefined);
   assert.deepEqual(cards(document), ['ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
   assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (3)');
+});
+
+test('маркеры документации дома отключаются, запоминаются и блокируют проверку отключенного раздела', async (t) => {
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/materials') {
+        const house = url.searchParams.get('house');
+        return responseOf(200, {
+          materials: house === '3.3'
+            ? { АР: 'v1 (44 л.)' }
+            : { АР: 'выпуск (100 л.)', ОВ: '1 (2 л.), v2 (74 л.)' },
+        });
+      }
+      if (url.pathname === '/api/nw/jobs' && method === 'POST') throw new Error('проверка не должна запускаться при отключенном разделе');
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined);
+  let markers = [...document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.deepEqual(markers.map((node) => node.dataset.domain), ['АР', 'ОВ']);
+  assert.deepEqual(markers.map((node) => node.getAttribute('aria-pressed')), ['true', 'true']);
+  assert.equal(document.getElementById('doc-markers').hidden, false);
+
+  click(window, markers[1]);
+  markers = [...document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.equal(markers[1].getAttribute('aria-pressed'), 'false');
+  assert.equal(markers[1].title, 'Включить документацию раздела ОВ');
+  assert.equal(window.sessionStorage.getItem('tz-experiment-docs:Квартал 7:7.3'), JSON.stringify(['ОВ']));
+
+  click(window, document.querySelector('.check-card[data-record="ТЗ5-0133"] [data-action="show-prompt"]'));
+  document.querySelector('#prompt-dialog [data-action="prompt-preview-toggle"]').click();
+  assert.match(document.getElementById('prompt-preview').textContent, /Документация дома: АР, ОВ \(отключена\)/);
+  assert.match(document.getElementById('prompt-preview').textContent, /Материалы: АР — выпуск \(100 л\.\)/);
+  document.querySelector('#prompt-dialog [data-action="close-prompt"]').click();
+
+  click(window, document.querySelector('#doc-markers .doc-marker[data-domain="АР"]'));
+  click(window, document.querySelector('.check-card[data-record="ТЗ5-0140"] [data-action="show-prompt"]'));
+  document.querySelector('#prompt-dialog [data-action="prompt-preview-toggle"]').click();
+  assert.match(document.getElementById('prompt-preview').textContent, /Материалы: АР — документация раздела отключена для проверки/);
+  document.querySelector('#prompt-dialog [data-action="close-prompt"]').click();
+
+  const quarter = document.getElementById('quarter-select');
+  quarter.value = 'Квартал 3';
+  quarter.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(80);
+  markers = [...document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.deepEqual(markers.map((node) => node.dataset.domain), ['АР']);
+  assert.equal(markers[0].getAttribute('aria-pressed'), 'true', 'у другого дома свои маркеры');
+
+  quarter.value = 'Квартал 7';
+  quarter.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(80);
+  markers = [...document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.deepEqual(markers.map((node) => node.dataset.domain), ['АР', 'ОВ']);
+  assert.deepEqual(markers.map((node) => node.getAttribute('aria-pressed')), ['false', 'false']);
+
+  click(window, document.getElementById('package-run'));
+  await settle(80);
+  assert.match(document.querySelector('.check-card[data-record="ТЗ5-0133"] .req-run-note').textContent, /Документация раздела АР отключена для проверки/);
+  assert.match(document.getElementById('package-status').textContent, /ошибок 4/);
+  assert.equal(window.__demoErrors, undefined);
 });

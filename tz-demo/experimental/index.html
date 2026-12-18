@@ -36,28 +36,21 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* Верхняя панель повторяет шапку демо TZ control 2. */
-.topbar { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+/* Шапка страницы: бренд, заголовок системы, объект и вкладки в одной строке. */
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; text-decoration: none; }
 .brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 13px; letter-spacing: .02em; }
 .brand-name { font-weight: 500; font-size: 17px; }
 .brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
-.brand-product { color: var(--ink-2); font-size: 14px; }
-.harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 6px 14px; border-radius: 999px; color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; }
-.harness-link:hover { color: #fff; background: #1e88e5; }
-.page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.page-nav { display: flex; align-items: center; gap: var(--s2); }
 .page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
 .page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 .page-nav a[aria-current="page"] svg { color: #fff; }
-.page-nav .nav-emblem { width: 34px; padding: 0; justify-content: center; }
-.page-nav .nav-emblem svg { color: var(--accent-strong); }
-.page-nav .nav-emblem[aria-current="page"] svg { color: #fff; }
 
-.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s4) var(--s6) var(--s5); }
-.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
-.eyebrow { flex: 1 1 auto; min-width: 0; max-width: min(1100px, 100%); color: var(--accent-strong); font-size: clamp(16px, 1.4vw, 21px); font-weight: 500; letter-spacing: .015em; line-height: 1.25; text-transform: uppercase; }
-.object-pick { display: flex; align-items: center; gap: var(--s4); }
+.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6); }
+.system-title { flex: 1 1 auto; min-width: 0; max-width: none; color: var(--accent-strong); font-size: clamp(18px, 1.45vw, 27px); font-weight: 500; letter-spacing: .012em; line-height: 1.15; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.object-pick { display: flex; flex: none; align-items: center; gap: var(--s3); padding: 4px 10px; border-radius: 8px; background: var(--bg); }
 .object-field { display: inline-flex; align-items: center; gap: var(--s2); }
 .object-name { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
 .object-field select { min-height: 30px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -73,14 +66,22 @@ a { color: inherit; }
 .split:focus-visible { outline: none; }
 .split:focus-visible::after { box-shadow: 0 0 0 2px var(--accent-tint); }
 body.col-drag { cursor: col-resize; user-select: none; }
-.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 196px); min-height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 112px); min-height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .pane-head { display: flex; flex: none; align-items: center; gap: var(--s2); min-height: 68px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .pane-title { color: var(--accent-strong); font-size: 31px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
 .pane-title-sm { font-size: 19px; letter-spacing: 0; }
 .icon-btn { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--accent-strong); text-decoration: none; cursor: pointer; }
 .icon-btn svg { width: 18px; height: 18px; }
 .icon-btn:hover { border-color: var(--accent); background: var(--accent-tint); }
-.checks-pane > .pane-head { border-bottom: 0; padding-bottom: 10px; }
+.checks-pane > .pane-head { flex-wrap: wrap; border-bottom: 0; padding-bottom: 10px; row-gap: var(--s2); }
+.doc-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.doc-marker { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 7px 2px 10px; border: 1px solid transparent; border-radius: 7px; background: var(--accent-strong); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.doc-marker:hover { border-color: var(--accent); background: var(--accent); }
+.doc-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.doc-marker[aria-pressed="false"] { border-color: var(--line-strong); background: var(--na-bg); color: var(--ink-3); }
+.doc-marker[aria-pressed="false"]:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.doc-marker[aria-pressed="false"] .doc-marker-code { text-decoration: line-through; }
+.doc-marker-x { flex: none; width: 14px; height: 14px; }
 
 /* Сводная карточка ТЗ: обложка, счётчики и статусы активной главы. */
 .tz-card { display: flex; flex: none; align-items: stretch; min-height: 136px; margin: 0 20px 12px; overflow: hidden; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 10px rgba(30, 136, 229, .10); }
@@ -313,16 +314,21 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .tree-scroll { max-height: 46vh; }
   .selected-scroll { max-height: none; overflow: visible; }
 }
-@media (max-width: 900px) {
-  .harness-link { display: none; }
+@media (max-width: 1320px) {
+  .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px var(--s5); row-gap: var(--s2); }
+  .system-title { font-size: clamp(18px, 1.8vw, 23px); }
+  .object-pick { margin-left: auto; }
+  .page-nav { flex-basis: 100%; justify-content: flex-end; }
 }
 @media (max-width: 720px) {
-  .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "brand pick" "title title" "nav nav"; gap: var(--s2) var(--s3); padding: 10px var(--s4); height: auto; }
+  .brand { grid-area: brand; }
   .brand-name { font-size: 15px; }
-  .brand-product, .brand-sep { display: none; }
-  .page { padding: var(--s3) var(--s4) var(--s5); }
-  .eyebrow { font-size: 16px; }
-  .page-head { align-items: flex-start; }
+  .brand-sep { display: none; }
+  .system-title { grid-area: title; font-size: 16px; white-space: normal; overflow: visible; }
+  .object-pick { grid-area: pick; justify-self: end; margin-left: 0; }
+  .page-nav { grid-area: nav; justify-self: end; flex-basis: auto; }
+  .page { padding: var(--s4) var(--s4) var(--s5); }
   .pane-head { padding: 12px 14px; }
   .pane-title { font-size: 25px; }
   .tz-card { margin: 0 14px 10px; }
@@ -353,8 +359,8 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .brand-name { display: none; }
   .page-nav { gap: var(--s1); }
   .page-nav a { padding: 0 10px; }
-  .page-nav a:not(.nav-emblem) svg { display: none; }
-  .object-pick { gap: var(--s2); }
+  .page-nav a svg { display: none; }
+  .object-pick { gap: var(--s2); padding: 4px 8px; }
   .selected-head { flex-wrap: wrap; }
   .selected-actions { margin-left: 0; }
 }
@@ -362,29 +368,27 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></a>
-  <a class="harness-link" href="https://north-waterfront.dev-bim.com/">Harness</a>
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span></a>
+  <p class="system-title" id="revision-label"></p>
+  <div class="object-pick" aria-label="Объект проверки">
+    <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
+    <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
+  </div>
   <nav class="page-nav" aria-label="Разделы демо">
-    <a href="/index.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Структурированное ТЗ</a>
+    <a href="/index.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Проверки</a>
     <a href="/reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a>
-    <a class="nav-emblem" href="/uploads.html" aria-label="Загрузка документов" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
+    <a href="/uploads.html" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg>Загрузить</a>
   </nav>
 </header>
 <main class="page">
   <h1 class="visually-hidden">Проверки ТЗ</h1>
-  <section class="page-head" aria-label="Объект проверки">
-    <p class="eyebrow" id="revision-label"></p>
-    <div class="object-pick">
-      <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
-      <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
-    </div>
-  </section>
   <div class="data-error" id="data-error" hidden role="alert"></div>
   <div class="workspace">
     <section class="pane checks-pane" id="checks-pane" aria-label="Проверки ТЗ">
       <header class="pane-head">
         <h2 class="pane-title">Проверки</h2>
         <a class="icon-btn" href="/uploads.html" title="Загрузка документов" aria-label="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
+        <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden></div>
       </header>
       <article class="tz-card" id="tz-card" aria-live="polite">
         <div class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></div>
@@ -519,6 +523,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     houses: [],
     quarters: [],
     selectedHouse: null,
+    disabledDocs: new Set(),
     loaded: false,
     loading: false,
   };
@@ -565,6 +570,28 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   };
 
   const viewKey = () => `tz-experiment-view:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
+  const docsKey = () => `tz-experiment-docs:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
+  const readDisabledDocs = () => {
+    state.disabledDocs = new Set();
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(docsKey()) ?? '[]');
+      if (Array.isArray(parsed)) for (const item of parsed) if (typeof item === 'string') state.disabledDocs.add(item);
+    } catch (error) {
+      // Сессионное хранилище недоступно или снимок испорчен — все маркеры документации включены.
+      void error;
+    }
+  };
+  const saveDisabledDocs = () => {
+    try {
+      sessionStorage.setItem(docsKey(), JSON.stringify([...state.disabledDocs]));
+    } catch (error) {
+      // Приватный режим: отключенные маркеры живут только до перезагрузки.
+      void error;
+    }
+  };
+  const materialsMap = () => (liveMaterials && typeof liveMaterials === 'object' ? liveMaterials : state.selectedHouse?.materials ?? {});
+  const loadedDocs = () => Object.keys(materialsMap());
+  const isDocDisabled = (domain) => loadedDocs().includes(domain) && state.disabledDocs.has(domain);
   const rebuildQuarters = () => {
     state.quarters = [];
     for (const house of state.houses) {
@@ -662,6 +689,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const same = state.selectedHouse && state.selectedHouse.quarter === house.quarter && state.selectedHouse.house === house.house;
     if (same && !initial) return;
     state.selectedHouse = house;
+    liveMaterials = null;
+    readDisabledDocs();
     const url = new URL(location.href);
     url.searchParams.set('quarter', house.quarter);
     url.searchParams.set('house', house.house);
@@ -775,6 +804,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         const house = chooseInitialHouse();
         if (!house) throw new Error('в данных демо нет ни одного дома');
         state.selectedHouse = house;
+        readDisabledDocs();
         const url = new URL(location.href);
         url.searchParams.set('quarter', house.quarter);
         url.searchParams.set('house', house.house);
@@ -796,7 +826,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       saveStoredView();
     } catch (error) {
       if (initial || !state.loaded) {
-        $('#revision-label').textContent = 'Система контроля проектной документации согласно ТЗ';
+        $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
         showDataError(error instanceof TypeError ? 'Живой сервер демо не отвечает — проверьте, что он запущен на 127.0.0.1:8766.' : error.message);
       }
     } finally {
@@ -877,7 +907,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function renderRevision() {
     const revision = state.data?.revision;
     if (!revision) return;
-    $('#revision-label').textContent = `СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ СОГЛАСНО ТЗ (REV${revision.n} ОТ ${revision.date})`;
+    $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
+    $('#revision-label').title = `Ревизия ${revision.n} от ${revision.date}`;
     $('#tz-cover-num').textContent = pad2(revision.n);
     $('#tz-title').textContent = `ТЗ rev ${revision.n} north waterfront`;
   }
@@ -1080,9 +1111,24 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     list.scrollTop = scroll;
   }
 
+  function renderDocMarkers() {
+    const box = $('#doc-markers');
+    if (!box) return;
+    const docs = loadedDocs();
+    box.hidden = !docs.length;
+    const closeIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l6 6M9 3L3 9"/></svg>';
+    const openIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 2.5v7M2.5 6h7"/></svg>';
+    box.innerHTML = docs.map((domain) => {
+      const enabled = !state.disabledDocs.has(domain);
+      const hint = enabled ? `Отключить документацию раздела ${domain}` : `Включить документацию раздела ${domain}`;
+      return `<button type="button" class="doc-marker" data-domain="${esc(domain)}" aria-pressed="${enabled}" title="${esc(hint)}" aria-label="${esc(hint)}"><span class="doc-marker-code">${esc(domain)}</span>${enabled ? closeIcon : openIcon}</button>`;
+    }).join('');
+  }
+
   function renderAll() {
     renderRevision();
     renderTzCard();
+    renderDocMarkers();
     renderTree();
     renderSelected();
     syncPackageBar();
@@ -1414,24 +1460,39 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const taskOf = (id) => tasksState.data?.tasks[id] ?? null;
   const savedTaskText = (id) => taskOf(id)?.text ?? '';
   async function refreshMaterials() {
-    if (!state.selectedHouse) return;
+    const house = state.selectedHouse;
+    if (!house) {
+      liveMaterials = null;
+      renderDocMarkers();
+      return;
+    }
     try {
-      const response = await fetch(`/api/uploads/materials?quarter=${encodeURIComponent(state.selectedHouse.quarter)}&house=${encodeURIComponent(state.selectedHouse.house)}`, { cache: 'no-store' });
+      const response = await fetch(`/api/uploads/materials?quarter=${encodeURIComponent(house.quarter)}&house=${encodeURIComponent(house.house)}`, { cache: 'no-store' });
       const body = await readJson(response);
+      if (state.selectedHouse !== house) return;
       liveMaterials = response.ok && body?.materials && typeof body.materials === 'object' ? body.materials : null;
     } catch (error) {
-      liveMaterials = null;
+      if (state.selectedHouse === house) liveMaterials = null;
       void error;
     }
+    if (state.selectedHouse !== house) return;
+    renderDocMarkers();
     if ($('#prompt-dialog').open) updatePromptState();
   }
   function promptOf(record, taskText = '') {
     if (!record || !taskText.trim()) return '';
     const chapter = chapterOfRecord(record);
-    const materials = liveMaterials?.[record.domain] ?? state.selectedHouse?.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    const docs = loadedDocs();
+    const docSet = docs.length
+      ? docs.map((domain) => (state.disabledDocs.has(domain) ? `${domain} (отключена)` : domain)).join(', ')
+      : 'документы дома не загружены';
+    const materials = isDocDisabled(record.domain)
+      ? 'документация раздела отключена для проверки'
+      : materialsMap()[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
     return [
       `Задача: ${record.id} · ${record.short}`,
       `Объект: ${state.selectedHouse?.quarter ?? '?'}, дом ${state.selectedHouse?.house ?? '?'}`,
+      `Документация дома: ${docSet}`,
       `Требование ТЗ (${chapter?.part.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`,
       `Правило: ${record.rule}`,
       `Материалы: ${record.domain} — ${materials}`,
@@ -1503,6 +1564,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (settingsState.status === 'error') return `Настройка агента недоступна: ${settingsState.message}`;
     if (!settingsState.agentId) return 'Агент проверки не выбран';
     if (!state.selectedHouse?.quarter || !state.selectedHouse?.house) return 'Страница не привязана к кварталу и дому';
+    if (isDocDisabled(record.domain)) return `Документация раздела ${record.domain} отключена для проверки — включите маркер ${record.domain}`;
     return '';
   }
   function reportRow(record, message, tone = '') {
@@ -2035,6 +2097,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   $('#package-run').addEventListener('click', () => { void startPackage(); });
   $('#package-stop').addEventListener('click', () => { void stopPackage(); });
   $('#clear-list').addEventListener('click', clearSelection);
+  $('#doc-markers').addEventListener('click', (event) => {
+    const marker = event.target.closest('.doc-marker');
+    if (!marker) return;
+    const domain = marker.dataset.domain;
+    if (!domain || !loadedDocs().includes(domain)) return;
+    if (state.disabledDocs.has(domain)) state.disabledDocs.delete(domain);
+    else state.disabledDocs.add(domain);
+    saveDisabledDocs();
+    renderDocMarkers();
+    if ($('#prompt-dialog').open) updatePromptState();
+  });
   $('#quarter-select').addEventListener('change', (event) => {
     const quarter = state.quarters.find((item) => item.quarter === event.target.value);
     if (quarter?.houses[0]) selectHouse(quarter.houses[0]);
@@ -2059,7 +2132,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   initSplit();
   renderTree();
-  $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ СОГЛАСНО ТЗ';
+  $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
   $('#tree').innerHTML = '<p class="sel-group-note">Загружаю проверки…</p>';
   $('#selected-summary').innerHTML = '<div class="summary-line">Загрузка выбранных проверок…</div>';
   void loadTasks();
