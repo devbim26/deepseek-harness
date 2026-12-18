@@ -91,7 +91,8 @@ restartTunnel();
 
 let firstRun = true;
 for (;;) {
-  const code = await runServerOnce(firstRun);
+  // Hidden watchdog restarts set TZ_DEMO_NO_BROWSER so a reboot does not pop a browser window.
+  const code = await runServerOnce(firstRun && process.env.TZ_DEMO_NO_BROWSER !== '1');
   firstRun = false;
   if (!existsSync(RESTART_FLAG)) {
     if (code !== 0) console.log(`Сервер завершился с кодом ${code} — причина выше; частая — порт занят демо в другом окне.`);
