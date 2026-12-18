@@ -1,0 +1,131 @@
+// Сервер экспериментального интерфейса: извлечение DATA из живой страницы, отдача страниц,
+// прокси API и PDF на живое демо без передачи Origin/Cookie и понятные отказы при недоступном демо.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, request as httpRequest } from 'node:http';
+import { createExperimentServer, extractStructuredData } from '../serve.mjs';
+
+const DATA = {
+  revision: { n: 5, name: 'ТЗ по жилым домам', date: '06.08.2026' },
+  defaultPart: 'R3-1',
+  houses: [{ quarter: 'Квартал 7', short: '7', house: '7.3', materials: {} }],
+  chapters: [{ part: { id: 'R3-1' }, outline: { key: 'R3-1', num: 'Глава 1', title: 'Архитектурные решения', children: [] }, records: [], counts: {}, stats: {} }],
+};
+const PAGE = `<!DOCTYPE html><html><head><meta name="page-built-at" content="2026-12-17T16:44:02.671Z"></head><body><script>const DATA = ${JSON.stringify(DATA)};\n(() => {})();</script></body></html>`;
+
+const listen = (server) => new Promise((resolvePromise) => server.listen(0, '127.0.0.1', () => resolvePromise(`http://127.0.0.1:${server.address().port}`)));
+
+// Запрос с произвольными заголовками: fetch не даёт выставить Origin так же предсказуемо, как http.request.
+function rawRequest(url, { method = 'GET', headers = {}, body } = {}) {
+  return new Promise((resolvePromise, reject) => {
+    const target = new URL(url);
+    const req = httpRequest({ hostname: target.hostname, port: target.port, path: `${target.pathname}${target.search}`, method, headers }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolvePromise({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+test('extractStructuredData: строки с фигурными скобками и экранированием не ломают разбор', () => {
+  const html = `<script>const DATA = ${JSON.stringify({ ...DATA, note: 'строка }; и {скобка}' })};\n(() => {})();</script>`;
+  const parsed = extractStructuredData(html);
+  assert.equal(parsed.revision.n, 5);
+  assert.equal(parsed.note, 'строка }; и {скобка}');
+});
+
+test('extractStructuredData: страница без DATA и битый JSON — ошибки с причиной', () => {
+  assert.throws(() => extractStructuredData('<html></html>'), /нет встроенного объекта DATA/);
+  assert.throws(() => extractStructuredData('<script>const DATA = {"chapters": [};</script>'), /не закрывается|не разбирается/);
+  assert.throws(() => extractStructuredData('<script>const DATA = {"revision":5};</script>'), /нет массива chapters/);
+});
+
+test('сервер: страницы эксперимента, данные живой страницы, прокси API и PDF', async (t) => {
+  const backendSeen = [];
+  const backend = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      backendSeen.push({ method: req.method, url: req.url, headers: req.headers, body });
+      if (req.url === '/') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+      } else if (req.url === '/api/echo') {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ method: req.method, url: req.url, body, headers: req.headers }));
+      } else if (req.url === '/runs/test.pdf') {
+        res.writeHead(200, { 'content-type': 'application/pdf' }).end(Buffer.from('%PDF-1.4 test'));
+      } else {
+        res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет маршрута"}');
+      }
+    });
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => new Promise((resolvePromise) => backend.close(resolvePromise)));
+
+  const server = createExperimentServer({ backend: backendUrl, dataTtlMs: 0 });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const index = await fetch(`${base}/`);
+  assert.equal(index.status, 200);
+  const indexHtml = await index.text();
+  assert.match(indexHtml, /data-zcode-design/);
+  assert.match(indexHtml, /Проверки/);
+  assert.equal((await fetch(`${base}/reports.html`)).status, 200);
+  assert.equal((await fetch(`${base}/uploads.html`)).status, 200);
+  assert.equal((await fetch(`${base}/serve.mjs`)).status, 404, 'исходники сервера не раздаются');
+
+  const dataAnswer = await fetch(`${base}/api/experiment-data`);
+  assert.equal(dataAnswer.status, 200);
+  const dataBody = await dataAnswer.json();
+  assert.equal(dataBody.data.revision.n, 5);
+  assert.equal(dataBody.builtAt, Date.parse('2026-12-17T16:44:02.671Z'));
+  assert.equal(dataBody.backend, backendUrl);
+
+  // Прокси: POST с телом доходит до живого демо, но Origin и Cookie не передаются — петля 8766
+  // принимает запрос как локальный, а не как межсайтовый.
+  const proxied = await rawRequest(`${base}/api/echo`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie: 'tz_demo_session=secret', 'x-forwarded-for': '1.2.3.4' },
+    body: JSON.stringify({ recordId: 'ТЗ5-0133' }),
+  });
+  assert.equal(proxied.status, 200);
+  const echoed = JSON.parse(proxied.body.toString('utf8'));
+  assert.equal(echoed.method, 'POST');
+  assert.equal(echoed.url, '/api/echo');
+  assert.equal(echoed.body, '{"recordId":"ТЗ5-0133"}');
+  assert.equal(echoed.headers.origin, undefined);
+  assert.equal(echoed.headers.cookie, undefined);
+  assert.equal(echoed.headers.host, new URL(backendUrl).host);
+
+  const pdf = await fetch(`${base}/runs/test.pdf`);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).toString('latin1'), '%PDF-1.4 test');
+
+  assert.equal((await fetch(`${base}/api/experiment-data`, { method: 'POST' })).status, 405);
+  assert.equal((await fetch(`${base}/runs/test.pdf`, { method: 'POST' })).status, 405);
+  assert.ok(backendSeen.some((entry) => entry.url === '/' && entry.method === 'GET'), 'данные страницы читаются с живого демо');
+});
+
+test('сервер: недоступное живое демо отвечает понятным 502 на данные и прокси', async (t) => {
+  const dead = createServer();
+  const deadUrl = await listen(dead);
+  await new Promise((resolvePromise) => dead.close(resolvePromise));
+  const server = createExperimentServer({ backend: deadUrl });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const dataAnswer = await fetch(`${base}/api/experiment-data`);
+  assert.equal(dataAnswer.status, 502);
+  const dataBody = await dataAnswer.json();
+  assert.match(dataBody.error, /не отвечает/);
+
+  const proxied = await fetch(`${base}/api/agent-tasks`);
+  assert.equal(proxied.status, 502);
+  const proxiedBody = await proxied.json();
+  assert.match(proxiedBody.error, /не отвечает/);
+});

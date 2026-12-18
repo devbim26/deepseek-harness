@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="ru" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NW · Проверки ТЗ</title>
+<style>
+:root {
+  --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
+  --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc;
+  --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c;
+  --manual-bg: #fbf0da; --manual-ink: #8a5714;
+  --pass-bg: #e3f3ea; --pass-ink: #146c45;
+  --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
+  --na-bg: #eceff3; --na-ink: #4d5c70;
+  --warn: #e07b39; --warn-strong: #c2611d;
+  --mark: #ffe066;
+  --c-a-bg: #e6f2fd; --c-a-ink: #1565c0; --c-b-bg: #e2f5ee; --c-b-ink: #13835f;
+  --c-c-bg: #eceff3; --c-c-ink: #56657a; --c-d-bg: #fbf0da; --c-d-ink: #a5691a;
+  --c-e-bg: #e9ecf0; --c-e-ink: #44536a;
+  --radius: 10px; --radius-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, blockquote { margin: 0; }
+h1, h2, h3, h4 { font-weight: 500; }
+button, input, select, textarea { font: inherit; }
+button { color: inherit; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Верхняя панель повторяет шапку демо TZ control 2. */
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; text-decoration: none; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 13px; letter-spacing: .02em; }
+.brand-name { font-weight: 500; font-size: 17px; }
+.brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
+.brand-product { color: var(--ink-2); font-size: 14px; }
+.harness-link { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 6px 14px; border-radius: 999px; color: #1e88e5; font-size: 14px; font-weight: 600; text-decoration: none; }
+.harness-link:hover { color: #fff; background: #1e88e5; }
+.page-nav { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.page-nav a[aria-current="page"] svg { color: #fff; }
+.page-nav .nav-emblem { width: 34px; padding: 0; justify-content: center; }
+.page-nav .nav-emblem svg { color: var(--accent-strong); }
+.page-nav .nav-emblem[aria-current="page"] svg { color: #fff; }
+
+.page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s4) var(--s6) var(--s5); }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
+.eyebrow { flex: 1 1 auto; min-width: 0; max-width: min(1100px, 100%); color: var(--accent-strong); font-size: clamp(16px, 1.4vw, 21px); font-weight: 500; letter-spacing: .015em; line-height: 1.25; text-transform: uppercase; }
+.object-pick { display: flex; align-items: center; gap: var(--s4); }
+.object-field { display: inline-flex; align-items: center; gap: var(--s2); }
+.object-name { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
+.object-field select { min-height: 30px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.object-field select:hover { border-color: var(--accent); }
+
+/* Две панели экспериментальной страницы: слева проверки ТЗ, справа выбранные. */
+.workspace { display: grid; grid-template-columns: minmax(0, var(--left-w, 54%)) 24px minmax(0, 1fr); gap: 0; align-items: stretch; }
+.split { position: relative; display: grid; align-self: stretch; place-items: center; width: 24px; padding: 0; border: 0; background: none; color: var(--ink-3); cursor: col-resize; touch-action: none; }
+.split::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; border-radius: 2px; background: var(--line-strong); transform: translateX(-50%); transition: background .15s ease, width .15s ease; }
+.split::after { content: ''; position: relative; width: 6px; height: 46px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s ease, background .15s ease; }
+.split:hover::before, .split:focus-visible::before, .split.is-dragging::before { width: 3px; background: var(--accent); }
+.split:hover::after, .split:focus-visible::after, .split.is-dragging::after { border-color: var(--accent); background: var(--accent-tint); }
+.split:focus-visible { outline: none; }
+.split:focus-visible::after { box-shadow: 0 0 0 2px var(--accent-tint); }
+body.col-drag { cursor: col-resize; user-select: none; }
+.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 196px); min-height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.pane-head { display: flex; flex: none; align-items: center; gap: var(--s2); min-height: 68px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.pane-title { color: var(--accent-strong); font-size: 31px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.pane-title-sm { font-size: 19px; letter-spacing: 0; }
+.icon-btn { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--accent-strong); text-decoration: none; cursor: pointer; }
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn:hover { border-color: var(--accent); background: var(--accent-tint); }
+.checks-pane > .pane-head { border-bottom: 0; padding-bottom: 10px; }
+
+/* Сводная карточка ТЗ: обложка, счётчики и статусы активной главы. */
+.tz-card { display: flex; flex: none; align-items: stretch; min-height: 136px; margin: 0 20px 12px; overflow: hidden; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 10px rgba(30, 136, 229, .10); }
+.tz-cover { position: relative; display: flex; flex: none; flex-direction: column; justify-content: space-between; width: 104px; padding: 12px; overflow: hidden; background-color: var(--ink); background-image: linear-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .08) 1px, transparent 1px); background-size: 100% 20px, 20px 100%; color: #fff; }
+.tz-cover::after { content: ''; position: absolute; top: 22%; right: -30%; width: 160%; height: 1px; background: var(--accent); opacity: .8; transform: rotate(-36deg); transform-origin: right top; }
+.tz-cover-kicker { position: relative; z-index: 1; color: rgba(255, 255, 255, .62); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.tz-cover-num { position: relative; z-index: 1; font-size: 38px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.04em; line-height: .95; }
+.tz-body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; padding: 11px 16px; }
+.tz-title { font-size: 19px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
+.tz-chapter { color: var(--ink-3); font-size: 11px; line-height: 1.35; }
+.tz-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin-top: 2px; }
+.tz-metric { display: grid; gap: 0; line-height: 1.1; }
+.tz-metric b { font-size: 27px; font-variant-numeric: tabular-nums; font-weight: 500; }
+.tz-metric span { color: var(--ink-3); font-size: 11px; }
+.tz-metric.is-accent b { color: var(--accent-strong); }
+.tz-metric.is-muted b { color: var(--ink-2); }
+.status-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.status-pill b { font-weight: 600; }
+.status-pill.is-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.status-pill.is-partial { background: var(--manual-bg); color: var(--manual-ink); }
+.status-pill.is-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.status-pill.is-nd, .status-pill.is-na { background: var(--na-bg); color: var(--na-ink); }
+.status-pill.is-pending { background: var(--accent-tint); color: var(--accent-strong); }
+.tz-check { display: grid; flex: none; place-items: center; width: 54px; padding-right: 12px; color: var(--accent); }
+.tz-check svg { width: 38px; height: 38px; }
+
+/* Дерево проверок: главы, разделы и настроенные требования. */
+.tree-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 12px 16px; scrollbar-gutter: stable; }
+.tree-node { min-width: 0; }
+.tree-row { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 6px 0 2px; border-radius: 7px; }
+.tree-node[aria-selected="true"] > .tree-row { background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.twisty { display: inline-grid; flex: none; place-items: center; width: 22px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--ink-3); cursor: pointer; }
+.twisty svg { width: 13px; height: 13px; transition: transform .16s ease; }
+.twisty[aria-expanded="true"] svg, .tree-node[aria-expanded="true"] > .tree-row .twisty svg { transform: rotate(90deg); }
+.twisty-spacer { flex: none; width: 22px; }
+.tree-link { flex: 1; min-width: 0; padding: 5px 2px; border: 0; background: transparent; color: var(--ink-2); font-size: 13px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.tree-link:hover { color: var(--ink); }
+.tree-node[aria-selected="true"] > .tree-row .tree-link { color: var(--accent-strong); font-weight: 500; }
+.tree-num { margin-right: 5px; font-weight: 500; }
+.tree-count { flex: none; padding-right: 4px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count-configured { color: var(--accent-strong); font-weight: 500; }
+.tree-group { margin-left: 20px; }
+.tree-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 24px); margin: 5px 0 5px 24px; padding: 8px 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(15, 27, 45, .05); color: var(--ink); font-size: 12.5px; line-height: 1.35; text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.tree-check:hover { border-color: var(--accent); }
+.tree-check[aria-pressed="true"] { border-color: var(--accent); background: #f1f8ff; }
+.tree-check-title { min-width: 0; overflow-wrap: anywhere; }
+.tree-check svg { flex: none; width: 15px; height: 15px; color: var(--accent-strong); transition: transform .16s ease; }
+.tree-check[aria-pressed="true"] svg { transform: rotate(90deg); }
+
+/* Панель «выбрано»: пакет, сводка, карточки проверок и журнал запуска. */
+.selected-actions { display: flex; align-items: center; gap: var(--s2); margin-left: auto; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.btn-sm { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.btn-primary { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.btn-primary:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+.btn-ghost { border-color: transparent; background: transparent; box-shadow: none; color: var(--accent-strong); }
+.btn-ghost:hover { background: var(--accent-tint); color: var(--accent-strong); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:disabled:hover { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+.btn-primary:disabled:hover { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.selected-summary { display: grid; flex: none; gap: 6px; margin: 0 20px 12px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
+.selected-summary b { color: var(--ink); font-weight: 500; }
+.selected-summary .status-pills { margin-top: 0; }
+.summary-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.summary-note { color: var(--ink-3); font-size: 11.5px; }
+.selected-scroll { display: grid; flex: 1 1 auto; align-content: start; gap: 14px; min-height: 0; overflow: auto; padding: 0 20px 14px; scrollbar-gutter: stable; }
+.selected-empty { display: grid; gap: 6px; justify-items: center; padding: 34px 18px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--bg); color: var(--ink-3); font-size: 13px; text-align: center; }
+.selected-empty b { color: var(--ink-2); font-size: 15px; font-weight: 500; }
+.sel-group { display: grid; gap: 8px; min-width: 0; }
+.sel-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.sel-group-title { color: var(--ink-2); font-size: 12.5px; font-weight: 500; line-height: 1.4; }
+.sel-group-count { color: var(--ink-2); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sel-group-note { color: var(--ink-3); font-size: 12px; }
+.check-card { display: grid; gap: 7px; min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s ease, box-shadow .15s ease; }
+.check-card:hover { border-color: var(--line-strong); }
+.check-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.check-main { display: grid; gap: 1px; min-width: 0; }
+.check-id { color: var(--ink-3); font-family: var(--mono); font-size: 10.5px; }
+.check-title { color: var(--ink); font-size: 13.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.check-side-top { display: flex; flex: none; align-items: center; gap: 2px; }
+.check-side-top .verdict { margin-right: 4px; }
+.check-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; }
+.check-text { display: grid; gap: 4px; min-width: 0; }
+.check-fact { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.check-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.check-time { color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check-run { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.req-run-note { max-width: 190px; color: var(--ink-3); font-size: 11px; line-height: 1.35; text-align: right; overflow-wrap: anywhere; }
+.req-run-note:empty { display: none; }
+.req-run-note.is-running { color: var(--accent-strong); }
+.req-run-note.is-ok { color: var(--pass-ink); }
+.req-run-note.is-error { color: var(--fail-ink); }
+.req-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); cursor: pointer; }
+.req-icon svg { width: 14px; height: 14px; }
+.req-icon:hover { background: var(--bg); color: var(--accent-strong); }
+.req-trash:hover { color: var(--warn); }
+.report-link { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--accent-strong); border-radius: 999px; background: transparent; color: var(--accent-strong); font-size: 12px; font-weight: 500; line-height: 1.35; white-space: nowrap; cursor: pointer; }
+.report-link:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
+.verdict { display: inline-flex; align-items: center; flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.verdict-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.verdict-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.verdict-na { background: var(--na-bg); color: var(--na-ink); }
+.verdict-partial { background: var(--manual-bg); color: var(--manual-ink); }
+.verdict-nd { background: var(--na-bg); color: var(--na-ink); }
+.tag { display: inline-flex; align-items: center; width: fit-content; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink-2); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.tag.approval { border-color: transparent; background: var(--manual-bg); color: var(--manual-ink); }
+.req-detail { display: grid; gap: 10px; }
+.req-toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.req-toolbar-end { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.req-toolbar .btn svg { flex: none; width: 14px; height: 14px; }
+.req-answer { display: grid; gap: 10px; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; }
+.req-answer b, .req-answer strong { color: var(--ink); font-weight: 500; }
+.req-answer-label { display: block; margin-bottom: 3px; color: var(--ink-2); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.req-answer-head small { color: var(--ink-3); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.req-answer-job { display: inline-flex; align-items: baseline; gap: 6px; color: var(--ink-3); font-size: 11px; }
+.req-basis { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.req-basis > div { color: var(--ink-2); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.req-original { padding-left: 10px; border-left: 3px solid var(--line-strong); line-height: 1.5; overflow-wrap: anywhere; }
+.req-note { color: var(--ink-2); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.req-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--ink-2); font-size: 11.5px; }
+.class-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.cls-badge { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 500; }
+.cls-a { background: var(--c-a-bg); color: var(--c-a-ink); }
+.cls-b { background: var(--c-b-bg); color: var(--c-b-ink); }
+.cls-c { background: var(--c-c-bg); color: var(--c-c-ink); }
+.cls-d { background: var(--c-d-bg); color: var(--c-d-ink); }
+.cls-e { background: var(--c-e-bg); color: var(--c-e-ink); }
+.req-crops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+.req-crops figure { margin: 0; display: grid; gap: 4px; }
+.req-crops img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.req-crops figcaption { color: var(--ink-2); font-size: 12px; }
+.req-crops figcaption span { display: block; color: var(--ink-3); }
+.selected-foot { display: grid; flex: none; gap: 8px; padding: 10px 20px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+.foot-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.package-status { min-width: 0; margin-right: auto; color: var(--ink-2); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.package-status:empty { display: none; }
+.package-status.is-error { color: var(--fail-ink); }
+.run-log { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-3); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.run-log.is-running { border-color: var(--accent); color: var(--accent-strong); }
+.run-log.is-error { border-color: var(--fail-ink); color: var(--fail-ink); }
+.run-log.is-ok { border-color: var(--pass-ink); color: var(--pass-ink); }
+.data-error { margin-bottom: var(--s3); padding: 14px 16px; border: 1px solid var(--fail-ink); border-radius: var(--radius); background: var(--fail-bg); color: var(--fail-ink); font-size: 13px; }
+.data-error b { display: block; margin-bottom: 4px; font-weight: 500; }
+.data-error .btn { margin-top: 10px; }
+
+/* Разметка ответа агента. */
+code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.md { display: grid; gap: 10px; min-width: 0; }
+.md p { margin: 0; overflow-wrap: anywhere; }
+.md h4, .md h5, .md h6 { margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 500; }
+.md ul, .md ol { display: grid; gap: 3px; margin: 0; padding-left: 20px; }
+.md li::marker { color: var(--ink-3); }
+.md mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.md a { color: var(--accent-strong); }
+.md code { font-size: 12px; }
+.md pre { margin: 0; padding: 10px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md pre code { padding: 0; background: none; }
+.md blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line-strong); }
+.md hr { margin: 0; border: 0; border-top: 1px solid var(--line-strong); }
+.md-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.5; }
+.md th, .md td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.md td:first-child { white-space: nowrap; }
+.md thead th { background: var(--bg); color: var(--ink); font-weight: 500; white-space: nowrap; }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md figure { margin: 0; display: grid; gap: 4px; }
+.md img { display: block; width: 100%; max-height: 360px; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md figcaption { color: var(--ink-3); font-size: 12px; }
+.md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
+.md-file { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 9px 2px 3px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 500; text-decoration: none; vertical-align: middle; }
+.md-file-icon { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 5px; background: var(--fail-bg); color: var(--fail-ink); font-size: 8px; font-weight: 500; letter-spacing: .02em; }
+.md-file-name { min-width: 0; max-width: 180px; overflow: hidden; color: var(--ink-3); font-family: var(--mono); font-size: 10.5px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.md-file svg { flex: none; width: 13px; height: 13px; color: var(--ink-3); }
+
+/* Окна отчёта и задачи агенту. */
+.report-dialog { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
+.report-dialog::backdrop { background: rgba(15, 27, 45, .35); }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.report-head h2 { font-size: 18px; }
+.report-body { max-height: calc(100vh - 160px); padding: var(--s4) var(--s5); overflow: auto; background: var(--surface); }
+.report-body .req-detail { border-top: 0; padding-top: 0; }
+.report-content { display: grid; gap: var(--s3); line-height: 1.55; }
+.report-content h3 { font-size: 16px; }
+.report-content dt { color: var(--ink-3); font-size: 12px; }
+.report-content dd { margin: 0; overflow-wrap: anywhere; }
+.report-content dl { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.prompt-dialog { width: min(900px, calc(100vw - 32px)); }
+.prompt-dialog[open] { display: flex; flex-direction: column; }
+.prompt-body { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
+.prompt-context { display: grid; gap: var(--s2); color: var(--ink-2); font-size: 13px; line-height: 1.55; }
+.prompt-context p { margin: 0; overflow-wrap: anywhere; }
+.prompt-context small, .prompt-field span { display: block; color: var(--ink-3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.prompt-context blockquote { margin: 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--accent); background: var(--surface); color: var(--ink); font-size: 14px; }
+.prompt-field { display: grid; flex: 1 1 auto; grid-template-rows: auto minmax(140px, 1fr); gap: var(--s1); min-height: 140px; }
+.prompt-field textarea { width: 100%; height: 100%; min-height: 0; padding: var(--s3); resize: vertical; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: 13px/1.55 var(--mono); }
+.prompt-field textarea:disabled { color: var(--ink-3); background: var(--bg); }
+.prompt-count { margin: 0; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.prompt-count.is-over { color: var(--fail-ink); font-weight: 500; }
+.prompt-preview { flex: 1 1 auto; min-height: 120px; margin: 0; padding: var(--s3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-preview-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); margin: 0; color: var(--ink-3); font-size: 12px; }
+.prompt-dialog.has-preview .prompt-context { display: none; }
+.prompt-dialog.has-preview .prompt-field { flex: 0 0 auto; grid-template-rows: auto auto; min-height: 0; }
+.prompt-dialog.has-preview .prompt-field textarea { height: 120px; }
+.prompt-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); padding: var(--s3) var(--s5); border-top: 1px solid var(--line); background: var(--surface); }
+.prompt-actions-start, .prompt-actions-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.prompt-actions .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.prompt-status { min-height: 18px; margin: 0; color: var(--ink-3); font-size: 12px; }
+.prompt-status.is-ok { color: var(--pass-ink); }
+.prompt-status.is-error { color: var(--fail-ink); }
+.prompt-status.is-running { color: var(--accent-strong); }
+
+@media (hover: hover) {
+  .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+  .page-nav a:hover svg { color: var(--accent-strong); }
+  .page-nav a[aria-current="page"]:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .page-nav a[aria-current="page"]:hover svg { color: #fff; }
+  .tree-row:hover { background: var(--bg); }
+  .tree-node[aria-selected="true"] > .tree-row:hover { background: var(--accent-tint); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .twisty svg, .tree-check svg { transition: none; }
+}
+@media (max-width: 1180px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .split { display: none; }
+  .pane { height: auto; min-height: 0; }
+  .tree-scroll { max-height: 46vh; }
+  .selected-scroll { max-height: none; overflow: visible; }
+}
+@media (max-width: 900px) {
+  .harness-link { display: none; }
+}
+@media (max-width: 720px) {
+  .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  .brand-name { font-size: 15px; }
+  .brand-product, .brand-sep { display: none; }
+  .page { padding: var(--s3) var(--s4) var(--s5); }
+  .eyebrow { font-size: 16px; }
+  .page-head { align-items: flex-start; }
+  .pane-head { padding: 12px 14px; }
+  .pane-title { font-size: 25px; }
+  .tz-card { margin: 0 14px 10px; }
+  .tz-cover { width: 72px; padding: 10px; }
+  .tz-cover-num { font-size: 28px; }
+  .tz-body { padding: 10px 12px; }
+  .tz-title { font-size: 16px; }
+  .tz-metrics { gap: 4px 16px; }
+  .tz-metric b { font-size: 22px; }
+  .tz-check { display: none; }
+  .tree-scroll { padding: 0 8px 12px; }
+  .selected-summary { margin: 0 14px 10px; }
+  .selected-scroll { padding: 0 14px 12px; }
+  .selected-foot { padding: 10px 14px 12px; }
+  .selected-actions { gap: 4px; }
+  .check-body { grid-template-columns: minmax(0, 1fr); }
+  .check-run { align-items: flex-start; }
+  .req-run-note { max-width: none; text-align: left; }
+  .report-content dl { grid-template-columns: minmax(0, 1fr); gap: 0 var(--s2); }
+  .report-content dd { margin-bottom: var(--s2); }
+  .prompt-body { padding: var(--s3) var(--s4); }
+  .prompt-actions { padding: var(--s3) var(--s4); }
+  .prompt-actions-start, .prompt-actions-end { width: 100%; }
+  .prompt-actions-end .btn, .prompt-actions-start .btn { flex: 1 1 140px; }
+  .md-file-name { display: none; }
+}
+@media (max-width: 520px) {
+  .brand-name { display: none; }
+  .page-nav { gap: var(--s1); }
+  .page-nav a { padding: 0 10px; }
+  .page-nav a:not(.nav-emblem) svg { display: none; }
+  .object-pick { gap: var(--s2); }
+  .selected-head { flex-wrap: wrap; }
+  .selected-actions { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span><span class="brand-product">TZ control</span></a>
+  <a class="harness-link" href="https://north-waterfront.dev-bim.com/">Harness</a>
+  <nav class="page-nav" aria-label="Разделы демо">
+    <a href="/index.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Структурированное ТЗ</a>
+    <a href="/reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a>
+    <a class="nav-emblem" href="/uploads.html" aria-label="Загрузка документов" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
+  </nav>
+</header>
+<main class="page">
+  <h1 class="visually-hidden">Проверки ТЗ</h1>
+  <section class="page-head" aria-label="Объект проверки">
+    <p class="eyebrow" id="revision-label"></p>
+    <div class="object-pick">
+      <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
+      <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
+    </div>
+  </section>
+  <div class="data-error" id="data-error" hidden role="alert"></div>
+  <div class="workspace">
+    <section class="pane checks-pane" id="checks-pane" aria-label="Проверки ТЗ">
+      <header class="pane-head">
+        <h2 class="pane-title">Проверки</h2>
+        <a class="icon-btn" href="/uploads.html" title="Загрузка документов" aria-label="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
+      </header>
+      <article class="tz-card" id="tz-card" aria-live="polite">
+        <div class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></div>
+        <div class="tz-body">
+          <h3 class="tz-title" id="tz-title">Загрузка данных…</h3>
+          <p class="tz-chapter" id="tz-chapter"></p>
+          <div class="tz-metrics" id="tz-metrics"></div>
+          <div class="status-pills" id="tz-pills"></div>
+        </div>
+        <div class="tz-check" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21.5 17 29 31 12"/></svg></div>
+      </article>
+      <div class="tree-scroll">
+        <div id="tree" role="tree" aria-label="Главы и разделы ТЗ" aria-multiselectable="true"></div>
+      </div>
+    </section>
+    <div class="split" id="split-workspace" role="separator" aria-orientation="vertical" aria-label="Ширина левой и правой панели" aria-controls="checks-pane selected-pane" tabindex="0" title="Потяните, чтобы изменить ширину; двойной клик или Home возвращает исходную"></div>
+    <section class="pane selected-pane" id="selected-pane" aria-label="Выбранные проверки">
+      <header class="pane-head selected-head">
+        <h2 class="pane-title pane-title-sm">выбрано</h2>
+        <div class="selected-actions">
+          <button type="button" class="btn btn-sm" id="package-stop" hidden>Остановить</button>
+          <button type="button" class="btn btn-primary" id="package-run" disabled>Запустить весь пакет</button>
+        </div>
+      </header>
+      <div class="selected-summary" id="selected-summary" aria-live="polite"></div>
+      <div class="selected-scroll" id="selected-list"></div>
+      <footer class="selected-foot">
+        <div class="foot-row">
+          <span class="package-status" id="package-status" role="status" aria-live="polite"></span>
+          <button type="button" class="btn btn-sm btn-ghost" id="clear-list">Очистить список проверок</button>
+        </div>
+        <div class="run-log" id="run-log" role="status" aria-live="polite">Ход пакетной проверки появится здесь.</div>
+      </footer>
+    </section>
+  </div>
+</main>
+<dialog class="report-dialog" id="report-dialog" aria-labelledby="report-title">
+  <div class="report-head"><h2 id="report-title">Отчет проверки</h2><button type="button" class="btn btn-sm" data-action="close-report">Закрыть</button></div>
+  <div class="report-body report-content" id="report-body"></div>
+</dialog>
+<dialog class="report-dialog prompt-dialog" id="prompt-dialog" aria-labelledby="prompt-title">
+  <div class="report-head"><h2 id="prompt-title">Задача агенту</h2><button type="button" class="btn btn-sm" data-action="close-prompt">Закрыть</button></div>
+  <div class="prompt-body">
+    <div class="prompt-context" id="prompt-context"></div>
+    <label class="prompt-field"><span>Текст задачи агенту</span><textarea id="prompt-task-text" rows="10" spellcheck="false"></textarea></label>
+    <p class="prompt-count" id="prompt-count"></p>
+    <p class="prompt-preview-note" id="prompt-preview-note" hidden><span>Собранный промпт — только просмотр. Правится текст задачи выше.</span><button type="button" class="btn btn-sm" data-action="prompt-edit">Править текст задачи</button></p>
+    <pre class="prompt-preview" id="prompt-preview" hidden></pre>
+    <p class="prompt-status" id="prompt-status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="prompt-actions">
+    <span class="prompt-actions-start">
+      <button type="button" class="btn btn-sm" data-action="prompt-typical">Типовая</button>
+      <button type="button" class="btn btn-sm" data-action="prompt-preview-toggle" aria-pressed="false">Что уйдёт агенту</button>
+    </span>
+    <span class="prompt-actions-end">
+      <button type="button" class="btn btn-sm" data-action="prompt-revert" id="prompt-revert" hidden>Отменить правки</button>
+      <button type="button" class="btn btn-sm btn-primary" data-action="prompt-save" id="prompt-save">Сохранить</button>
+    </span>
+  </div>
+</dialog>
+<script>
+window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const plural = (n, one, few, many) => {
+    const m10 = n % 10;
+    const m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+  };
+  const fmtCount = (n) => Number(n).toLocaleString('ru-RU');
+  const pad2 = (value) => String(value).padStart(2, '0');
+  const formatStamp = (ms) => {
+    if (!ms) return '—';
+    const date = new Date(ms);
+    return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  };
+  const readJson = async (response) => {
+    try {
+      return await response.json();
+    } catch (error) {
+      // Причина отказа приходит кодом ответа; тело страницы ошибки не разбирается.
+      void error;
+      return null;
+    }
+  };
+  const CLASSES = {
+    A: { name: 'Параметрические' },
+    B: { name: 'Наличие и условия' },
+    C: { name: 'Состав документации' },
+    D: { name: 'Согласования' },
+    E: { name: 'Экспертные' },
+  };
+  const VERDICTS = {
+    pass: { label: 'Соответствует', tone: 'pass' },
+    partial: { label: 'Соответствует частично', tone: 'partial' },
+    fail: { label: 'Не соответствует', tone: 'fail' },
+    na: { label: 'Неприменимо', tone: 'na' },
+    nd: { label: 'Не проверено', tone: 'nd' },
+  };
+  const PENDING = { label: 'Ожидает проверки', tone: 'nd', text: 'Проверка настроена · результат ещё не получен' };
+  const TREE_CHEVRON_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>';
+  const TREE_CHECK_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>';
+  const GEAR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="8" cy="8" r="2"/><path d="M14.7 6.33L14.7 9.67L12.82 9.66L12.58 10.24L13.91 11.55L11.55 13.91L10.24 12.58L9.66 12.82L9.67 14.7L6.33 14.7L6.34 12.82L5.76 12.58L4.45 13.91L2.09 11.55L3.42 10.24L3.18 9.66L1.3 9.67L1.3 6.33L3.18 6.34L3.42 5.76L2.09 4.45L4.45 2.09L5.76 3.42L6.34 3.18L6.33 1.3L9.67 1.3L9.66 3.18L10.24 3.42L11.55 2.09L13.91 4.45L12.58 5.76L12.82 6.34Z"/></svg>';
+  const TRASH_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11"/><path d="M5.5 4V2.5h5V4"/><path d="M4 4v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V4"/><path d="M6.5 7v4.5M9.5 7v4.5"/></svg>';
+  const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
+  const DOWNLOAD_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
+
+  const state = {
+    data: null,
+    builtAt: 0,
+    chapters: [],
+    chapterByPart: new Map(),
+    nodeByKey: new Map(),
+    parentOf: new Map(),
+    nodeOrder: [],
+    recordById: new Map(),
+    recordsOrdered: [],
+    ownConfigured: new Map(),
+    configuredTotal: 0,
+    selectedNodes: new Set(),
+    pickedRecords: new Set(),
+    hiddenRecords: new Set(),
+    openNodes: new Set(),
+    runNotes: new Map(),
+    activeChapterId: '',
+    houses: [],
+    quarters: [],
+    selectedHouse: null,
+    loaded: false,
+    loading: false,
+  };
+
+  /* ---------- Сводка и выбор дома ---------- */
+
+  const resultOf = (record) => {
+    const result = record?.result;
+    if (!result) return null;
+    return !result.house || result.house === state.selectedHouse?.house ? result : null;
+  };
+  const statusOf = (record) => {
+    const result = resultOf(record);
+    return result ? VERDICTS[result.verdict] ?? VERDICTS.nd : PENDING;
+  };
+  const chapterOfRecord = (record) => state.chapters.find((chapter) => chapter.records.includes(record)) ?? null;
+  const statsFor = (chapter) => {
+    const house = chapter.stats?.byHouse?.[state.selectedHouse?.house ?? ''] ?? {};
+    const configured = chapter.stats?.configured ?? 0;
+    const checked = house.checked ?? 0;
+    return {
+      total: chapter.stats?.total ?? chapter.records.length,
+      configured,
+      unchecked: chapter.stats?.unchecked ?? Math.max(0, (chapter.stats?.total ?? chapter.records.length) - configured),
+      checked,
+      pending: Math.max(0, configured - checked),
+      pass: house.pass ?? 0,
+      partial: house.partial ?? 0,
+      fail: house.fail ?? 0,
+      na: house.na ?? 0,
+      nd: house.nd ?? 0,
+    };
+  };
+  const statsPillsHtml = (stats, withPending = true) => {
+    const pills = [
+      { tone: 'pass', label: 'соответствует', value: stats.pass },
+      { tone: 'partial', label: 'частично', value: stats.partial },
+      { tone: 'fail', label: 'не соответствует', value: stats.fail },
+      { tone: 'nd', label: 'нет данных', value: stats.nd },
+    ];
+    if (stats.na) pills.push({ tone: 'na', label: 'неприменимо', value: stats.na });
+    if (withPending && stats.pending) pills.push({ tone: 'pending', label: 'ожидает', value: stats.pending });
+    return `<div class="status-pills">${pills.map((pill) => `<span class="status-pill is-${pill.tone}"><b>${pill.value}</b> ${pill.label}</span>`).join('')}</div>`;
+  };
+
+  const viewKey = () => `tz-experiment-view:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
+  const rebuildQuarters = () => {
+    state.quarters = [];
+    for (const house of state.houses) {
+      const quarter = state.quarters.find((item) => item.quarter === house.quarter);
+      if (quarter) quarter.houses.push(house);
+      else state.quarters.push({ quarter: house.quarter, short: house.short, houses: [house] });
+    }
+  };
+  const renderObjectPick = () => {
+    const quarterSelect = $('#quarter-select');
+    const houseSelect = $('#house-select');
+    if (!quarterSelect || !houseSelect) return;
+    quarterSelect.innerHTML = state.quarters.map((item) => `<option value="${esc(item.quarter)}"${item.quarter === state.selectedHouse?.quarter ? ' selected' : ''}>${esc(item.short)}</option>`).join('');
+    const houses = state.quarters.find((item) => item.quarter === state.selectedHouse?.quarter)?.houses ?? [];
+    houseSelect.innerHTML = houses.map((item) => `<option value="${esc(item.house)}"${item.house === state.selectedHouse?.house ? ' selected' : ''}>${esc(item.house)}</option>`).join('');
+  };
+  const defaultView = () => {
+    const firstChapter = state.chapterByPart.get(state.data?.defaultPart) ?? state.chapters[0];
+    if (!firstChapter) return { selectedNodes: [], pickedRecords: [], hiddenRecords: [], openNodes: [], activeChapterId: '' };
+    const rootKey = firstChapter.outline.key;
+    let sectionKey = '';
+    const findSection = (node) => {
+      if (node.num === '1.1') return node.key;
+      for (const child of node.children) {
+        const found = findSection(child);
+        if (found) return found;
+      }
+      return '';
+    };
+    sectionKey = findSection(firstChapter.outline);
+    if (!sectionKey) sectionKey = firstChapter.outline.children[0]?.key ?? rootKey;
+    return {
+      selectedNodes: [sectionKey],
+      pickedRecords: [],
+      hiddenRecords: [],
+      openNodes: [rootKey, sectionKey],
+      activeChapterId: firstChapter.part.id,
+    };
+  };
+  const readStoredView = () => {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(viewKey()) ?? 'null');
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.selectedNodes)) return null;
+      return {
+        selectedNodes: parsed.selectedNodes.filter((key) => state.nodeByKey.has(key)),
+        pickedRecords: Array.isArray(parsed.pickedRecords)
+          ? parsed.pickedRecords.filter((id) => state.recordById.get(id)?.configured)
+          : [],
+        hiddenRecords: Array.isArray(parsed.hiddenRecords)
+          ? parsed.hiddenRecords.filter((id) => state.recordById.get(id)?.configured)
+          : [],
+        openNodes: Array.isArray(parsed.openNodes) ? parsed.openNodes.filter((key) => state.nodeByKey.has(key)) : [],
+        activeChapterId: typeof parsed.activeChapterId === 'string' && state.chapterByPart.has(parsed.activeChapterId) ? parsed.activeChapterId : '',
+      };
+    } catch (error) {
+      // Сессионное хранилище недоступно или снимок испорчен — открывается вид по умолчанию.
+      void error;
+      return null;
+    }
+  };
+  const saveStoredView = () => {
+    try {
+      sessionStorage.setItem(viewKey(), JSON.stringify({
+        selectedNodes: [...state.selectedNodes],
+        pickedRecords: [...state.pickedRecords],
+        hiddenRecords: [...state.hiddenRecords],
+        openNodes: [...state.openNodes],
+        activeChapterId: state.activeChapterId,
+      }));
+    } catch (error) {
+      // Приватный режим: выбор живёт только до перезагрузки.
+      void error;
+    }
+  };
+  const applyStoredView = (view) => {
+    state.selectedNodes = new Set(view.selectedNodes);
+    state.pickedRecords = new Set(view.pickedRecords);
+    state.hiddenRecords = new Set(view.hiddenRecords);
+    state.openNodes = new Set(view.openNodes);
+    if (!state.openNodes.size) {
+      const chapter = state.chapterByPart.get(state.activeChapterId) ?? state.chapters[0];
+      if (chapter) state.openNodes.add(chapter.outline.key);
+    }
+    state.activeChapterId = view.activeChapterId || state.chapters[0]?.part.id || '';
+  };
+  const syncActiveChapter = (chapterId) => {
+    if (chapterId && state.chapterByPart.has(chapterId) && state.activeChapterId !== chapterId) state.activeChapterId = chapterId;
+  };
+  const openBranch = (key) => {
+    state.openNodes.add(key);
+    for (let parent = state.parentOf.get(key); parent; parent = state.parentOf.get(parent)) state.openNodes.add(parent);
+  };
+  const selectHouse = (house, { initial = false } = {}) => {
+    if (!house) return;
+    const same = state.selectedHouse && state.selectedHouse.quarter === house.quarter && state.selectedHouse.house === house.house;
+    if (same && !initial) return;
+    state.selectedHouse = house;
+    const url = new URL(location.href);
+    url.searchParams.set('quarter', house.quarter);
+    url.searchParams.set('house', house.house);
+    history.replaceState(null, '', url);
+    applyStoredView(readStoredView() ?? defaultView());
+    renderObjectPick();
+    renderAll();
+    saveStoredView();
+    void refreshMaterials();
+  };
+
+  /* ---------- Индексация данных ---------- */
+
+  function indexData() {
+    state.chapters = Array.isArray(state.data?.chapters) ? state.data.chapters : [];
+    state.chapterByPart = new Map(state.chapters.map((chapter) => [chapter.part.id, chapter]));
+    state.nodeByKey = new Map();
+    state.parentOf = new Map();
+    state.nodeOrder = [];
+    state.recordById = new Map();
+    state.recordsOrdered = [];
+    state.ownConfigured = new Map();
+    const walk = (node, chapter, parentKey) => {
+      state.nodeByKey.set(node.key, { node, chapter, parentKey });
+      state.parentOf.set(node.key, parentKey);
+      state.nodeOrder.push({ key: node.key, chapter });
+      for (const child of node.children ?? []) walk(child, chapter, node.key);
+    };
+    for (const chapter of state.chapters) {
+      walk(chapter.outline, chapter, '');
+      for (const record of chapter.records) {
+        state.recordById.set(record.id, record);
+        state.recordsOrdered.push(record);
+        if (!record.configured) continue;
+        const key = `${chapter.part.id}|${record.section}`;
+        if (!state.ownConfigured.has(key)) state.ownConfigured.set(key, []);
+        state.ownConfigured.get(key).push(record);
+      }
+    }
+    state.configuredTotal = state.recordsOrdered.filter((record) => record.configured).length;
+    if (!state.chapters.some((chapter) => chapter.part.id === state.activeChapterId)) {
+      state.activeChapterId = state.chapterByPart.get(state.data?.defaultPart)?.part.id ?? state.chapters[0]?.part.id ?? '';
+    }
+  }
+
+  // Живые кварталы и дома «Чертежей NW» добавляются к встроенным в сборку.
+  function mergeLiveHouses(liveQuarters) {
+    const seen = new Set(state.houses.map((house) => `${house.quarter}|${house.house}`));
+    for (const quarter of Array.isArray(liveQuarters) ? liveQuarters : []) {
+      const name = String(quarter?.name ?? '').trim();
+      const houses = Array.isArray(quarter?.houses) ? quarter.houses.map((item) => String(item ?? '').trim()).filter(Boolean) : [];
+      if (!name || !houses.length) continue;
+      const short = String(quarter.short ?? '').trim() || (/^Квартал\s+(.+)$/i.exec(name)?.[1] ?? name);
+      for (const house of houses) {
+        const key = `${name}|${house}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        state.houses.push({ quarter: name, short, house, materials: {} });
+      }
+    }
+    rebuildQuarters();
+  }
+  async function loadLiveHouses() {
+    try {
+      const response = await fetch('/api/uploads/houses', { cache: 'no-store' });
+      if (!response.ok) return;
+      const body = await readJson(response);
+      if (Array.isArray(body?.quarters)) mergeLiveHouses(body.quarters);
+    } catch (error) {
+      // Сервер демо недоступен — остаётся список домов из сборки.
+      void error;
+    }
+  }
+  const chooseInitialHouse = () => {
+    const wanted = new URLSearchParams(location.search);
+    const byUrl = state.houses.find((house) => house.house === wanted.get('house') && (!wanted.get('quarter') || house.quarter === wanted.get('quarter')));
+    const byQuarter = state.quarters.find((quarter) => quarter.quarter === wanted.get('quarter'))?.houses[0];
+    return byUrl ?? byQuarter ?? state.houses[0] ?? null;
+  };
+
+  /* ---------- Загрузка данных живого демо ---------- */
+
+  const showDataError = (message) => {
+    const box = $('#data-error');
+    box.hidden = false;
+    box.innerHTML = `<b>Данные проверок недоступны</b><span>${esc(message)}</span><br><button type="button" class="btn btn-sm" data-action="retry-data">Повторить загрузку</button>`;
+    $('#tree').innerHTML = '<p class="sel-group-note">Нет данных для отображения.</p>';
+    $('#selected-list').innerHTML = '<div class="selected-empty"><b>Нет связи с живым демо</b><span>После восстановления связи нажмите «Повторить загрузку».</span></div>';
+    $('#tz-title').textContent = 'Нет данных';
+    $('#tz-metrics').innerHTML = '';
+    $('#tz-pills').innerHTML = '';
+    $('#selected-summary').innerHTML = '';
+    $('#package-run').disabled = true;
+  };
+
+  async function loadData({ initial = false } = {}) {
+    if (state.loading) return;
+    state.loading = true;
+    try {
+      const response = await fetch('/api/experiment-data', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !body?.data) throw new Error(body?.error ?? `сервер эксперимента ответил ${response.status}`);
+      state.data = body.data;
+      state.builtAt = Number(body.builtAt) || 0;
+      state.loaded = true;
+      indexData();
+      if (initial) {
+        state.houses = (Array.isArray(state.data.houses) ? state.data.houses : []).map((house) => ({ ...house }));
+        rebuildQuarters();
+        await loadLiveHouses();
+        const house = chooseInitialHouse();
+        if (!house) throw new Error('в данных демо нет ни одного дома');
+        state.selectedHouse = house;
+        const url = new URL(location.href);
+        url.searchParams.set('quarter', house.quarter);
+        url.searchParams.set('house', house.house);
+        history.replaceState(null, '', url);
+        applyStoredView(readStoredView() ?? defaultView());
+        renderObjectPick();
+      } else if (state.selectedHouse) {
+        // Пересборка страниц сохраняет выбор дома и отмеченные проверки: снимок живёт в sessionStorage.
+        applyStoredView(readStoredView() ?? {
+          selectedNodes: [...state.selectedNodes],
+          pickedRecords: [...state.pickedRecords],
+          hiddenRecords: [...state.hiddenRecords],
+          openNodes: [...state.openNodes],
+          activeChapterId: state.activeChapterId,
+        });
+      }
+      $('#data-error').hidden = true;
+      renderAll();
+      saveStoredView();
+    } catch (error) {
+      if (initial || !state.loaded) {
+        $('#revision-label').textContent = 'Система контроля проектной документации согласно ТЗ';
+        showDataError(error instanceof TypeError ? 'Живой сервер демо не отвечает — проверьте, что он запущен на 127.0.0.1:8766.' : error.message);
+      }
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  /* ---------- Выбор проверок ---------- */
+
+  const isNodeIncluded = (key) => {
+    for (let current = key; current; current = state.parentOf.get(current)) if (state.selectedNodes.has(current)) return true;
+    return false;
+  };
+  const isIncluded = (record) => {
+    if (!record?.configured || state.hiddenRecords.has(record.id)) return false;
+    const chapter = chapterOfRecord(record);
+    return Boolean(chapter) && (isNodeIncluded(`${chapter.part.id}|${record.section}`) || state.pickedRecords.has(record.id));
+  };
+  const includedRecords = () => state.recordsOrdered.filter(isIncluded);
+  const subtreeHasIncluded = (node, chapter) => {
+    const check = (item) => {
+      const exact = state.ownConfigured.get(item.key) ?? [];
+      if (exact.some(isIncluded)) return true;
+      return (item.children ?? []).some(check);
+    };
+    return check(node);
+  };
+  const toggleNode = (key) => {
+    const info = state.nodeByKey.get(key);
+    if (!info) return;
+    if (state.selectedNodes.has(key)) state.selectedNodes.delete(key);
+    else {
+      state.selectedNodes.add(key);
+      openBranch(key);
+    }
+    syncActiveChapter(info.chapter.part.id);
+    renderAll();
+    saveStoredView();
+  };
+  const toggleRecord = (id) => {
+    const record = state.recordById.get(id);
+    if (!record?.configured) return;
+    const chapter = chapterOfRecord(record);
+    if (!chapter) return;
+    const nodeKey = `${chapter.part.id}|${record.section}`;
+    if (isIncluded(record)) {
+      if (isNodeIncluded(nodeKey)) state.hiddenRecords.add(record.id);
+      else state.pickedRecords.delete(record.id);
+    } else if (state.hiddenRecords.has(record.id)) {
+      state.hiddenRecords.delete(record.id);
+    } else {
+      state.pickedRecords.add(record.id);
+    }
+    syncActiveChapter(chapter.part.id);
+    renderAll();
+    saveStoredView();
+  };
+  const dismissRecord = (id) => {
+    const record = state.recordById.get(id);
+    if (!record) return;
+    const chapter = chapterOfRecord(record);
+    const nodeKey = chapter ? `${chapter.part.id}|${record.section}` : '';
+    if (!chapter || !isNodeIncluded(nodeKey)) state.pickedRecords.delete(id);
+    state.hiddenRecords.add(id);
+    renderAll();
+    saveStoredView();
+  };
+  const clearSelection = () => {
+    state.selectedNodes.clear();
+    state.pickedRecords.clear();
+    state.hiddenRecords.clear();
+    renderAll();
+    saveStoredView();
+  };
+
+  /* ---------- Отрисовка левой панели ---------- */
+
+  function renderRevision() {
+    const revision = state.data?.revision;
+    if (!revision) return;
+    $('#revision-label').textContent = `СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ СОГЛАСНО ТЗ (REV${revision.n} ОТ ${revision.date})`;
+    $('#tz-cover-num').textContent = pad2(revision.n);
+    $('#tz-title').textContent = `ТЗ rev ${revision.n} north waterfront`;
+  }
+  function renderTzCard() {
+    const chapter = state.chapterByPart.get(state.activeChapterId) ?? state.chapters[0];
+    if (!chapter) return;
+    const stats = statsFor(chapter);
+    $('#tz-chapter').textContent = `${chapter.part.short}. ${chapter.part.topic}`;
+    const metrics = [
+      { value: stats.total, label: plural(stats.total, 'требование', 'требования', 'требований'), tone: '' },
+      { value: stats.checked, label: 'проверено', tone: 'is-accent' },
+      { value: stats.unchecked, label: 'без проверки', tone: 'is-muted' },
+    ];
+    $('#tz-metrics').innerHTML = metrics.map((metric) => `<div class="tz-metric ${metric.tone}"><b>${fmtCount(metric.value)}</b><span>${metric.label}</span></div>`).join('');
+    $('#tz-pills').innerHTML = statsPillsHtml(stats).replace(/^<div class="status-pills">|<\/div>$/g, '');
+  }
+  function treeNodeHtml(node, chapter, level) {
+    const key = node.key;
+    const own = state.ownConfigured.get(key) ?? [];
+    const branch = (node.children?.length ?? 0) > 0 || own.length > 0;
+    const expanded = state.openNodes.has(key);
+    const selected = state.selectedNodes.has(key);
+    const counts = chapter.counts?.[key] ?? { total: 0, configured: 0 };
+    const countTitle = 'Всего требований (с настройкой проверки)';
+    return `<div class="tree-node" role="treeitem" id="node-${esc(key)}" aria-level="${level}" aria-selected="${selected}"${branch ? ` aria-expanded="${expanded}"` : ''}>
+      <div class="tree-row" title="${esc(`${node.num} ${node.title}`)}">
+        ${branch
+          ? `<button type="button" class="twisty" data-toggle="${esc(key)}" aria-expanded="${expanded}" aria-label="${expanded ? 'Свернуть' : 'Развернуть'}: ${esc(node.num)} ${esc(node.title)}">${TREE_CHEVRON_ICON}</button>`
+          : '<span class="twisty-spacer" aria-hidden="true"></span>'}
+        <button type="button" class="tree-link" data-select="${esc(key)}" aria-pressed="${selected}"><span class="tree-num">${esc(node.num)}</span>${esc(node.title)}</button>
+        <span class="tree-count" title="${countTitle}">${fmtCount(counts.total)} <span class="count-configured">(${counts.configured})</span></span>
+      </div>
+      ${branch && expanded ? `<div class="tree-group" role="group">
+        ${(node.children ?? []).map((child) => treeNodeHtml(child, chapter, level + 1)).join('')}
+        ${own.map((record) => {
+          const status = statusOf(record);
+          const pressed = isIncluded(record);
+          return `<button type="button" class="tree-check" data-record-pick="${esc(record.id)}" aria-pressed="${pressed}" title="${esc(`${record.id} · ${status.label}`)}"><span class="tree-check-title">${esc(record.short)}</span>${TREE_CHECK_ICON}</button>`;
+        }).join('')}
+      </div>` : ''}
+    </div>`;
+  }
+  function renderTree() {
+    if (!state.chapters.length) {
+      $('#tree').innerHTML = '<p class="sel-group-note">Загружаю проверки…</p>';
+      return;
+    }
+    $('#tree').innerHTML = state.chapters.map((chapter) => treeNodeHtml(chapter.outline, chapter, 1)).join('');
+  }
+
+  /* ---------- Отрисовка правой панели ---------- */
+
+  function buildGroups() {
+    const included = includedRecords();
+    const byNode = new Map();
+    for (const record of included) {
+      const chapter = chapterOfRecord(record);
+      if (!chapter) continue;
+      const key = `${chapter.part.id}|${record.section}`;
+      if (!byNode.has(key)) byNode.set(key, []);
+      byNode.get(key).push(record);
+    }
+    const groups = [];
+    for (const { key, chapter } of state.nodeOrder) {
+      const records = byNode.get(key) ?? [];
+      const info = state.nodeByKey.get(key);
+      if (records.length) {
+        groups.push({ key, chapter, node: info.node, records, note: '' });
+      } else if (state.selectedNodes.has(key)) {
+        const own = state.ownConfigured.get(key) ?? [];
+        if (!subtreeHasIncluded(info.node, chapter) || own.length === 0) {
+          groups.push({ key, chapter, node: info.node, records: [], note: own.length ? 'Все проверки раздела скрыты' : 'Проверки в разделе не настроены' });
+        }
+      }
+    }
+    return groups;
+  }
+
+  function renderSelectedSummary(records, groups) {
+    if (!state.loaded) {
+      $('#selected-summary').innerHTML = '<div class="summary-line">Загрузка выбранных проверок…</div>';
+      return;
+    }
+    const counts = { pass: 0, partial: 0, fail: 0, na: 0, nd: 0, pending: 0 };
+    let checked = 0;
+    let lastMs = 0;
+    for (const record of records) {
+      const result = resultOf(record);
+      if (!result) {
+        counts.pending += 1;
+        continue;
+      }
+      checked += 1;
+      if (counts[result.verdict] !== undefined) counts[result.verdict] += 1;
+      const ms = result.checkedAt ? Date.parse(result.checkedAt) : 0;
+      if (ms > lastMs) lastMs = ms;
+    }
+    const unchecked = records.length - checked;
+    if (!records.length) {
+      $('#selected-summary').innerHTML = '<div class="summary-line">Проверки не выбраны</div><div class="summary-note">Отметьте раздел или требование в дереве слева — здесь появится краткая сводка</div>';
+      return;
+    }
+    const pills = [
+      { tone: 'pass', label: 'соответствует', value: counts.pass },
+      { tone: 'partial', label: 'частично', value: counts.partial },
+      { tone: 'fail', label: 'не соответствует', value: counts.fail },
+      { tone: 'nd', label: 'нет данных', value: counts.nd },
+    ];
+    if (counts.na) pills.push({ tone: 'na', label: 'неприменимо', value: counts.na });
+    if (counts.pending) pills.push({ tone: 'pending', label: 'ожидает', value: counts.pending });
+    $('#selected-summary').innerHTML = `<div class="summary-line"><span>Выбрано <b>${records.length}</b> ${plural(records.length, 'проверка', 'проверки', 'проверок')} · разделов: <b>${groups.length}</b></span><span class="summary-note">Проверено <b>${checked}</b> · без проверки <b>${unchecked}</b>${lastMs ? ` · последняя проверка ${formatStamp(lastMs)}` : ''}</span></div>
+      <div class="status-pills">${pills.map((pill) => `<span class="status-pill is-${pill.tone}"><b>${pill.value}</b> ${pill.label}</span>`).join('')}</div>`;
+  }
+
+  function reportActionsHtml(record) {
+    const report = record.report;
+    if (report?.ready) {
+      return `<a class="btn btn-sm" href="${esc(report.href)}" target="_blank" rel="noopener" title="Открыть PDF-отчёт по записи ${esc(record.id)} в новой вкладке">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${esc(report.href)}" download="${esc(report.name)}" title="Скачать PDF-отчёт по записи ${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`;
+    }
+    return `<button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}" title="Открыть локальную HTML-сводку проверки">${OPEN_ICON}<span>Открыть HTML</span></button><button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}" title="Скачать локальную HTML-сводку проверки">${DOWNLOAD_ICON}<span>Скачать HTML</span></button>`;
+  }
+  function cropsHtml(result) {
+    if (!result?.crops?.length) return '';
+    return `<div class="req-crops">${result.crops.map((crop) => `<figure><img src="${esc(crop.image)}" alt="${esc(crop.caption)}" loading="lazy"><figcaption>${esc(crop.caption)}<span>${esc(crop.source)}</span></figcaption></figure>`).join('')}</div>`;
+  }
+  function detailHtml(record) {
+    const result = resultOf(record);
+    const status = statusOf(record);
+    const cls = CLASSES[record.cls] ?? { name: record.cls };
+    return `<div class="req-toolbar"><span class="req-toolbar-end">${reportActionsHtml(record)}</span></div>
+      <div class="req-answer">
+        ${result
+          ? `<div class="req-answer-head"><small>Ответ агента</small><span class="req-answer-job">Задание <code>${esc(result.jobId)}</code></span></div>
+            <div class="md">${reportChips(renderMarkdown(result.answer), record.report)}</div>
+            ${cropsHtml(result)}`
+          : `<p class="req-note">${esc(status.text)}</p>`}
+        <div class="req-basis">
+          ${result?.evidence ? `<div><span class="req-answer-label">Источник факта</span>${esc(result.evidence)}</div>` : ''}
+          <div><span class="req-answer-label">Правило проверки</span><code>${esc(record.rule)}</code></div>
+          <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
+          ${result?.note ? `<p class="req-note"><span class="req-answer-label">Примечание</span>${esc(result.note)}</p>` : ''}
+          <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${esc(String(record.cls).toLowerCase())}">${esc(record.cls)}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
+        </div>
+      </div>`;
+  }
+  function recordCardHtml(record) {
+    const result = resultOf(record);
+    const status = statusOf(record);
+    const checkedMs = result?.checkedAt ? Date.parse(result.checkedAt) : 0;
+    const checkedText = checkedMs ? formatStamp(checkedMs) : '—';
+    const note = state.runNotes.get(record.id) ?? { text: '', tone: '' };
+    return `<article class="check-card" data-record="${esc(record.id)}">
+      <div class="check-top">
+        <div class="check-main">
+          <div class="check-id">${esc(record.id)}</div>
+          <h3 class="check-title">${esc(record.short)}</h3>
+        </div>
+        <div class="check-side-top">
+          <span class="verdict verdict-${status.tone}">${esc(status.label)}</span>
+          <button type="button" class="req-icon" data-action="show-prompt" data-id="${esc(record.id)}" aria-label="Задача агенту ${esc(record.id)}: ${esc(record.short)}" title="Задача агенту: прочитать, сохранить, запустить проверку">${GEAR_ICON}</button>
+          <button type="button" class="req-icon req-trash" data-action="dismiss" data-id="${esc(record.id)}" aria-label="Убрать проверку ${esc(record.id)} из списка выбранных" title="Убрать из списка выбранных">${TRASH_ICON}</button>
+        </div>
+      </div>
+      <div class="check-body">
+        <div class="check-text">
+          <p class="check-fact" title="${esc(result ? result.fact : status.text)}">${esc(result ? result.fact : status.text)}</p>
+          <div class="check-meta">
+            <span class="check-time" title="${checkedMs ? 'Дата и время последней проверки' : 'Дата последней проверки не сохранена'}">${esc(checkedText)}</span>
+            ${record.approval ? '<span class="tag approval">Требует согласования</span>' : ''}
+            <button type="button" class="report-link" data-action="show-report" data-id="${esc(record.id)}" title="Открыть отчет проверки в окне">Отчет</button>
+          </div>
+        </div>
+        <div class="check-run">
+          <span class="req-run-note${note.tone ? ` is-${note.tone}` : ''}" data-run-note="${esc(record.id)}" role="status" aria-live="polite">${esc(note.text)}</span>
+        </div>
+      </div>
+    </article>`;
+  }
+  function renderSelected() {
+    const list = $('#selected-list');
+    const scroll = list.scrollTop;
+    if (!state.loaded) {
+      list.innerHTML = '<div class="selected-empty"><b>Загрузка…</b></div>';
+      return;
+    }
+    const records = includedRecords();
+    const groups = buildGroups();
+    renderSelectedSummary(records, groups.filter((group) => group.records.length));
+    if (!groups.length) {
+      list.innerHTML = '<div class="selected-empty"><b>Список проверок пуст</b><span>Выберите раздел или требование в дереве слева — здесь появятся его настроенные проверки.</span></div>';
+    } else {
+      list.innerHTML = groups.map((group) => {
+        const counts = group.chapter.counts?.[group.key] ?? { total: 0, configured: 0 };
+        return `<section class="sel-group" data-group="${esc(group.key)}">
+          <div class="sel-group-head"><span class="sel-group-title">${esc(group.node.num)} ${esc(group.node.title)}</span><span class="sel-group-count">${fmtCount(counts.total)} (${counts.configured})</span></div>
+          ${group.records.length ? group.records.map(recordCardHtml).join('') : `<p class="sel-group-note">${esc(group.note)}</p>`}
+        </section>`;
+      }).join('');
+    }
+    list.scrollTop = scroll;
+  }
+
+  function renderAll() {
+    renderRevision();
+    renderTzCard();
+    renderTree();
+    renderSelected();
+    syncPackageBar();
+  }
+
+  /* ---------- Разметка ответа агента ---------- */
+
+  // Ответ агента приходит в markdown; HTML в нём экранируется, адреса ограничены http(s) и вложениями.
+  const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+  const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  const MD_QUOTE = /^>\s?(.*)$/;
+  const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+  const MD_MARK = /(соответствует\s+частично|не\s+соответствует|соответствует|несоответств\p{L}*|отклонени\p{L}*|противоречи\p{L}*|не\s+подтвержд\p{L}*|не\s+применим\p{L}*|неприменим\p{L}*|не\s+проверен\p{L}*|не\s+закрыт\p{L}*|не\s+признан\p{L}*|не\s+установлен\p{L}*|ниже\s+требовани\p{L}*|выше\s+требовани\p{L}*|запросить|ограничение)/giu;
+  const MD_STATUS = /(PART\([^)]*\)|(?<![A-Za-zА-Яа-яЁё])(?:OK|NO|НЕТ)(?![A-Za-zА-Яа-яЁё]))/g;
+  const MD_STATUS_ONLY = /^(?:PART\([^)]*\)|OK|NO|НЕТ)$/;
+
+  const attachmentSource = (value) => {
+    const text = String(value ?? '').trim().replace(/\\/g, '/');
+    const at = text.lastIndexOf('/attachments/v1/objects/');
+    if (at < 0) return '';
+    const rest = text.slice(at + '/attachments/v1/objects/'.length);
+    return /^[^/]+\/[^/]+$/.test(rest) ? text : '';
+  };
+  const serverOrigin = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin : '';
+  const attachmentUrl = (file) => `${serverOrigin}/api/nw/attachment?path=${encodeURIComponent(file)}`;
+  const reportsHref = (() => {
+    const href = typeof location === 'undefined' ? '' : location.href;
+    return href ? new URL('reports.html', href).href : 'reports.html';
+  })();
+  const mdEmphasis = (text) => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<em>$2</em>');
+  const mdMark = (html) => html.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(MD_MARK, '<mark>$1</mark>'))).join('');
+  const mdCell = (text) => String(text ?? '').split(MD_STATUS).map((part) => (MD_STATUS_ONLY.test(part) ? `<mark>${esc(part)}</mark>` : mdInline(part))).join('');
+  const mdTarget = (raw) => {
+    const text = String(raw ?? '').trim();
+    const angled = /^<([^<>]*)>$/.exec(text);
+    return (angled ? angled[1] : text).trim();
+  };
+  const mdFile = (label, address) => {
+    const name = label.trim() === address ? '' : `<span class="md-file-name">${esc(address)}</span>`;
+    return `<a class="md-file" href="${esc(reportsHref)}" target="_blank" rel="noopener" title="PDF-отчёт прогона — «Итоги проверок»"><span class="md-file-icon" aria-hidden="true">PDF</span><span>${mdEmphasis(esc(label))}</span>${name}${OPEN_ICON}</a>`;
+  };
+  const reportChips = (html, report) => {
+    const href = report?.ready ? report.href : '';
+    if (!href) return html;
+    return html.replace(/(<a class="md-file" href=")[^"]*(")/g, (_, open, close) => `${open}${esc(href)}${close}`)
+      .replace(/(<span class="md-file-name">)[^<]*/g, (_, open) => `${open}${esc(report.name ?? '')}`)
+      .replace(/title="PDF-отчёт прогона — «Итоги проверок»"/g, 'title="PDF-отчёт по задаче"');
+  };
+  const mdLink = (label, target) => {
+    const text = mdEmphasis(esc(label));
+    const address = mdTarget(target);
+    if (/^https?:\/\//i.test(address)) return `<a href="${esc(address)}" target="_blank" rel="noopener">${text}</a>`;
+    const file = attachmentSource(address);
+    if (file) return `<a href="${attachmentUrl(file)}" target="_blank" rel="noopener">${text}</a>`;
+    if (/\.pdf$/i.test(address)) return mdFile(label, address);
+    const hint = label.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+  const mdImageSource = (target) => {
+    const address = mdTarget(target);
+    const file = attachmentSource(address);
+    return file ? attachmentUrl(file) : /^https?:\/\//i.test(address) ? address : '';
+  };
+  const mdImage = (alt, target) => {
+    const source = mdImageSource(target);
+    if (source) return `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    const text = mdEmphasis(esc(alt));
+    const hint = alt.trim() === mdTarget(target) ? '' : `<span class="md-path">${esc(mdTarget(target))}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+  const mdFigure = (alt, target) => {
+    const source = mdImageSource(target);
+    if (!source) return '';
+    const picture = `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    return alt.trim() ? `<figure class="md-figure">${picture}<figcaption>${mdEmphasis(esc(alt))}</figcaption></figure>` : `<figure class="md-figure">${picture}</figure>`;
+  };
+  const mdInline = (text) => {
+    const codes = [];
+    const images = [];
+    const links = [];
+    let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}c\u0000`;
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+      images.push({ alt, target });
+      return `\u0000${images.length - 1}i\u0000`;
+    });
+    out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+      links.push({ label, target });
+      return `\u0000${links.length - 1}l\u0000`;
+    });
+    out = mdEmphasis(esc(out));
+    out = mdMark(out);
+    return out.replace(/\u0000(\d+)([cil])\u0000/g, (_, index, kind) => {
+      const at = Number(index);
+      if (kind === 'c') return `<code>${esc(codes[at])}</code>`;
+      if (kind === 'i') return mdImage(images[at].alt, images[at].target);
+      return mdLink(links[at].label, links[at].target);
+    });
+  };
+  const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  const mdAlign = (line) => mdCells(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+  const mdTable = (head, align, rows) => {
+    const th = head.map((cell, index) => `<th${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(cell)}</th>`).join('');
+    const body = rows.map((row) => `<tr>${head.map((_, index) => `<td${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(row[index] ?? '')}</td>`).join('')}</tr>`).join('');
+    return `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+  const mdList = (rows) => {
+    let index = 0;
+    const build = (level) => {
+      const out = [];
+      while (index < rows.length) {
+        const row = rows[index];
+        if (row.indent > level) {
+          out.push(build(row.indent));
+          continue;
+        }
+        if (row.indent < level) break;
+        const tag = row.ordered ? 'ol' : 'ul';
+        const items = [];
+        while (index < rows.length && rows[index].indent === level && rows[index].ordered === row.ordered) {
+          const item = { text: rows[index].text, sub: '' };
+          index += 1;
+          if (index < rows.length && rows[index].indent > level) item.sub = build(rows[index].indent);
+          items.push(item);
+        }
+        out.push(`<${tag}>${items.map((item) => `<li>${mdInline(item.text)}${item.sub}</li>`).join('')}</${tag}>`);
+      }
+      return out.join('');
+    };
+    return rows.length ? build(rows[0].indent) : '';
+  };
+  const renderMarkdownBlocks = (text) => {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      if (!line.trim()) {
+        index += 1;
+        continue;
+      }
+      if (/^```/.test(line.trim())) {
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index].trim())) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        index += 1;
+        out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const heading = MD_HEADING.exec(line);
+      if (heading) {
+        const level = Math.min(heading[1].length + 3, 6);
+        out.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+        index += 1;
+        continue;
+      }
+      if (MD_RULE.test(line)) {
+        out.push('<hr>');
+        index += 1;
+        continue;
+      }
+      if (MD_QUOTE.test(line)) {
+        const quote = [];
+        while (index < lines.length && MD_QUOTE.test(lines[index])) {
+          quote.push(MD_QUOTE.exec(lines[index])[1]);
+          index += 1;
+        }
+        out.push(`<blockquote>${mdInline(quote.join(' '))}</blockquote>`);
+        continue;
+      }
+      if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+        const head = mdCells(line);
+        const align = mdAlign(lines[index + 1]);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+          rows.push(mdCells(lines[index]));
+          index += 1;
+        }
+        out.push(mdTable(head, align, rows));
+        continue;
+      }
+      if (MD_ITEM.test(line)) {
+        const rows = [];
+        while (index < lines.length) {
+          const item = MD_ITEM.exec(lines[index]);
+          if (item) {
+            rows.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) break;
+          if (rows.length && /^\s+/.test(lines[index])) {
+            rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+            index += 1;
+            continue;
+          }
+          break;
+        }
+        out.push(mdList(rows));
+        continue;
+      }
+      const paragraph = [];
+      while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+        && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+        && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+        paragraph.push(lines[index].trim());
+        index += 1;
+      }
+      if (paragraph.length) {
+        const source = paragraph.join(' ');
+        const picture = /^!\[([^\]]*)\]\(([^)]*)\)$/.exec(source.trim());
+        const figure = picture ? mdFigure(picture[1], picture[2]) : '';
+        out.push(figure || `<p>${mdInline(source)}</p>`);
+      } else index += 1;
+    }
+    return out;
+  };
+  const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
+
+  /* ---------- Отчёт проверки ---------- */
+
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.dataset.attachment) return;
+    const label = document.createElement('span');
+    label.className = 'md-path';
+    label.textContent = image.alt || 'файл вложения';
+    const link = image.closest('a');
+    if (link) link.replaceChildren(label);
+    else image.replaceWith(label);
+  }, true);
+
+  function reportContent(record) {
+    const result = resultOf(record);
+    const status = statusOf(record);
+    return `<h3>${esc(record.short)}</h3><dl>
+      <dt>ID</dt><dd>${esc(record.id)}</dd>
+      <dt>Вердикт</dt><dd>${esc(status.label)}</dd>
+      <dt>Факт</dt><dd>${esc(result?.fact ?? status.text)}</dd>
+      <dt>Источник факта</dt><dd>${esc(result?.evidence ?? '—')}</dd>
+      <dt>Задание агента</dt><dd>${esc(result?.jobId ?? '—')}</dd>
+      <dt>Требование</dt><dd>п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</dd>
+      <dt>Правило</dt><dd><code>${esc(record.rule)}</code></dd>
+      <dt>Дословно в ТЗ</dt><dd>«${esc(record.quote)}»</dd>
+      ${result?.note ? `<dt>Примечание</dt><dd>${esc(result.note)}</dd>` : ''}
+    </dl>
+    <h3>Ответ агента</h3>
+    <div class="md">${reportChips(renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен'), record.report)}</div>
+    ${cropsHtml(result)}`;
+  }
+  function reportDocument(record) {
+    return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${resultOf(record) ? `Сформирован локально из сохранённого ответа агента (задание ${esc(resultOf(record).jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+  }
+  const reportUrls = new Set();
+  function reportUrl(record) {
+    const url = URL.createObjectURL(new Blob([reportDocument(record)], { type: 'text/html;charset=utf-8' }));
+    reportUrls.add(url);
+    return url;
+  }
+  window.addEventListener('beforeunload', () => {
+    for (const url of reportUrls) URL.revokeObjectURL(url);
+  });
+  function showReport(record) {
+    $('#report-title').textContent = `Отчет проверки · ${record.id}`;
+    $('#report-body').innerHTML = `<div class="req-detail">${detailHtml(record)}</div>`;
+    $('#report-dialog').showModal();
+  }
+  function applyPdfReport(recordId, reportPath, reportName, { rerender = true } = {}) {
+    if (!reportPath) return false;
+    const record = state.recordById.get(recordId);
+    if (!record) return false;
+    record.report = { href: `/api/nw/report?path=${encodeURIComponent(reportPath)}`, name: reportName || 'отчёт.pdf', ready: true, size: record.report?.size ?? 0, live: true };
+    if (rerender) renderSelected();
+    return true;
+  }
+  async function restoreRecordReports() {
+    let list;
+    try {
+      const response = await fetch('/api/nw/analyses', { cache: 'no-store' });
+      const body = await readJson(response);
+      list = Array.isArray(body?.analyses) ? body.analyses : [];
+    } catch (error) {
+      // Страница открыта без живого демо или он перезапускается: остаются PDF проверок прогона.
+      void error;
+      return;
+    }
+    let changed = false;
+    for (const item of list) {
+      if (typeof item?.recordId !== 'string' || typeof item?.reportPath !== 'string') continue;
+      if (applyPdfReport(item.recordId, item.reportPath, item.reportName, { rerender: false })) changed = true;
+    }
+    if (changed) renderSelected();
+  }
+
+  /* ---------- Задача агенту ---------- */
+
+  const JOB_POLL_MS = 2000;
+  const JOB_PHASE_TEXT = { queued: 'Задание в очереди…', sent: 'Задание отправлено на сайт NW…', running: 'Агент проверяет документацию…' };
+  const tasksState = { status: 'loading', message: '', data: null };
+  const settingsState = { status: 'loading', message: '', agentId: '' };
+  const taskDrafts = new Map();
+  let promptRecord = null;
+  let promptKey = '';
+  let promptPreviewOpen = false;
+  let promptSaving = false;
+  let packageRun = null;
+  let packageStatus = { text: '', tone: '' };
+  let logState = { text: 'Ход пакетной проверки появится здесь.', tone: '' };
+  let liveMaterials = null;
+  let reloadTimer = 0;
+
+  const taskOf = (id) => tasksState.data?.tasks[id] ?? null;
+  const savedTaskText = (id) => taskOf(id)?.text ?? '';
+  async function refreshMaterials() {
+    if (!state.selectedHouse) return;
+    try {
+      const response = await fetch(`/api/uploads/materials?quarter=${encodeURIComponent(state.selectedHouse.quarter)}&house=${encodeURIComponent(state.selectedHouse.house)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      liveMaterials = response.ok && body?.materials && typeof body.materials === 'object' ? body.materials : null;
+    } catch (error) {
+      liveMaterials = null;
+      void error;
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+  }
+  function promptOf(record, taskText = '') {
+    if (!record || !taskText.trim()) return '';
+    const chapter = chapterOfRecord(record);
+    const materials = liveMaterials?.[record.domain] ?? state.selectedHouse?.materials?.[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    return [
+      `Задача: ${record.id} · ${record.short}`,
+      `Объект: ${state.selectedHouse?.quarter ?? '?'}, дом ${state.selectedHouse?.house ?? '?'}`,
+      `Требование ТЗ (${chapter?.part.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`,
+      `Правило: ${record.rule}`,
+      `Материалы: ${record.domain} — ${materials}`,
+      '',
+      taskText.trim(),
+      '',
+      'Общая инструкция:',
+      tasksState.data?.common ?? '',
+    ].join('\n');
+  }
+  async function loadTasks() {
+    tasksState.status = 'loading';
+    try {
+      const response = await fetch('/api/agent-tasks', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !body?.tasks) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      tasksState.status = 'ready';
+      tasksState.message = '';
+      tasksState.data = body;
+    } catch (error) {
+      tasksState.status = 'error';
+      tasksState.message = error instanceof TypeError ? 'сервер эксперимента не отвечает — проверьте живое демо на 127.0.0.1:8766' : error.message;
+      tasksState.data = null;
+    }
+    if ($('#prompt-dialog').open && promptKey && !taskDrafts.has(promptKey)) $('#prompt-task-text').value = savedTaskText(promptKey);
+    if ($('#prompt-dialog').open) updatePromptState();
+    syncPackageBar();
+  }
+  async function loadSettings() {
+    settingsState.status = 'loading';
+    try {
+      const response = await fetch('/api/agent-settings', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      settingsState.status = 'ready';
+      settingsState.agentId = typeof body?.agentId === 'string' ? body.agentId : '';
+      settingsState.message = '';
+    } catch (error) {
+      settingsState.status = 'error';
+      settingsState.message = error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message;
+    }
+    if ($('#prompt-dialog').open) updatePromptState();
+    syncPackageBar();
+  }
+  function setPromptStatus(message, tone = '') {
+    const node = $('#prompt-status');
+    node.textContent = message;
+    node.className = `prompt-status${tone ? ` is-${tone}` : ''}`;
+  }
+  function updatePromptSource() {
+    const node = $('#prompt-source');
+    if (!node) return;
+    if (tasksState.status === 'loading') node.textContent = 'задачи загружаются…';
+    else if (tasksState.status === 'error') node.textContent = `недоступны: ${tasksState.message}`;
+    else node.textContent = taskOf(promptKey) ? `${taskOf(promptKey).typical ? 'типовая' : 'своя'} · ${tasksState.data.file}` : 'задача не составлена';
+  }
+  function taskBlockReasonFor(record, text) {
+    if (!record) return 'Запись не найдена';
+    if (tasksState.status === 'loading') return 'Задачи агенту загружаются';
+    if (tasksState.status === 'error') return `Задачи агенту недоступны: ${tasksState.message}`;
+    const draft = taskDrafts.get(record.id);
+    if (draft !== undefined && draft !== savedTaskText(record.id)) return 'Есть несохранённая правка задачи — сохраните её в окне задачи';
+    if (!taskOf(record.id)) return 'Задача агенту не составлена';
+    if (!text.trim()) return 'Текст задачи пуст';
+    const { limits } = tasksState.data;
+    if (text.trim().length > limits.task) return 'Текст задачи длиннее предела';
+    if (promptOf(record, text).length > limits.prompt) return 'Собранный промпт длиннее предела';
+    if (settingsState.status === 'loading') return 'Настройка агента загружается';
+    if (settingsState.status === 'error') return `Настройка агента недоступна: ${settingsState.message}`;
+    if (!settingsState.agentId) return 'Агент проверки не выбран';
+    if (!state.selectedHouse?.quarter || !state.selectedHouse?.house) return 'Страница не привязана к кварталу и дому';
+    return '';
+  }
+  function reportRow(record, message, tone = '') {
+    const id = typeof record === 'string' ? record : record.id;
+    state.runNotes.set(id, { text: message, tone });
+    const card = [...document.querySelectorAll('.check-card')].find((node) => node.dataset.record === id);
+    const note = card?.querySelector('.req-run-note');
+    if (!note) return;
+    note.textContent = message;
+    note.className = `req-run-note${tone ? ` is-${tone}` : ''}`;
+  }
+  function updatePromptState() {
+    const field = $('#prompt-task-text');
+    if (!field) return;
+    const text = field.value;
+    const ready = tasksState.status === 'ready';
+    const dirty = ready && text !== savedTaskText(promptKey);
+    const prompt = ready ? promptOf(promptRecord, text) : '';
+    const limits = tasksState.data?.limits;
+    const overTask = limits ? text.trim().length > limits.task : false;
+    const overPrompt = limits ? prompt.length > limits.prompt : false;
+    const count = $('#prompt-count');
+    count.textContent = limits
+      ? `Текст задачи: ${fmtCount(text.trim().length)} / ${fmtCount(limits.task)} · собранный промпт: ${fmtCount(prompt.length)} / ${fmtCount(limits.prompt)} знаков`
+      : 'Пределы длины станут известны после загрузки задач';
+    count.classList.toggle('is-over', Boolean(limits) && (overTask || overPrompt));
+    const editable = ready && !promptSaving;
+    field.disabled = !editable;
+    $('#prompt-save').disabled = !editable || !dirty || !text.trim() || overTask || overPrompt;
+    $('#prompt-revert').hidden = !dirty;
+    updatePromptSource();
+    const preview = $('#prompt-preview');
+    if (!preview.hidden) preview.textContent = prompt;
+  }
+  function setPromptDraft(text) {
+    if (!promptKey) return;
+    if (text === savedTaskText(promptKey)) taskDrafts.delete(promptKey);
+    else taskDrafts.set(promptKey, text);
+    updatePromptState();
+  }
+  function setPromptField(text) {
+    const field = $('#prompt-task-text');
+    field.value = text;
+    setPromptDraft(text);
+  }
+  function setPromptPreview(open) {
+    promptPreviewOpen = open;
+    $('#prompt-dialog').classList.toggle('has-preview', open);
+    $('#prompt-preview').hidden = !open;
+    $('#prompt-preview-note').hidden = !open;
+    const button = document.querySelector('[data-action="prompt-preview-toggle"]');
+    button.setAttribute('aria-pressed', String(open));
+    button.textContent = open ? 'Править текст задачи' : 'Что уйдёт агенту';
+    if (open) $('#prompt-preview').textContent = tasksState.status === 'ready' ? promptOf(promptRecord, $('#prompt-task-text').value) : '';
+  }
+  function openPrompt(record) {
+    promptRecord = record;
+    promptKey = record.id;
+    $('#prompt-title').textContent = `Задача агенту · ${record.id}`;
+    const chapter = chapterOfRecord(record);
+    $('#prompt-context').innerHTML = `
+      <p><small>Место в ТЗ</small>${esc(chapter?.part.short ?? '')}. ${esc(chapter?.part.topic ?? '')} · п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</p>
+      <p><small>Требование</small></p>
+      <blockquote>«${esc(record.quote)}»</blockquote>
+      <p><small>Правило</small><code>${esc(record.rule)}</code></p>
+      <p><small>Источник задачи</small><span id="prompt-source"></span></p>`;
+    $('#prompt-task-text').value = taskDrafts.has(record.id) ? taskDrafts.get(record.id) : savedTaskText(record.id);
+    setPromptPreview(false);
+    $('.prompt-body').scrollTop = 0;
+    setPromptStatus('');
+    updatePromptState();
+    if (tasksState.status === 'error') setPromptStatus(`Задачи агенту недоступны: ${tasksState.message}`, 'error');
+    $('#prompt-dialog').showModal();
+    const field = $('#prompt-task-text');
+    if (!field.disabled) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }
+  async function insertTypicalTask() {
+    if (promptSaving) return;
+    try {
+      const response = await fetch(`/api/agent-tasks/typical/${encodeURIComponent(promptKey)}`, { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      if ($('#prompt-dialog').open && promptKey) setPromptField(body.text);
+    } catch (error) {
+      setPromptStatus(`Типовая задача не получена: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
+    }
+  }
+  async function savePromptTask() {
+    if (promptSaving || tasksState.status !== 'ready') return false;
+    const field = $('#prompt-task-text');
+    const id = promptKey;
+    const sent = field.value;
+    promptSaving = true;
+    updatePromptState();
+    setPromptStatus('Сохранение…', 'running');
+    let status = 0;
+    try {
+      const response = await fetch(`/api/agent-tasks/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: sent, version: tasksState.data.version }),
+      });
+      status = response.status;
+      const body = await readJson(response);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
+      tasksState.data = body;
+      if (taskDrafts.get(id) === sent) taskDrafts.delete(id);
+      promptSaving = false;
+      if (promptKey === id) field.value = savedTaskText(id);
+      updatePromptState();
+      if (promptKey === id && $('#prompt-dialog').open) setPromptStatus('Сохранено в agent-tasks.md', 'ok');
+      return true;
+    } catch (error) {
+      promptSaving = false;
+      updatePromptState();
+      if (promptKey === id && $('#prompt-dialog').open) {
+        setPromptStatus(status === 409 ? 'Файл изменён вне окна — перезагрузите страницу' : `Не сохранено: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  /* ---------- Запуск проверок ---------- */
+
+  function syncPackageBar() {
+    const runButton = $('#package-run');
+    const stopButton = $('#package-stop');
+    const status = $('#package-status');
+    const log = $('#run-log');
+    if (!runButton || !stopButton || !status || !log) return;
+    const visible = includedRecords().length;
+    status.textContent = packageRun ? '' : packageStatus.text;
+    status.className = `package-status${packageStatus.tone ? ` is-${packageStatus.tone}` : ''}`;
+    if (packageRun) {
+      log.textContent = [packageProgress(packageRun), packageStatus.text].filter(Boolean).join(' · ');
+      log.className = `run-log is-${packageStatus.tone || 'running'}`;
+    } else if (packageStatus.text) {
+      log.textContent = packageStatus.text;
+      log.className = `run-log${packageStatus.tone ? ` is-${packageStatus.tone}` : ''}`;
+    } else {
+      log.textContent = logState.text;
+      log.className = `run-log${logState.tone ? ` is-${logState.tone}` : ''}`;
+    }
+    stopButton.hidden = !packageRun;
+    if (!packageRun) {
+      const reason = visible ? '' : 'В правой части нет выбранных проверок';
+      runButton.disabled = Boolean(reason);
+      runButton.title = reason || 'Запустить проверку всех выбранных требований';
+      runButton.textContent = visible ? `Запустить весь пакет (${visible})` : 'Запустить весь пакет';
+      return;
+    }
+    const queued = packageCounts(packageRun).queued;
+    runButton.disabled = true;
+    runButton.title = 'Пакетная проверка идёт — дождитесь ответа';
+    runButton.textContent = 'Пакет идёт…';
+    stopButton.disabled = packageRun.stopping || queued === 0;
+    stopButton.title = queued === 0 ? 'Ждущих задач нет — идущие демо прервать не может' : 'Убрать ждущие задачи пакета из очереди';
+  }
+  function packageCounts(run) {
+    const counts = { done: 0, active: 0, queued: 0, cancelled: 0, failed: run.notStarted };
+    for (const entry of run.jobs.values()) {
+      if (entry.phase === 'done') counts.done += 1;
+      else if (entry.phase === 'queued') counts.queued += 1;
+      else if (entry.phase === 'cancelled') counts.cancelled += 1;
+      else if (entry.phase === 'failed' || entry.phase === 'lost') counts.failed += 1;
+      else counts.active += 1;
+    }
+    return counts;
+  }
+  function packageProgress(run) {
+    const counts = packageCounts(run);
+    const parts = [`${run.stopped ? 'Пакет остановлен' : 'Проверяем пакет'} · готово ${counts.done} из ${run.total}`];
+    if (counts.active) parts.push(`в работе ${counts.active}`);
+    if (counts.queued) parts.push(`в очереди ${counts.queued}`);
+    if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
+    if (counts.failed) parts.push(`ошибок ${counts.failed}`);
+    return parts.join(' · ');
+  }
+  function setPackageStatus(text, tone = '') {
+    packageStatus = { text, tone };
+    logState = { text: text || 'Ход пакетной проверки появится здесь.', tone };
+    syncPackageBar();
+  }
+  async function rebuildPages() {
+    try {
+      await fetch('/api/restart', { method: 'POST', cache: 'no-store' });
+    } catch (error) {
+      // Сервер без надзорника: новый результат появится после пересборки вручную.
+      void error;
+    }
+    scheduleReloadAfterRebuild();
+  }
+  function scheduleReloadAfterRebuild() {
+    if (reloadTimer) return;
+    const started = Date.now();
+    let attempts = 0;
+    const originalBuiltAt = state.builtAt;
+    reloadTimer = setInterval(async () => {
+      attempts += 1;
+      let rebuilt = false;
+      try {
+        const response = await fetch('/api/page-state', { cache: 'no-store' });
+        if (response.ok) {
+          const body = await readJson(response);
+          if (typeof body?.builtAt === 'number' && body.builtAt > originalBuiltAt) rebuilt = true;
+        }
+      } catch (error) {
+        // Живой сервер перезапускается надзорником — следующий такт повторит опрос.
+        void error;
+      }
+      if (rebuilt || attempts >= 15 || Date.now() - started > 30_000) {
+        clearInterval(reloadTimer);
+        reloadTimer = 0;
+        await loadData({ initial: false });
+      }
+    }, 2000);
+  }
+  async function startPackage() {
+    if (packageRun) return;
+    const list = includedRecords();
+    if (!list.length) return;
+    const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false };
+    packageRun = run;
+    packageStatus = { text: '', tone: '' };
+    syncPackageBar();
+    await refreshMaterials();
+    for (const record of list) {
+      const reason = taskBlockReasonFor(record, savedTaskText(record.id));
+      if (reason) {
+        run.notStarted += 1;
+        reportRow(record, reason, 'error');
+        continue;
+      }
+      reportRow(record, 'Запускаю проверку…', 'running');
+      try {
+        const response = await fetch('/api/nw/jobs', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: state.selectedHouse.quarter, house: state.selectedHouse.house }),
+        });
+        const body = await readJson(response);
+        if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+        run.jobs.set(record.id, { id: body.job.id, recordId: record.id, phase: body.job.phase, done: false });
+      } catch (error) {
+        run.notStarted += 1;
+        reportRow(record, `Проверка не запустилась: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
+      }
+      syncPackageBar();
+    }
+    await followPackage(run);
+  }
+  async function followPackage(run) {
+    let misses = 0;
+    let complete = true;
+    while (run.jobs.size) {
+      await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
+      let jobs;
+      try {
+        const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+        const body = await readJson(response);
+        if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+        jobs = body.jobs;
+      } catch (error) {
+        misses += 1;
+        setPackageStatus(`Опрос пакета прерван: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
+        if (misses >= 3) {
+          complete = false;
+          break;
+        }
+        continue;
+      }
+      misses = 0;
+      let active = 0;
+      for (const entry of run.jobs.values()) {
+        if (entry.done) continue;
+        const job = jobs.find((item) => item.id === entry.id);
+        if (!job) {
+          entry.done = true;
+          entry.phase = 'lost';
+          reportRow(entry.recordId, 'Задание не найдено — живое демо перезапускалось', 'error');
+          continue;
+        }
+        entry.phase = job.phase;
+        if (JOB_PHASE_TEXT[job.phase]) {
+          active += 1;
+          reportRow(entry.recordId, JOB_PHASE_TEXT[job.phase], 'running');
+          continue;
+        }
+        entry.done = true;
+        if (job.phase === 'done') {
+          applyPdfReport(job.recordId, job.reportPath, job.reportName, { rerender: false });
+          reportRow(entry.recordId, job.recordUpdated
+            ? 'Проверка завершена · результат записи обновлён'
+            : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`, job.recordUpdated ? 'ok' : 'error');
+        } else if (job.phase === 'cancelled') {
+          reportRow(entry.recordId, 'Проверка отменена');
+        } else {
+          reportRow(entry.recordId, `Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
+        }
+      }
+      syncPackageBar();
+      if (!active) break;
+    }
+    finishPackage(run, complete);
+  }
+  function finishPackage(run, complete) {
+    const counts = packageCounts(run);
+    packageRun = null;
+    if (!complete) {
+      setPackageStatus(`Опрос пакета прерван · проверено ${counts.done} из ${run.total} — задания продолжают идти на сервере, обновите страницу позже`, 'error');
+      return;
+    }
+    const parts = [`${run.stopped ? 'Пакет остановлен' : 'Пакет завершён'} · проверено ${counts.done} из ${run.total}`];
+    if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
+    if (counts.failed) parts.push(`ошибок ${counts.failed}`);
+    if (counts.done) parts.push('страницы пересобираются…');
+    setPackageStatus(parts.join(' · '), counts.failed ? 'error' : '');
+    if (counts.done) void rebuildPages();
+  }
+  async function stopPackage() {
+    const run = packageRun;
+    if (!run || run.stopping) return;
+    const ids = [...run.jobs.values()].filter((entry) => !entry.done && entry.phase === 'queued').map((entry) => entry.id);
+    if (!ids.length) return;
+    run.stopping = true;
+    syncPackageBar();
+    try {
+      const response = await fetch('/api/nw/jobs/cancel', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jobs: ids }),
+      });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      for (const job of body.jobs) {
+        const entry = [...run.jobs.values()].find((item) => item.id === job.id);
+        if (entry && !entry.done) entry.phase = job.phase;
+      }
+      run.stopped = true;
+    } catch (error) {
+      setPackageStatus(`Остановка не удалась: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
+    }
+    run.stopping = false;
+    syncPackageBar();
+  }
+
+  /* ---------- Перегородка левой и правой панелей ---------- */
+
+  function initSplit() {
+    const workspace = $('.workspace');
+    const split = $('#split-workspace');
+    const leftPane = $('#checks-pane');
+    const rightPane = $('#selected-pane');
+    if (!workspace || !split || !leftPane || !rightPane) return;
+    const MIN_LEFT = 320;
+    const MIN_RIGHT = 360;
+    const measure = () => Math.round(leftPane.getBoundingClientRect().width);
+    const bounds = () => {
+      const total = Math.max(0, workspace.clientWidth - split.offsetWidth);
+      const min = Math.min(MIN_LEFT, Math.max(0, total - MIN_RIGHT));
+      const max = Math.max(min, total - MIN_RIGHT);
+      return { min, max };
+    };
+    const updateAria = () => {
+      const { min, max } = bounds();
+      split.setAttribute('aria-valuemin', String(Math.round(min)));
+      split.setAttribute('aria-valuemax', String(Math.round(max)));
+      split.setAttribute('aria-valuenow', String(measure()));
+    };
+    const apply = (width) => {
+      const { min, max } = bounds();
+      const next = Math.round(Math.min(Math.max(width, min), max));
+      if (next <= 0) return;
+      workspace.style.setProperty('--left-w', `${next}px`);
+      updateAria();
+    };
+    const reset = () => {
+      workspace.style.removeProperty('--left-w');
+      updateAria();
+    };
+    let drag = null;
+    const stop = () => {
+      if (!drag) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', stop);
+      split.classList.remove('is-dragging');
+      document.body.classList.remove('col-drag');
+      drag = null;
+    };
+    const move = (event) => {
+      if (!drag) return;
+      apply(drag.from + event.clientX - drag.start);
+    };
+    split.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const { min, max } = bounds();
+      if (max <= min) return;
+      event.preventDefault();
+      drag = { from: measure(), start: event.clientX };
+      split.classList.add('is-dragging');
+      document.body.classList.add('col-drag');
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+      window.addEventListener('blur', stop);
+      split.focus({ preventScroll: true });
+    });
+    split.addEventListener('dblclick', reset);
+    split.addEventListener('focus', updateAria);
+    split.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        apply(measure() - 24);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        apply(measure() + 24);
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        reset();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        apply(bounds().max);
+      }
+    });
+    window.addEventListener('resize', () => {
+      const raw = workspace.style.getPropertyValue('--left-w');
+      if (raw) apply(Number.parseFloat(raw));
+      else updateAria();
+    });
+    updateAria();
+  }
+
+  /* ---------- События страницы ---------- */
+
+  $('#tree').addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-toggle]');
+    if (toggle) {
+      const key = toggle.dataset.toggle;
+      if (state.openNodes.has(key)) state.openNodes.delete(key);
+      else state.openNodes.add(key);
+      renderTree();
+      saveStoredView();
+      return;
+    }
+    const select = event.target.closest('[data-select]');
+    if (select) {
+      toggleNode(select.dataset.select);
+      return;
+    }
+    const pick = event.target.closest('[data-record-pick]');
+    if (pick) toggleRecord(pick.dataset.recordPick);
+  });
+  $('#tree').addEventListener('keydown', (event) => {
+    const link = event.target.closest('[data-select]');
+    if (!link) return;
+    const key = link.dataset.select;
+    const info = state.nodeByKey.get(key);
+    if (!info) return;
+    if (event.key === 'ArrowRight') {
+      if (!state.openNodes.has(key) && ((info.node.children ?? []).length || (state.ownConfigured.get(key) ?? []).length)) {
+        event.preventDefault();
+        state.openNodes.add(key);
+        renderTree();
+        saveStoredView();
+        [...$('#tree').querySelectorAll('[data-select]')].find((node) => node.dataset.select === key)?.focus();
+      }
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      if (state.openNodes.has(key) && (info.node.children ?? []).length) {
+        state.openNodes.delete(key);
+        renderTree();
+        saveStoredView();
+        [...$('#tree').querySelectorAll('[data-select]')].find((node) => node.dataset.select === key)?.focus();
+      } else if (info.parentKey) {
+        [...$('#tree').querySelectorAll('[data-select]')].find((node) => node.dataset.select === info.parentKey)?.focus();
+      }
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]');
+    if (!action) return;
+    const name = action.dataset.action;
+    const record = action.dataset.id ? state.recordById.get(action.dataset.id) : null;
+    if (name === 'close-report') $('#report-dialog').close();
+    else if (name === 'close-prompt') $('#prompt-dialog').close();
+    else if (name === 'prompt-typical') insertTypicalTask();
+    else if (name === 'prompt-preview-toggle') setPromptPreview(!promptPreviewOpen);
+    else if (name === 'prompt-edit') {
+      setPromptPreview(false);
+      const field = $('#prompt-task-text');
+      if (!field.disabled) {
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      }
+    } else if (name === 'prompt-revert') setPromptField(savedTaskText(promptKey));
+    else if (name === 'prompt-save') savePromptTask();
+    else if (name === 'retry-data') void loadData({ initial: !state.loaded });
+    else if (name === 'dismiss' && record) dismissRecord(record.id);
+    else if (name === 'show-prompt' && record) openPrompt(record);
+    else if (name === 'show-report' && record) showReport(record);
+    else if (name === 'open-report' && record) {
+      const opened = window.open(reportUrl(record), '_blank');
+      if (opened) opened.opener = null;
+      else showReport(record);
+    } else if (name === 'download-report' && record) {
+      const link = document.createElement('a');
+      link.href = reportUrl(record);
+      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_отчёт-проверки.html`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }
+  });
+
+  $('#prompt-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  $('#prompt-dialog').addEventListener('input', (event) => {
+    if (event.target.id === 'prompt-task-text') setPromptDraft(event.target.value);
+  });
+  $('#report-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  $('#package-run').addEventListener('click', () => { void startPackage(); });
+  $('#package-stop').addEventListener('click', () => { void stopPackage(); });
+  $('#clear-list').addEventListener('click', clearSelection);
+  $('#quarter-select').addEventListener('change', (event) => {
+    const quarter = state.quarters.find((item) => item.quarter === event.target.value);
+    if (quarter?.houses[0]) selectHouse(quarter.houses[0]);
+  });
+  $('#house-select').addEventListener('change', (event) => {
+    const house = state.houses.find((item) => item.house === event.target.value && item.quarter === state.selectedHouse?.quarter);
+    if (house) selectHouse(house);
+  });
+
+  async function pollPageState() {
+    if (state.loading || !state.loaded) return;
+    try {
+      const response = await fetch('/api/page-state', { cache: 'no-store' });
+      if (!response.ok) return;
+      const body = await readJson(response);
+      if (typeof body?.builtAt === 'number' && body.builtAt > state.builtAt) await loadData({ initial: false });
+    } catch (error) {
+      // Сервер перезапускается или недоступен — следующий такт повторит опрос.
+      void error;
+    }
+  }
+
+  initSplit();
+  renderTree();
+  $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ СОГЛАСНО ТЗ';
+  $('#tree').innerHTML = '<p class="sel-group-note">Загружаю проверки…</p>';
+  $('#selected-summary').innerHTML = '<div class="summary-line">Загрузка выбранных проверок…</div>';
+  void loadTasks();
+  void loadSettings();
+  void (async () => {
+    await loadData({ initial: true });
+    if (!state.loaded) return;
+    void refreshMaterials();
+    void restoreRecordReports();
+  })();
+  setInterval(pollPageState, 15_000);
+})();
+</script>
+</body>
+</html>

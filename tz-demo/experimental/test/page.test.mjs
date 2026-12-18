@@ -1,0 +1,318 @@
+// Страница «Проверки» экспериментального интерфейса: сводка ТЗ, дерево, выбор проверок,
+// сводка выбранных, карточки, отчёт и окно задачи агенту — на данных, имитирующих живое демо.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+const PAGE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
+
+const record = (id, section, short, extra = {}) => ({
+  id, section, title: 'Требования к объемно-планировочным решениям', page: 12, domain: 'АР', cls: 'A',
+  severity: 'blocking', approval: false, short, rule: 'правило', quote: `Формулировка ${id}`, configured: true, ...extra,
+});
+const RESULT = (id, verdict, fact, checkedAt) => ({
+  id, verdict, fact, evidence: 'АР · лист 14', note: 'Примечание', jobId: `job-${id}`, checkedAt, answer: `**Вердикт: ${fact}**\n\n| ID | Лист | Статус |\n|---|---|---|\n| H-1 | 14 | NO |`, crops: [], house: '7.3',
+});
+const DATA = {
+  revision: { n: 5, name: 'ТЗ по жилым домам', date: '06.08.2026', pages: 292 },
+  defaultPart: 'R3-1',
+  houses: [{ quarter: 'Квартал 7', short: '7', house: '7.3', materials: { АР: 'выпуск (100 л.)' } }],
+  chapters: [{
+    part: { id: 'R3-1', name: 'Глава 1. Архитектурные решения', short: 'Глава 1', topic: 'Архитектурные решения' },
+    outline: {
+      key: 'R3-1', num: 'Глава 1', title: 'Архитектурные решения', page: 12,
+      children: [
+        { key: 'R3-1|1.1', num: '1.1', title: 'Требования к объемно-планировочным решениям', page: 12, children: [
+          { key: 'R3-1|1.1.1', num: '1.1.1', title: 'Нумерация секций и квартир на этаже', page: 13, children: [] },
+        ] },
+        { key: 'R3-1|1.2', num: '1.2', title: 'Требования к цветовым решениям', page: 13, children: [] },
+      ],
+    },
+    counts: {
+      'R3-1': { total: 488, configured: 10 },
+      'R3-1|1.1': { total: 29, configured: 4 },
+      'R3-1|1.1.1': { total: 2, configured: 2 },
+      'R3-1|1.2': { total: 11, configured: 0 },
+    },
+    stats: { total: 488, configured: 10, unchecked: 478, byHouse: { '7.3': { checked: 10, pass: 0, partial: 3, fail: 4, na: 0, nd: 3, pending: 0 } } },
+    records: [
+      record('ТЗ5-0133', '1.1', 'Высота потолков, проёмов и балок в МОП с учётом отделки — не ниже 2,5 м', { approval: true, result: RESULT('ТЗ5-0133', 'fail', 'Потолок 2,200 м вместо 2,500 м.', '2026-12-07T08:38:05.330Z') }),
+      record('ТЗ5-0140', '1.1', 'Выход на эксплуатируемую кровлю — без перепада высоты пола', { result: RESULT('ТЗ5-0140', 'nd', 'проверка не выполнена', '2026-12-17T16:13:31.444Z') }),
+      record('ТЗ5-0143', '1.1.1', 'Секции пронумерованы слева направо', { result: RESULT('ТЗ5-0143', 'nd', 'квота drawing5', '2026-12-17T16:21:19.721Z') }),
+      record('ТЗ5-0144', '1.1.1', 'Квартиры на этаже пронумерованы', { result: RESULT('ТЗ5-0144', 'partial', 'Ряды квартир возрастают', '2026-12-05T12:15:38.242Z') }),
+      record('ТЗ5-0200', '1.2', 'Цветовые решения фасадов', { configured: false }),
+    ],
+  }],
+};
+const TASK_IDS = ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144'];
+const TASKS = {
+  version: 'v1', limits: { task: 2000, common: 1500, prompt: 4000 }, file: 'data/agent-tasks.md', common: 'Общая инструкция.',
+  tasks: Object.fromEntries(TASK_IDS.map((id) => [id, { text: `Проверь ${id} по документации дома.`, typical: true }])),
+};
+const responseOf = (status, payload) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => payload,
+  text: async () => (typeof payload === 'string' ? payload : JSON.stringify(payload)),
+});
+
+function openPage(t, { stored, onFetch } = {}) {
+  const dom = new JSDOM(PAGE, {
+    url: 'http://127.0.0.1:8770/',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      window.fetch = async (input, init = {}) => {
+        const url = new URL(typeof input === 'string' ? input : input.url, 'http://127.0.0.1:8770');
+        const method = (init.method ?? 'GET').toUpperCase();
+        if (onFetch) {
+          const custom = await onFetch(url, init, method);
+          if (custom) return custom;
+        }
+        if (url.pathname === '/api/experiment-data') return responseOf(200, { data: DATA, builtAt: 1000, backend: 'http://127.0.0.1:8766' });
+        if (url.pathname === '/api/agent-tasks') return responseOf(200, TASKS);
+        if (url.pathname === '/api/agent-settings') return responseOf(200, { agentId: 'custom/agent-9' });
+        if (url.pathname === '/api/uploads/houses') return responseOf(200, { quarters: [{ name: 'Квартал 7', short: '7', houses: ['7.3'] }, { name: 'Квартал 3', short: '3', houses: ['3.3'] }] });
+        if (url.pathname === '/api/uploads/materials') return responseOf(200, { materials: { АР: 'выпуск (100 л.)' } });
+        if (url.pathname === '/api/nw/analyses') return responseOf(200, { analyses: [] });
+        if (url.pathname === '/api/page-state') return responseOf(200, { builtAt: 1000, lastAnalysis: null });
+        if (url.pathname === '/api/nw/jobs' && method === 'GET') return responseOf(200, { jobs: [] });
+        throw new TypeError(`непредвиденный запрос ${method} ${url.pathname}`);
+      };
+      if (window.HTMLDialogElement && !window.HTMLDialogElement.prototype.showModal) {
+        window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+        window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
+      }
+      if (stored !== undefined) window.sessionStorage.setItem('tz-experiment-view:Квартал 7:7.3', JSON.stringify(stored));
+    },
+  });
+  t.after(() => dom.window.close());
+  return dom;
+}
+const settle = (ms = 40) => new Promise((resolvePromise) => { setTimeout(resolvePromise, ms); });
+const cards = (document) => [...document.querySelectorAll('.check-card')].map((node) => node.dataset.record);
+const click = (window, node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+
+test('страница показывает сводку главы, дерево и выбранные проверки 1.1', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined, 'скрипт страницы отрабатывает без ошибок');
+  assert.match(document.getElementById('revision-label').textContent, /REV5 ОТ 06\.08\.2026/);
+  assert.equal(document.getElementById('tz-title').textContent, 'ТЗ rev 5 north waterfront');
+  assert.equal(document.getElementById('tz-chapter').textContent, 'Глава 1. Архитектурные решения');
+  assert.deepEqual([...document.querySelectorAll('#tz-metrics .tz-metric b')].map((node) => node.textContent), ['488', '10', '478']);
+  assert.deepEqual([...document.querySelectorAll('#tz-pills .status-pill')].map((node) => node.textContent.replace(/\s+/g, ' ').trim()), [
+    '0 соответствует', '3 частично', '4 не соответствует', '3 нет данных',
+  ]);
+  assert.equal(document.querySelector('#tree [data-select="R3-1|1.1"]').closest('.tree-node').getAttribute('aria-selected'), 'true');
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (4)');
+  assert.equal(document.getElementById('package-run').disabled, false, 'запуск доступен после загрузки задач и агента');
+  assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.equal(document.querySelectorAll('.sel-group').length, 2, 'группы 1.1 и 1.1.1');
+  assert.match(document.getElementById('selected-summary').textContent, /Выбрано 4 проверки · разделов: 2/);
+  assert.match(document.getElementById('selected-summary').textContent, /Проверено 4 · без проверки 0/);
+  const first = document.querySelector('.check-card[data-record="ТЗ5-0133"]');
+  assert.match(first.textContent, /Не соответствует/);
+  assert.match(first.textContent, /07\.12\.2026 11:38/);
+  assert.match(first.textContent, /Требует согласования/);
+  assert.equal(document.querySelectorAll('[data-action="run-task"]').length, 0, 'одиночных кнопок запуска в карточках нет');
+  assert.equal(document.querySelectorAll('.check-card .req-run').length, 0);
+  assert.equal(document.querySelectorAll('[data-action="toggle-detail"]').length, 0, 'стрелок раскрытия в карточках нет');
+  assert.equal(document.querySelectorAll('.req-toggle').length, 0);
+  const reportLink = first.querySelector('[data-action="show-report"]');
+  assert.equal(reportLink.textContent, 'Отчет');
+  assert.equal(reportLink.className, 'report-link');
+  assert.equal(first.querySelectorAll('.req-detail').length, 0, 'ответ в карточке не раскрывается на месте');
+});
+
+test('требование в дереве и корзина скрывают проверку, очистка списка сбрасывает выбор', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const leaf = document.querySelector('#tree [data-record-pick="ТЗ5-0133"]');
+  click(window, leaf);
+  assert.deepEqual(cards(document), ['ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.equal(document.querySelector('#tree [data-record-pick="ТЗ5-0133"]').getAttribute('aria-pressed'), 'false');
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (3)');
+  click(window, document.querySelector('#tree [data-record-pick="ТЗ5-0133"]'));
+  assert.equal(cards(document).length, 4);
+
+  click(window, document.querySelector('.check-card[data-record="ТЗ5-0140"] [data-action="dismiss"]'));
+  assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (3)');
+  assert.match(document.getElementById('selected-summary').textContent, /Выбрано 3 проверки/);
+
+  document.getElementById('clear-list').click();
+  assert.deepEqual(cards(document), []);
+  assert.equal(document.getElementById('package-run').disabled, true);
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет');
+  assert.match(document.getElementById('selected-list').textContent, /Список проверок пуст/);
+  assert.equal(document.querySelector('#tree [data-select="R3-1|1.2"]').getAttribute('aria-pressed'), 'false');
+
+  click(window, document.querySelector('#tree [data-select="R3-1|1.2"]'));
+  assert.match(document.getElementById('selected-list').textContent, /Проверки в разделе не настроены/);
+  click(window, document.querySelector('#tree [data-select="R3-1|1.1"]'));
+  assert.equal(cards(document).length, 4, 'повторный выбор раздела возвращает его проверки');
+});
+
+test('кнопка «Отчет» открывает окно с ответом и основаниями, окно задачи агенту открывается', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const card = document.querySelector('.check-card[data-record="ТЗ5-0133"]');
+  click(window, card.querySelector('[data-action="show-report"]'));
+  assert.equal(document.getElementById('report-dialog').open, true);
+  assert.equal(document.getElementById('report-title').textContent, 'Отчет проверки · ТЗ5-0133');
+  const modal = document.getElementById('report-body');
+  assert.match(modal.textContent, /Ответ агента/);
+  assert.match(modal.textContent, /Правило проверки/);
+  assert.match(modal.textContent, /Дословно в ТЗ/);
+  assert.match(modal.textContent, /Источник факта/);
+  assert.match(modal.textContent, /Потолок 2,200 м вместо 2,500 м\./);
+  assert.ok(modal.querySelector('.md table'), 'таблица ответа агента отрисована');
+  assert.ok(modal.querySelector('.req-toolbar-end .btn'), 'в окне доступны кнопки отчёта');
+  document.querySelector('#report-dialog [data-action="close-report"]').click();
+  assert.equal(document.getElementById('report-dialog').open, false);
+
+  click(window, card.querySelector('[data-action="show-prompt"]'));
+  assert.equal(document.getElementById('prompt-dialog').open, true);
+  assert.equal(document.getElementById('prompt-title').textContent, 'Задача агенту · ТЗ5-0133');
+  assert.equal(document.getElementById('prompt-task-text').value, 'Проверь ТЗ5-0133 по документации дома.');
+  assert.match(document.getElementById('prompt-count').textContent, /2\s000/);
+  const field = document.getElementById('prompt-task-text');
+  field.value = `${field.value} Дополнительное уточнение.`;
+  field.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.equal(document.getElementById('prompt-save').disabled, false);
+  document.querySelector('#prompt-dialog [data-action="prompt-preview-toggle"]').click();
+  assert.equal(document.getElementById('prompt-preview').hidden, false);
+  assert.match(document.getElementById('prompt-preview').textContent, /Задача: ТЗ5-0133/);
+  assert.match(document.getElementById('prompt-preview').textContent, /Материалы: АР — выпуск \(100 л\.\)/);
+  document.querySelector('#prompt-dialog [data-action="close-prompt"]').click();
+  assert.equal(document.getElementById('prompt-dialog').open, false);
+});
+
+test('смена дома меняет объект проверки: результаты другого дома неподтверждены', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const quarter = document.getElementById('quarter-select');
+  quarter.value = 'Квартал 3';
+  quarter.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle();
+  assert.equal(document.getElementById('house-select').value, '3.3');
+  assert.match(window.location.href, /quarter=%D0%9A%D0%B2%D0%B0%D1%80%D1%82%D0%B0%D0%BB\+3&house=3\.3/);
+  assert.deepEqual([...document.querySelectorAll('#tz-metrics .tz-metric b')].map((node) => node.textContent), ['488', '0', '478']);
+  assert.match(document.getElementById('selected-summary').textContent, /Проверено 0 · без проверки 4/);
+  assert.match(document.querySelector('.check-card[data-record="ТЗ5-0133"]').textContent, /Ожидает проверки/);
+});
+
+test('пакетный запуск отправляет задания с промптами и показывает итог опроса', async (t) => {
+  const sent = [];
+  let seq = 0;
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/nw/jobs' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        sent.push(body);
+        seq += 1;
+        return responseOf(201, { job: { id: `job-${seq}`, recordId: body.recordId, phase: 'queued' } });
+      }
+      if (url.pathname === '/api/nw/jobs' && method === 'GET' && sent.length) {
+        return responseOf(200, {
+          jobs: sent.map((body, index) => ({
+            id: `job-${index + 1}`, recordId: body.recordId, phase: 'done', recordUpdated: true,
+            reportPath: `/x/report-${index + 1}.pdf`, reportName: `Отчёт-${index + 1}.pdf`, updateNote: '',
+          })),
+        });
+      }
+      if (url.pathname === '/api/restart') return responseOf(200, { ok: true });
+      if (url.pathname === '/api/page-state' && sent.length) return responseOf(200, { builtAt: 1000 });
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  document.getElementById('package-run').click();
+  await settle(2300);
+  assert.equal(sent.length, 4);
+  assert.deepEqual(sent.map((entry) => entry.recordId), ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.equal(sent[0].agentId, 'custom/agent-9');
+  assert.equal(sent[0].quarter, 'Квартал 7');
+  assert.equal(sent[0].house, '7.3');
+  assert.match(sent[0].task, /^Задача: ТЗ5-0133 · Высота потолков/);
+  assert.match(sent[0].task, /Материалы: АР — выпуск \(100 л\.\)/);
+  for (const card of document.querySelectorAll('.check-card')) {
+    assert.match(card.querySelector('.req-run-note').textContent, /Проверка завершена · результат записи обновлён/);
+  }
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (4)');
+  assert.equal(document.getElementById('package-run').disabled, false);
+  assert.match(document.getElementById('run-log').textContent, /Пакет завершён · проверено 4 из 4/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('перегородка панелей регулирует ширину перетаскиванием и с клавиатуры', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const workspace = document.querySelector('.workspace');
+  const split = document.getElementById('split-workspace');
+  const left = document.getElementById('checks-pane');
+  assert.equal(split.getAttribute('role'), 'separator');
+  assert.equal(split.getAttribute('aria-orientation'), 'vertical');
+  Object.defineProperty(workspace, 'clientWidth', { configurable: true, value: 1200 });
+  Object.defineProperty(split, 'offsetWidth', { configurable: true, value: 24 });
+  left.getBoundingClientRect = () => ({ width: Number.parseFloat(workspace.style.getPropertyValue('--left-w')) || 640 });
+
+  split.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 640 }));
+  assert.equal(document.body.classList.contains('col-drag'), true);
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: 720 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: 720 }));
+  assert.equal(document.body.classList.contains('col-drag'), false);
+  assert.equal(workspace.style.getPropertyValue('--left-w'), '720px');
+  assert.equal(split.getAttribute('aria-valuenow'), '720');
+
+  // Пределы: левая панель не уже 320 px, правая — не уже 360 px при общей ширине 1176 px.
+  split.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 720 }));
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: -600 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true }));
+  assert.equal(workspace.style.getPropertyValue('--left-w'), '320px');
+  split.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 320 }));
+  window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: 2400 }));
+  window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true }));
+  assert.equal(workspace.style.getPropertyValue('--left-w'), '816px');
+  assert.equal(split.getAttribute('aria-valuemax'), '816');
+
+  split.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+  assert.equal(workspace.style.getPropertyValue('--left-w'), '');
+  split.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  assert.equal(workspace.style.getPropertyValue('--left-w'), '664px');
+  split.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+  assert.equal(workspace.style.getPropertyValue('--left-w'), '');
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('снимок выбора в sessionStorage восстанавливается после перезагрузки', async (t) => {
+  const stored = {
+    selectedNodes: ['R3-1|1.1'],
+    pickedRecords: ['ТЗ5-0143'],
+    hiddenRecords: ['ТЗ5-0133'],
+    openNodes: ['R3-1', 'R3-1|1.1'],
+    activeChapterId: 'R3-1',
+  };
+  const dom = openPage(t, { stored });
+  await settle();
+  const document = dom.window.document;
+  assert.equal(dom.window.__demoErrors, undefined);
+  assert.deepEqual(cards(document), ['ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (3)');
+});
