@@ -638,6 +638,28 @@ async function restartRoute(req, res, pathname, restartPath, onRestart) {
   return true;
 }
 
+// Штамп сборки из мета-тега страницы: вкладка сравнивает его со своим встроенным штампом, поэтому
+// сервер отдаёт ровно то же значение, что записано в HTML, а не время изменения файла.
+const BUILD_STAMP = /<meta name="page-built-at" content="([^"]+)">/;
+async function buildStampOf(page, fallback) {
+  try {
+    const handle = await open(page, 'r');
+    try {
+      const head = Buffer.alloc(1024);
+      const { bytesRead } = await handle.read(head, 0, head.length, 0);
+      const match = BUILD_STAMP.exec(head.subarray(0, bytesRead).toString('utf8'));
+      const ms = match ? Date.parse(match[1]) : NaN;
+      return Number.isFinite(ms) ? ms : fallback;
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    // Страница ещё не собрана или не читается — остаётся время изменения файла.
+    void error;
+    return fallback;
+  }
+}
+
 // Состояние страниц для опроса вкладками: момент последней сборки TZ-structured/TZ-reports и последний
 // успешный анализ записи. Сборка новее встроенного в страницу штампа — вкладка перезагружается сама.
 // Возвращает true, если путь относится к нему.
@@ -647,11 +669,12 @@ async function pageStateRoute(req, res, pathname, { pages, lastAnalysisPath }) {
     assertSameHost(req);
     const method = req.method ?? 'GET';
     if (method !== 'GET') throw new Reply(405, `метод ${method} не поддерживается`);
-    let builtAt = 0;
+    let fallback = 0;
     for (const page of pages) {
       const info = await stat(page).catch(() => null);
-      if (info) builtAt = Math.max(builtAt, info.mtimeMs);
+      if (info) fallback = Math.max(fallback, info.mtimeMs);
     }
+    const builtAt = pages.length ? await buildStampOf(pages[0], fallback) : fallback;
     let lastAnalysis = null;
     try {
       lastAnalysis = JSON.parse(await readFile(lastAnalysisPath, 'utf8'));
@@ -982,6 +1005,7 @@ async function documentsRoute(req, res, pathname, { root }) {
 export function createDemoServer({
   tasksPath = TASKS_PATH,
   records = null,
+  pages = [INDEX, REPORTS_PAGE],
   nwUrl = NW_URL_DEFAULT,
   settingsPath = SETTINGS_PATH,
   restartPath = RESTART_PATH,
@@ -1356,7 +1380,7 @@ export function createDemoServer({
     if (await jobRoutes(req, res, pathname, records, customChecksPath)) return;
     if (await nwRoutes(req, res, pathname, search, nwUrl, analysesPath)) return;
     if (await agentSettings(req, res, pathname, settingsPath)) return;
-    if (await pageStateRoute(req, res, pathname, { pages: [INDEX, REPORTS_PAGE], lastAnalysisPath })) return;
+    if (await pageStateRoute(req, res, pathname, { pages, lastAnalysisPath })) return;
     if (await restartRoute(req, res, pathname, restartPath, onRestart)) return;
     // Страница старого демо на этом сервере не раздаётся: её адрес ведёт на корень (structured).
     if (pathname === '/TZ-control.html') {
