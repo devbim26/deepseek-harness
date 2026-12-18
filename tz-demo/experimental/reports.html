@@ -3,32 +3,191 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>NW · Итоги проверок</title>
 <style>
-:root { --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd; --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc; --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c; --radius: 10px; --radius-sm: 6px; --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --shadow: 0 1px 2px rgba(15, 27, 45, .06); }
+:root {
+  --accent: #1e88e5; --accent-strong: #1565c0; --accent-tint: #e6f2fd;
+  --bg: #f4f6f9; --surface: #fff; --line: #dfe5ec; --line-strong: #c6d0dc;
+  --ink: #0f1b2d; --ink-2: #3b4a60; --ink-3: #66768c;
+  --pass-bg: #e3f3ea; --pass-ink: #146c45;
+  --partial-bg: #fbf0da; --partial-ink: #8a5714;
+  --fail-bg: #fbe8e8; --fail-ink: #b12f2f;
+  --nd-bg: #eceff3; --nd-ink: #4d5c70;
+  --bar-pass: #3aa76d; --bar-partial: #d9a03c; --bar-fail: #d05252; --bar-nd: #c3cedb;
+  --radius: 10px; --radius-sm: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(15, 27, 45, .06);
+  --run-cols: 190px 160px 155px minmax(0, 1fr) 190px;
+}
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 500; }
+button, input, select { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
-.topbar { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; gap: 16px; padding: 0 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 8px; white-space: nowrap; text-decoration: none; }
-.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 13px; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.topbar { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; text-decoration: none; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-family: var(--font); font-weight: 500; font-size: 13px; }
 .brand-name { font-weight: 500; font-size: 17px; }
-.brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 4px; }
+.brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
 .system-title { flex: 1 1 auto; min-width: 0; color: var(--accent-strong); font-size: clamp(18px, 1.45vw, 27px); font-weight: 500; letter-spacing: .012em; line-height: 1.15; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.page-nav { display: flex; align-items: center; gap: 8px; }
+.page-nav { display: flex; align-items: center; gap: var(--s2); }
 .page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
 .page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 .page-nav a[aria-current="page"] svg { color: #fff; }
-.page { width: min(900px, 100%); margin: 0 auto; padding: 40px 32px; }
-.panel { padding: 40px 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
-.eyebrow { color: var(--accent-strong); font-size: 15px; font-weight: 500; letter-spacing: .02em; text-transform: uppercase; }
-h1 { margin: 10px 0 12px; font-size: 30px; font-weight: 500; letter-spacing: -.02em; }
-p { margin: 0 0 18px; color: var(--ink-2); }
-.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 500; text-decoration: none; }
-.btn:hover { border-color: var(--accent); background: var(--accent-tint); }
-@media (max-width: 1024px) { .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px 24px; row-gap: 8px; } .system-title { font-size: clamp(18px, 1.8vw, 23px); } .page-nav { flex-basis: 100%; justify-content: flex-end; } }
-@media (max-width: 720px) { .topbar { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "title" "nav"; gap: 8px; padding: 10px 16px; } .brand { grid-area: brand; } .brand-sep { display: none; } .system-title { grid-area: title; font-size: 16px; white-space: normal; overflow: visible; } .page-nav { grid-area: nav; justify-self: end; flex-basis: auto; } .page { padding: 20px 16px; } .panel { padding: 24px 18px; } }
+
+.page { width: min(1400px, 100%); margin: 0 auto; padding: var(--s5) var(--s6) 48px; }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s3) var(--s4); }
+.eyebrow { color: var(--accent-strong); font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s2) 0 var(--s3); }
+h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
+.demo-badge { padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--nd-bg); color: var(--ink-2); font-size: 12px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
+.lead { max-width: 72ch; color: var(--ink-2); }
+
+.summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: var(--s5); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.summary-item { display: grid; gap: 2px; min-width: 0; padding: 14px 20px; }
+.summary-item + .summary-item { border-left: 1px solid var(--line); }
+.summary-value { font-size: 26px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.summary-label { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
+.summary-value.is-pass { color: var(--pass-ink); }
+.summary-value.is-partial { color: var(--partial-ink); }
+.summary-value.is-fail { color: var(--fail-ink); }
+.summary-value.is-nd { color: var(--nd-ink); }
+
+.panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.toolbar { margin-top: var(--s4); overflow: hidden; }
+.toolbar-main { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); padding: 14px var(--s4); }
+.search-field { position: relative; display: block; flex: 1 1 260px; min-width: 0; }
+.search-icon { position: absolute; top: 50%; left: 11px; width: 16px; height: 16px; color: var(--ink-3); transform: translateY(-50%); pointer-events: none; }
+.search-field input { width: 100%; min-height: 36px; padding: 6px 10px 6px 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 14px; }
+.search-field input::placeholder { color: var(--ink-3); opacity: 1; }
+.search-field input:focus-visible { border-color: var(--accent); }
+.field { display: flex; flex: 0 1 168px; flex-direction: column; gap: 4px; min-width: 0; }
+.field-label { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; }
+.field select { width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; }
+.field select:focus-visible { border-color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-tint); }
+.btn:disabled { border-color: var(--line); background: var(--bg); color: var(--ink-3); cursor: not-allowed; }
+.toolbar-sort { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: 10px var(--s4); border-top: 1px solid var(--line); background: #fbfcfe; }
+.sort-label { color: var(--ink-3); font-size: 12px; letter-spacing: .02em; white-space: nowrap; }
+.sort-buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.sort-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+.sort-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.sort-btn[aria-pressed="true"] { border-color: var(--accent-strong); background: var(--accent-tint); color: var(--accent-strong); }
+.sort-arrow { flex: none; width: 12px; height: 12px; opacity: .35; transition: transform .15s ease, opacity .15s ease; }
+.sort-btn[aria-pressed="true"] .sort-arrow { opacity: 1; }
+.sort-btn.is-desc .sort-arrow { transform: rotate(180deg); }
+.result-count { margin-left: auto; color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.list-head { display: grid; grid-template-columns: var(--run-cols); gap: var(--s4); margin-top: var(--s5); padding: 0 var(--s4) var(--s2); color: var(--ink-3); font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.run-list { margin-top: 0; }
+.run-row { display: grid; grid-template-columns: var(--run-cols); gap: var(--s4); align-items: center; padding: 14px var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s ease; }
+.run-row + .run-row { margin-top: var(--s2); }
+.run-row:hover { border-color: var(--line-strong); }
+.run-cell { min-width: 0; }
+.run-number { display: block; color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.3; white-space: nowrap; }
+.run-date { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.run-house { display: block; color: var(--ink); font-size: 13.5px; font-weight: 500; line-height: 1.35; }
+.run-tz { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12px; line-height: 1.35; }
+.section-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.section-chip { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink-2); font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .02em; line-height: 1.45; white-space: nowrap; }
+.run-checks-head { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
+.run-total { color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+.run-total b { margin-right: 3px; color: var(--ink); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.run-share { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.result-bar { display: flex; height: 6px; margin: 6px 0 7px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.result-seg { display: block; height: 100%; }
+.result-seg.is-pass { background: var(--bar-pass); }
+.result-seg.is-partial { background: var(--bar-partial); }
+.result-seg.is-fail { background: var(--bar-fail); }
+.result-seg.is-nd { background: var(--bar-nd); }
+.status-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 1.45; white-space: nowrap; }
+.status-pill b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-pill.is-pass { background: var(--pass-bg); color: var(--pass-ink); }
+.status-pill.is-partial { background: var(--partial-bg); color: var(--partial-ink); }
+.status-pill.is-fail { background: var(--fail-bg); color: var(--fail-ink); }
+.status-pill.is-nd { background: var(--nd-bg); color: var(--nd-ink); }
+.run-cell-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.verdict { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.verdict.is-warn { background: var(--partial-bg); color: var(--partial-ink); }
+.verdict.is-clean { background: var(--pass-bg); color: var(--pass-ink); }
+.verdict.is-stopped { background: var(--nd-bg); color: var(--nd-ink); }
+.run-meta { color: var(--ink-3); font-size: 12px; line-height: 1.4; }
+
+.empty { margin-top: var(--s5); padding: 36px var(--s5); border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); text-align: center; }
+.empty-title { margin-bottom: 4px; color: var(--ink); font-size: 16px; font-weight: 500; }
+.empty p { margin: 0; }
+.empty .btn { margin-top: var(--s4); }
+
+@media (hover: hover) {
+  .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+  .page-nav a:hover svg { color: var(--accent-strong); }
+  .page-nav a[aria-current="page"]:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .page-nav a[aria-current="page"]:hover svg { color: #fff; }
+}
+@media (max-width: 1200px) {
+  .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px var(--s5); row-gap: var(--s2); }
+  .system-title { font-size: clamp(18px, 1.8vw, 23px); }
+  .page-nav { flex-basis: 100%; justify-content: flex-end; }
+  .list-head { display: none; }
+  .run-list { margin-top: var(--s5); }
+  .run-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pkg verdict" "house sections" "checks checks"; gap: 10px var(--s4); align-items: start; }
+  .run-cell-pkg { grid-area: pkg; }
+  .run-cell-verdict { grid-area: verdict; align-items: flex-end; text-align: right; }
+  .run-cell-house { grid-area: house; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s3); }
+  .run-cell-sections { grid-area: sections; justify-self: start; }
+  .run-cell-checks { grid-area: checks; padding-top: 10px; border-top: 1px dashed var(--line); }
+}
+@media (max-width: 900px) {
+  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary-item:nth-child(3n + 1) { border-left: 0; }
+  .summary-item:nth-child(n + 4) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 720px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "title" "nav"; gap: var(--s2); padding: 10px var(--s4); height: auto; }
+  .brand { grid-area: brand; }
+  .brand-name { font-size: 15px; }
+  .brand-sep { display: none; }
+  .system-title { grid-area: title; font-size: 16px; line-height: 1.4; white-space: normal; overflow: visible; }
+  .page-nav { grid-area: nav; justify-self: end; flex-basis: auto; gap: var(--s1); }
+  .page { padding: var(--s4) var(--s4) 32px; }
+  .search-field { flex-basis: 100%; }
+  .field { flex: 1 1 140px; }
+  .toolbar-main { padding: 12px var(--s3); }
+  .toolbar-sort { padding: 10px var(--s3); }
+  .run-row { padding: 12px var(--s3); }
+  .result-count { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .page-nav a { padding: 0 10px; }
+  .page-nav a svg { display: none; }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-item { border-left: 1px solid var(--line); }
+  .summary-item:nth-child(2n + 1) { border-left: 0; }
+  .summary-item:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .sort-label { flex-basis: 100%; }
+  .result-count { flex-basis: 100%; }
+  .run-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pkg" "house" "sections" "checks" "verdict"; }
+  .run-cell-verdict { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s2); text-align: left; }
+  .run-meta { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .sort-btn, .sort-arrow, .run-row { transition: none; }
+}
+/* Плавающая кнопка ассистента не ближе 24 px к краю, как остальные элементы страницы. */
+.as-root .as-fab { right: var(--s5); bottom: var(--s5); }
 </style>
 <link rel="stylesheet" href="/assistant.css">
 </head>
@@ -43,13 +202,303 @@ p { margin: 0 0 18px; color: var(--ink-2); }
   </nav>
 </header>
 <main class="page">
-  <section class="panel">
-    <p class="eyebrow">Экспериментальный интерфейс</p>
-    <h1>Итоги проверок</h1>
-    <p>Вторая страница экспериментального интерфейса будет собрана на следующем шаге. Данные и запуск проверок уже доступны на странице «Проверки».</p>
-    <a class="btn" href="/index.html">Перейти к проверкам</a>
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Проверки проектной документации</p>
+      <div class="title-row">
+        <h1>Итоги проверок</h1>
+        <span class="demo-badge" title="Страница-шаблон: прогоны пакетов демонстрационные">демо-данные</span>
+      </div>
+      <p class="lead">Прогоны пакетов проверок по домам и разделам: дата, состав, результаты и готовность отчёта. Шаблон страницы на демонстрационных данных.</p>
+    </div>
+  </header>
+
+  <section class="summary" aria-label="Сводка по показанным пакетам">
+    <div class="summary-item"><b class="summary-value" id="sum-packs">0</b><span class="summary-label">пакетов</span></div>
+    <div class="summary-item"><b class="summary-value" id="sum-checks">0</b><span class="summary-label">проверок</span></div>
+    <div class="summary-item"><b class="summary-value is-pass" id="sum-pass">0</b><span class="summary-label">ок</span></div>
+    <div class="summary-item"><b class="summary-value is-partial" id="sum-partial">0</b><span class="summary-label">частично</span></div>
+    <div class="summary-item"><b class="summary-value is-fail" id="sum-fail">0</b><span class="summary-label">не ок</span></div>
+    <div class="summary-item"><b class="summary-value is-nd" id="sum-nd">0</b><span class="summary-label">не проверено</span></div>
   </section>
+
+  <section class="panel toolbar" aria-label="Поиск, фильтры и сортировка">
+    <div class="toolbar-main">
+      <label class="search-field">
+        <span class="sr-only">Поиск по пакетам</span>
+        <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3 3"/></svg>
+        <input type="search" id="search" placeholder="Номер пакета, дом или раздел…" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field"><span class="field-label">Период</span><select id="filter-period">
+        <option value="">За всё время</option>
+        <option value="24h">За последние 24 часа</option>
+        <option value="7d">За последнюю неделю</option>
+        <option value="30d">За последний месяц</option>
+      </select></label>
+      <label class="field"><span class="field-label">Дом</span><select id="filter-house"><option value="">Все дома</option></select></label>
+      <label class="field"><span class="field-label">Раздел</span><select id="filter-section"><option value="">Все разделы</option></select></label>
+      <label class="field"><span class="field-label">Результат</span><select id="filter-result">
+        <option value="">Все результаты</option>
+        <option value="remarks">С замечаниями</option>
+        <option value="clean">Без замечаний</option>
+        <option value="stopped">Не завершён</option>
+      </select></label>
+      <button type="button" class="btn" id="reset-filters" disabled>Сбросить фильтры</button>
+    </div>
+    <div class="toolbar-sort">
+      <span class="sort-label" id="sort-label">Сортировка</span>
+      <div class="sort-buttons" role="group" aria-labelledby="sort-label">
+        <button type="button" class="sort-btn" data-sort="date" aria-pressed="true" title="Сортировка по: дата (по убыванию). Нажмите, чтобы изменить направление.">Дата<svg class="sort-arrow" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5v-9"/><path d="m4.5 7 3.5-3.5L11.5 7"/></svg></button>
+        <button type="button" class="sort-btn" data-sort="house" aria-pressed="false">Дом<svg class="sort-arrow" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5v-9"/><path d="m4.5 7 3.5-3.5L11.5 7"/></svg></button>
+        <button type="button" class="sort-btn" data-sort="section" aria-pressed="false">Разделы<svg class="sort-arrow" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5v-9"/><path d="m4.5 7 3.5-3.5L11.5 7"/></svg></button>
+        <button type="button" class="sort-btn" data-sort="checks" aria-pressed="false">Проверок<svg class="sort-arrow" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5v-9"/><path d="m4.5 7 3.5-3.5L11.5 7"/></svg></button>
+        <button type="button" class="sort-btn" data-sort="fail" aria-pressed="false">Не ок<svg class="sort-arrow" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5v-9"/><path d="m4.5 7 3.5-3.5L11.5 7"/></svg></button>
+      </div>
+      <span class="result-count" id="result-count" role="status" aria-live="polite">Показано 0 из 0</span>
+    </div>
+  </section>
+
+  <div class="list-head" aria-hidden="true">
+    <span>Пакет</span><span>Дом</span><span>Разделы</span><span>Проверки</span><span>Итог</span>
+  </div>
+  <section class="run-list" id="run-list" aria-labelledby="list-title">
+    <h2 class="sr-only" id="list-title">Прогоны пакетов</h2>
+  </section>
+  <div class="empty" id="empty-state" hidden>
+    <p class="empty-title">Пакеты не найдены</p>
+    <p>Измените условия поиска или сбросьте фильтры.</p>
+    <button type="button" class="btn" id="reset-empty">Сбросить фильтры</button>
+  </div>
 </main>
+<script>
+window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const plural = (n, one, few, many) => {
+    const m10 = n % 10;
+    const m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+  };
+  const fmt = (n) => Number(n).toLocaleString('ru-RU');
+  const fold = (text) => String(text ?? '').toLowerCase().replace(/ё/g, 'е');
+  const formatDateTime = (iso) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+    return match ? `${match[3]}.${match[2]}.${match[1]} · ${match[4]}:${match[5]}` : iso;
+  };
+
+  // Демонстрационные прогоны пакетов: шаблон страницы до подключения журнала прогонов.
+  const RUNS = [
+    { n: 28, at: '2026-12-18T16:42', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР', 'КР', 'ОВ', 'ВК'], total: 110, pass: 68, partial: 7, fail: 25, nd: 10, minutes: 42, status: 'done', report: 'full' },
+    { n: 27, at: '2026-12-18T11:05', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР'], total: 36, pass: 24, partial: 3, fail: 7, nd: 2, minutes: 18, status: 'done', report: 'full' },
+    { n: 26, at: '2026-12-17T18:20', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['АР', 'ОВ', 'ВК'], total: 84, pass: 61, partial: 5, fail: 12, nd: 6, minutes: 31, status: 'done', report: 'full' },
+    { n: 25, at: '2026-12-17T09:10', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['КР'], total: 52, pass: 52, partial: 0, fail: 0, nd: 0, minutes: 17, status: 'done', report: 'full' },
+    { n: 24, at: '2026-12-16T15:33', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['КР'], total: 48, pass: 40, partial: 2, fail: 4, nd: 2, minutes: 21, status: 'done', report: 'full' },
+    { n: 23, at: '2026-12-15T12:04', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['ОВ'], total: 26, pass: 22, partial: 1, fail: 3, nd: 0, minutes: 9, status: 'done', report: 'full' },
+    { n: 22, at: '2026-12-12T10:15', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['ВК'], total: 19, pass: 19, partial: 0, fail: 0, nd: 0, minutes: 7, status: 'done', report: 'full' },
+    { n: 21, at: '2026-12-10T16:48', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['ОВ'], total: 22, pass: 18, partial: 2, fail: 2, nd: 0, minutes: 8, status: 'done', report: 'full' },
+    { n: 20, at: '2026-12-08T14:22', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР'], total: 36, pass: 21, partial: 4, fail: 5, nd: 6, minutes: 16, status: 'done', report: 'protocol' },
+    { n: 19, at: '2026-12-05T13:07', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР', 'КР'], total: 84, pass: 71, partial: 2, fail: 6, nd: 5, minutes: 29, status: 'done', report: 'full' },
+    { n: 18, at: '2026-12-03T09:40', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['АР', 'КР', 'ОВ', 'ВК'], total: 94, pass: 44, partial: 3, fail: 4, nd: 43, minutes: 12, status: 'stopped', report: 'protocol' },
+    { n: 17, at: '2026-11-26T10:30', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР', 'ОВ', 'ВК'], total: 10, pass: 6, partial: 1, fail: 2, nd: 1, minutes: 14, status: 'done', report: 'full' },
+  ];
+
+  const SORT_TEXT = { date: 'дата', house: 'дом', section: 'разделы', checks: 'число проверок', fail: 'число не ок' };
+  const SORT_DEFAULTS = { date: 'desc', house: 'asc', section: 'asc', checks: 'desc', fail: 'desc' };
+  const REPORT_TEXT = { full: 'протокол + приложение', protocol: 'только протокол', none: 'отчёта нет' };
+  const PERIOD_MS = { '24h': 24 * 60 * 60 * 1000, '7d': 7 * 24 * 60 * 60 * 1000, '30d': 30 * 24 * 60 * 60 * 1000 };
+  // В шаблоне периоды считаются от самого свежего демо-пакета; с журналом прогонов опорой станет Date.now().
+  const NOW = Math.max(...RUNS.map((run) => Date.parse(run.at)));
+  const state = { search: '', period: '', house: '', section: '', result: '', sort: 'date', dir: 'desc' };
+
+  const houseKey = (run) => `${run.quarter}|${run.house}`;
+  const houseLabel = (run) => `${run.quarter} · дом ${run.house}`;
+  const resultKind = (run) => {
+    if (run.status === 'stopped') return 'stopped';
+    if (run.partial + run.fail > 0) return 'remarks';
+    if (run.nd > 0) return 'stopped';
+    return 'clean';
+  };
+  const verdictOf = (run) => {
+    const kind = resultKind(run);
+    if (kind === 'remarks') return { kind, label: 'С замечаниями', cls: 'is-warn' };
+    if (kind === 'clean') return { kind, label: 'Без замечаний', cls: 'is-clean' };
+    return { kind, label: 'Не завершён', cls: 'is-stopped' };
+  };
+
+  function initFilters() {
+    const houses = [...new Map(RUNS.map((run) => [houseKey(run), houseLabel(run)])).entries()].sort(([a], [b]) => a.localeCompare(b, 'ru', { numeric: true }));
+    $('#filter-house').insertAdjacentHTML('beforeend', houses.map(([key, label]) => `<option value="${esc(key)}">${esc(label)}</option>`).join(''));
+    const sections = [...new Set(RUNS.flatMap((run) => run.sections))].sort((a, b) => a.localeCompare(b, 'ru'));
+    $('#filter-section').insertAdjacentHTML('beforeend', sections.map((section) => `<option value="${esc(section)}">${esc(section)}</option>`).join(''));
+  }
+
+  function matches(run) {
+    if (state.period && NOW - Date.parse(run.at) > PERIOD_MS[state.period]) return false;
+    if (state.house && houseKey(run) !== state.house) return false;
+    if (state.section && !run.sections.includes(state.section)) return false;
+    if (state.result && resultKind(run) !== state.result) return false;
+    if (state.search) {
+      const verdict = verdictOf(run);
+      const haystack = fold([
+        `пакет ${run.n}`, run.n, run.quarter, `дом ${run.house}`, run.house,
+        `тз ревизия ${run.tz}`, ...run.sections, verdict.label,
+      ].join(' '));
+      if (!haystack.includes(state.search)) return false;
+    }
+    return true;
+  }
+
+  const sortValue = (run) => {
+    if (state.sort === 'date') return run.at;
+    if (state.sort === 'house') return `${run.quarter} ${run.house}`;
+    if (state.sort === 'section') return [...run.sections].sort((a, b) => a.localeCompare(b, 'ru'))[0] ?? '';
+    if (state.sort === 'checks') return run.total;
+    return run.fail;
+  };
+
+  function sortRuns(list) {
+    const sign = state.dir === 'asc' ? 1 : -1;
+    return list.slice().sort((a, b) => {
+      const av = sortValue(a);
+      const bv = sortValue(b);
+      const cmp = typeof av === 'number' && typeof bv === 'number'
+        ? av - bv
+        : String(av).localeCompare(String(bv), 'ru', { numeric: true });
+      if (cmp === 0) return b.at.localeCompare(a.at) || b.n - a.n;
+      return cmp * sign;
+    });
+  }
+
+  function updateSummary(list) {
+    const totals = { total: 0, pass: 0, partial: 0, fail: 0, nd: 0 };
+    for (const run of list) {
+      totals.total += run.total;
+      totals.pass += run.pass;
+      totals.partial += run.partial;
+      totals.fail += run.fail;
+      totals.nd += run.nd;
+    }
+    $('#sum-packs').textContent = fmt(list.length);
+    $('#sum-checks').textContent = fmt(totals.total);
+    $('#sum-pass').textContent = fmt(totals.pass);
+    $('#sum-partial').textContent = fmt(totals.partial);
+    $('#sum-fail').textContent = fmt(totals.fail);
+    $('#sum-nd').textContent = fmt(totals.nd);
+  }
+
+  function rowHtml(run) {
+    const verdict = verdictOf(run);
+    const percent = run.total ? Math.round((run.pass / run.total) * 100) : 0;
+    const segments = [
+      ['pass', run.pass], ['partial', run.partial], ['fail', run.fail], ['nd', run.nd],
+    ].filter(([, count]) => count > 0).map(([tone, count]) => `<span class="result-seg is-${tone}" style="width:${(count / run.total * 100).toFixed(2)}%"></span>`).join('');
+    const barLabel = `Результаты: ок ${run.pass}, частично ${run.partial}, не ок ${run.fail}, не проверено ${run.nd} из ${run.total}`;
+    const reportText = REPORT_TEXT[run.report] ?? REPORT_TEXT.none;
+    const meta = [`${run.minutes} мин`, reportText].join(' · ');
+    const label = `Пакет № ${run.n}, ${houseLabel(run)}, ${run.total} ${plural(run.total, 'проверка', 'проверки', 'проверок')}, ${verdict.label}`;
+    return `<article class="run-row" data-package="${run.n}" aria-label="${esc(label)}">
+      <div class="run-cell run-cell-pkg">
+        <span class="run-number">Пакет № ${run.n}</span>
+        <time class="run-date" datetime="${esc(run.at)}">${esc(formatDateTime(run.at))}</time>
+      </div>
+      <div class="run-cell run-cell-house">
+        <span class="run-house">${esc(run.quarter)} · дом ${esc(run.house)}</span>
+        <span class="run-tz">ТЗ, ревизия ${esc(run.tz)}</span>
+      </div>
+      <div class="run-cell run-cell-sections">
+        <div class="section-chips" aria-label="Разделы">${run.sections.map((section) => `<span class="section-chip">${esc(section)}</span>`).join('')}</div>
+      </div>
+      <div class="run-cell run-cell-checks">
+        <div class="run-checks-head">
+          <span class="run-total"><b>${fmt(run.total)}</b> ${plural(run.total, 'проверка', 'проверки', 'проверок')}</span>
+          <span class="run-share">${percent}% ок</span>
+        </div>
+        <div class="result-bar" role="img" aria-label="${esc(barLabel)}">${segments}</div>
+        <div class="status-pills">
+          <span class="status-pill is-pass" title="Соответствует"><b>${fmt(run.pass)}</b> ок</span>
+          <span class="status-pill is-partial" title="Соответствует частично"><b>${fmt(run.partial)}</b> частично</span>
+          <span class="status-pill is-fail" title="Не соответствует"><b>${fmt(run.fail)}</b> не ок</span>
+          <span class="status-pill is-nd" title="Не проверено"><b>${fmt(run.nd)}</b> не проверено</span>
+        </div>
+      </div>
+      <div class="run-cell run-cell-verdict">
+        <span class="verdict ${verdict.cls}">${esc(verdict.label)}</span>
+        <span class="run-meta">${esc(meta)}</span>
+      </div>
+    </article>`;
+  }
+
+  function updateSortButtons() {
+    for (const button of document.querySelectorAll('.sort-btn')) {
+      const active = button.dataset.sort === state.sort;
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('is-desc', active && state.dir === 'desc');
+      const dirText = state.dir === 'asc' ? 'по возрастанию' : 'по убыванию';
+      const label = active
+        ? `Сортировать по ${SORT_TEXT[state.sort]}: ${dirText}. Нажмите, чтобы изменить направление`
+        : `Сортировать по ${SORT_TEXT[button.dataset.sort]}`;
+      button.setAttribute('aria-label', label);
+      button.title = active ? `${label}.` : label;
+    }
+  }
+
+  function render() {
+    const shown = sortRuns(RUNS.filter(matches));
+    updateSummary(shown);
+    $('#result-count').textContent = `Показано ${shown.length} из ${RUNS.length}`;
+    $('#run-list').innerHTML = shown.map(rowHtml).join('');
+    $('#empty-state').hidden = shown.length > 0;
+    $('#reset-filters').disabled = !(state.search || state.period || state.house || state.section || state.result);
+    updateSortButtons();
+  }
+
+  function resetFilters() {
+    state.search = '';
+    state.period = '';
+    state.house = '';
+    state.section = '';
+    state.result = '';
+    $('#search').value = '';
+    $('#filter-period').value = '';
+    $('#filter-house').value = '';
+    $('#filter-section').value = '';
+    $('#filter-result').value = '';
+    render();
+  }
+
+  $('#search').addEventListener('input', (event) => {
+    state.search = fold(event.target.value.trim().replace(/\s+/g, ' '));
+    render();
+  });
+  $('#filter-period').addEventListener('change', (event) => { state.period = event.target.value; render(); });
+  $('#filter-house').addEventListener('change', (event) => { state.house = event.target.value; render(); });
+  $('#filter-section').addEventListener('change', (event) => { state.section = event.target.value; render(); });
+  $('#filter-result').addEventListener('change', (event) => { state.result = event.target.value; render(); });
+  $('#reset-filters').addEventListener('click', resetFilters);
+  $('#reset-empty').addEventListener('click', resetFilters);
+
+  for (const button of document.querySelectorAll('.sort-btn')) {
+    button.addEventListener('click', () => {
+      const field = button.dataset.sort;
+      if (state.sort === field) {
+        state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sort = field;
+        state.dir = SORT_DEFAULTS[field];
+      }
+      render();
+    });
+  }
+
+  initFilters();
+  render();
+})();
+</script>
 <script src="/assistant-render.js"></script>
 <script src="/assistant.js"></script>
 </body>
