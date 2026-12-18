@@ -356,8 +356,15 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .system-card { display: grid; gap: 8px; min-width: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
 .system-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .system-card-actions { display: flex; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
-.system-card-actions .report-link { min-height: 24px; padding: 1px 8px; font-size: 11.5px; }
 .system-card-run { min-height: 26px; padding: 0 8px; font-size: 11.5px; }
+.system-card-report-row { display: flex; }
+.system-report-link { min-height: 30px; padding: 3px 14px; font-size: 12.5px; }
+.system-result-details { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 0 9px; }
+.system-result-details > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer; list-style: none; }
+.system-result-details > summary::-webkit-details-marker { display: none; }
+.system-result-details > summary::before { content: '▸'; color: var(--ink-3); font-size: 11px; }
+.system-result-details[open] > summary::before { content: '▾'; }
+.system-result-body { display: grid; gap: 8px; padding: 0 0 9px; }
 .system-report .system-standards-list.is-scroll { max-height: 320px; }
 .report-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .system-card-dismiss { width: 24px; height: 24px; }
@@ -1658,24 +1665,26 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       `упоминаний: ${result.mentions ?? 0}`,
       checkedMs ? `проверено ${formatStamp(checkedMs)}` : '',
     ].filter(Boolean).join(' · ');
-    const parts = [];
+    const sections = [];
     if (inactive.length) {
-      parts.push(`<section class="system-standards is-inactive"><h4>Неактуальные стандарты (${inactive.length})</h4><div class="system-standards-list">${inactive.map((item) => systemStandardRowHtml(item, true)).join('')}</div></section>`);
+      sections.push(`<section class="system-standards is-inactive"><h4>Неактуальные стандарты (${inactive.length})</h4><div class="system-standards-list">${inactive.map((item) => systemStandardRowHtml(item, true)).join('')}</div></section>`);
     }
     if (notFound.length) {
-      parts.push(`<section class="system-standards"><h4>Не найдены в базе (${notFound.length})</h4><div class="system-standards-list is-scroll">${notFound.map((item) => systemStandardRowHtml(item, false)).join('')}</div></section>`);
+      sections.push(`<section class="system-standards"><h4>Не найдены в базе (${notFound.length})</h4><div class="system-standards-list is-scroll">${notFound.map((item) => systemStandardRowHtml(item, false)).join('')}</div></section>`);
     }
     if (active.length) {
-      parts.push(`<details class="system-standards"><summary>Действующие стандарты (${active.length})</summary><div class="system-standards-list is-scroll">${active.map((item) => systemStandardRowHtml(item, false)).join('')}</div></details>`);
+      sections.push(`<section class="system-standards"><h4>Действующие стандарты (${active.length})</h4><div class="system-standards-list is-scroll">${active.map((item) => systemStandardRowHtml(item, false)).join('')}</div></section>`);
     }
-    if (!standards.length) parts.push('<p class="system-meta">В документе не найдено ссылок на нормативные документы.</p>');
+    const output = standards.length
+      ? `<details class="system-result-details"><summary>Список норм (${standards.length})</summary><div class="system-result-body">${sections.join('')}</div></details>`
+      : '<p class="system-meta">В документе не найдено ссылок на нормативные документы.</p>';
     return `<div class="system-counts">
         <span class="status-pill is-pass"><b>${counts.active ?? 0}</b> действующих</span>
         <span class="status-pill is-fail"><b>${counts.inactive ?? 0}</b> неактуальных</span>
         <span class="status-pill is-nd"><b>${counts.notFound ?? 0}</b> не найдено</span>
       </div>
       <p class="system-meta">${esc(meta)}</p>
-      ${parts.join('')}`;
+      ${output}`;
   }
   function systemCardHtml(key) {
     const doc = systemDocOf(key);
@@ -1707,10 +1716,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
     const actions = `<div class="system-card-actions">
       <span class="verdict verdict-${status.tone}" title="${esc(status.title)}">${esc(status.label)}</span>
-      ${job ? '' : `${result ? `<button type="button" class="report-link" data-system-report="${esc(key)}" title="Открыть отчет проверки актуальности норм в окне">Отчет</button>` : ''}
-      <button type="button" class="btn btn-sm system-card-run" data-system-run-doc="${esc(key)}"${state.systemBusy ? ' disabled' : ''} title="Проверить документ ещё раз">Проверить</button>
+      ${job ? '' : `<button type="button" class="btn btn-sm system-card-run" data-system-run-doc="${esc(key)}"${state.systemBusy ? ' disabled' : ''} title="Проверить документ ещё раз">Проверить</button>
       <button type="button" class="req-icon system-card-dismiss" data-system-dismiss="${esc(key)}" aria-label="Убрать документ ${esc(file)} из списка проверок" title="Убрать из списка проверок">${CLOSE_ICON}</button>`}
     </div>`;
+    const reportRow = !job && result
+      ? `<div class="system-card-report-row"><button type="button" class="report-link system-report-link" data-system-report="${esc(key)}" title="Открыть отчет проверки актуальности норм в окне">Отчет</button></div>`
+      : '';
     return `<article class="system-card" data-system-result="${esc(key)}">
       <div class="system-card-head">
         <div class="check-main">
@@ -1719,6 +1730,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         </div>
         ${actions}
       </div>
+      ${reportRow}
       ${body}
     </article>`;
   }

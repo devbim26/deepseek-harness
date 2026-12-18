@@ -821,10 +821,15 @@ test('системная проверка: модальное окно дели�
   assert.match(document.getElementById('package-status').textContent, /Проверка завершена/);
   const card = document.querySelector('.system-card[data-system-result="АР|doc_ar|1"]');
   assert.ok(card.querySelector('[data-system-run-doc="АР|doc_ar|1"]'), 'в карточке есть кнопка «Проверить»');
+  const resultDetails = card.querySelector('details.system-result-details');
+  assert.ok(resultDetails, 'выдача проверки в свёрнутом блоке');
+  assert.equal(resultDetails.open, false, 'список норм не раскрывается автоматически');
+  assert.match(resultDetails.querySelector('summary').textContent, /Список норм \(3\)/);
   const reportButton = card.querySelector('[data-system-report="АР|doc_ar|1"]');
   assert.ok(reportButton, 'в карточке статуса есть кнопка «Отчет»');
   assert.equal(reportButton.textContent, 'Отчет');
-  assert.equal(reportButton.className, 'report-link');
+  assert.ok(reportButton.classList.contains('report-link'));
+  assert.ok(reportButton.closest('.system-card-report-row'), 'кнопка «Отчет» вынесена на отдельную строку');
   click(window, reportButton);
   const reportDialog = document.getElementById('report-dialog');
   assert.equal(reportDialog.open, true);
