@@ -239,9 +239,10 @@ body.is-req-dragging .tree-check { cursor: grabbing; }
 .package-status:empty { display: none; }
 .package-status.is-error { color: var(--fail-ink); }
 .run-log { min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-3); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-.run-log.is-running { border-color: var(--accent); color: var(--accent-strong); }
+.run-log.is-running { border-color: var(--accent); background-color: #f7fbff; background-image: linear-gradient(100deg, rgba(30, 136, 229, 0) 0%, rgba(30, 136, 229, .06) 30%, rgba(30, 136, 229, .24) 50%, rgba(30, 136, 229, .06) 70%, rgba(30, 136, 229, 0) 100%); background-repeat: no-repeat; background-size: 220% 100%; color: var(--accent-strong); animation: run-log-wave 1.8s linear infinite; }
 .run-log.is-error { border-color: var(--fail-ink); color: var(--fail-ink); }
 .run-log.is-ok { border-color: var(--pass-ink); color: var(--pass-ink); }
+@keyframes run-log-wave { from { background-position: 180% 0; } to { background-position: -80% 0; } }
 .data-error { margin-bottom: var(--s3); padding: 14px 16px; border: 1px solid var(--fail-ink); border-radius: var(--radius); background: var(--fail-bg); color: var(--fail-ink); font-size: 13px; }
 .data-error b { display: block; margin-bottom: 4px; font-weight: 500; }
 .data-error .btn { margin-top: 10px; }
@@ -397,6 +398,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .twisty svg { transition: none; }
+  .run-log.is-running { animation: none; background-image: none; }
 }
 @media (max-width: 1180px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
