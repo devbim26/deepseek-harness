@@ -53,14 +53,13 @@ function Start-NodeHidden([string]$scriptPath, [string]$argLine, [string]$name) 
 
 $nwStarted = $false
 if (-not (Test-Listen 3081)) {
-  if (Has-Process '*client-north-waterfront.patch.yml*') {
-    Log 'NW 3081: port down but a dsh web process is already present; waiting for the next tick'
-  } else {
-    Log 'NW 3081: down -> starting dsh-web-north-waterfront.cmd start'
-    Start-BatchHidden (Join-Path $root 'dsh-web-north-waterfront.cmd') 'start' 'nw-site'
-    $nwStarted = $true
-    if (Wait-Port 3081 45) { Log 'NW 3081: started' } else { Log 'NW 3081: did not start in 45s' }
-  }
+  # A hung dsh web process without its port would block the relaunch; clear it first.
+  Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*client-north-waterfront.patch.yml*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Log 'NW 3081: down -> starting dsh-web-north-waterfront.cmd start'
+  Start-BatchHidden (Join-Path $root 'dsh-web-north-waterfront.cmd') 'start' 'nw-site'
+  $nwStarted = $true
+  if (Wait-Port 3081 45) { Log 'NW 3081: started' } else { Log 'NW 3081: did not start in 45s' }
 }
 if ((Test-Listen 3081) -and -not (Has-Process '*config-north-waterfront*') -and -not (Has-Process '*tunnel.mjs*run north-waterfront*')) {
   Log 'tunnel north-waterfront: down -> starting'
@@ -68,13 +67,10 @@ if ((Test-Listen 3081) -and -not (Has-Process '*config-north-waterfront*') -and 
 }
 
 if (-not (Test-Listen 8766)) {
-  if (Has-Process '*supervise.mjs*') {
-    Log 'TZ demo 8766: port down but a supervise process is already present; waiting for the next tick'
-  } else {
-    Log 'TZ demo 8766: down -> starting TZ.bat'
-    Start-BatchHidden (Join-Path $root 'TZ.bat') '' 'tz-demo'
-    if (Wait-Port 8766 45) { Log 'TZ demo 8766: started' } else { Log 'TZ demo 8766: did not start in 45s' }
-  }
+  # TZ.bat stops stale serve/supervise processes of this demo and starts a clean one.
+  Log 'TZ demo 8766: down -> starting TZ.bat'
+  Start-BatchHidden (Join-Path $root 'TZ.bat') '' 'tz-demo'
+  if (Wait-Port 8766 45) { Log 'TZ demo 8766: started' } else { Log 'TZ demo 8766: did not start in 45s' }
 }
 if ((Test-Listen 8766) -and -not (Has-Process '*config-tz-control2*') -and -not (Has-Process '*tunnel.mjs*run tz-control2*')) {
   Log 'tunnel tz-control2: down -> starting'
@@ -82,12 +78,11 @@ if ((Test-Listen 8766) -and -not (Has-Process '*config-tz-control2*') -and -not 
 }
 
 if (-not (Test-Listen 8767)) {
-  if (Has-Process '*tz-demo*tools*bot*.mjs*') {
-    Log 'TZ bot 8767: port down but a bot process is already present; waiting for the next tick'
-  } elseif (-not (Test-Listen 3081)) {
+  if (-not (Test-Listen 3081)) {
     Log 'TZ bot 8767: skipped - NW site 3081 is not listening yet'
   } else {
     if ($nwStarted) { Start-Sleep -Seconds 3 }
+    # TZ-bot.bat kills stale bot workers first, then starts a clean bot and its demo server.
     Log 'TZ bot 8767: down -> starting TZ-bot.bat'
     Start-BatchHidden (Join-Path $root 'TZ-bot.bat') '' 'tz-bot'
     if (Wait-Port 8767 30) { Log 'TZ bot 8767: started' } else { Log 'TZ bot 8767: did not start in 30s' }
