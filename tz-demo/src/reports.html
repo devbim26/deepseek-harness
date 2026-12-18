@@ -366,7 +366,7 @@ a.brand { text-decoration: none; }
 
   /* ---------- Штамп сборки и автообновление ---------- */
 
-  // Штампы встроены мета-тегами при сборке; сервер отдаёт момент последней сборки — вкладка
+  // Штампы встроены мета-тегами при сборке; сервер отдаёт тот же встроенный штамп — вкладка
   // перезагружается сама, когда надзорник пересобрал страницы с новыми данными.
   const metaContent = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
   const buildMs = Date.parse(metaContent('page-built-at')) || 0;
@@ -405,7 +405,7 @@ a.brand { text-decoration: none; }
       const answer = await fetch('/api/page-state', { cache: 'no-store' });
       if (!answer.ok) return;
       const pageState = await answer.json();
-      if (typeof pageState.builtAt === 'number' && buildMs && pageState.builtAt > buildMs + 1000) {
+      if (typeof pageState.builtAt === 'number' && buildMs && pageState.builtAt > buildMs) {
         if (stampNode) stampNode.textContent = 'Страницы обновились — перезагружаю…';
         location.reload();
       }

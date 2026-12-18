@@ -687,7 +687,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- Штамп сборки и автообновление ---------- */
 
-  // Штампы встроены мета-тегами при сборке; сервер отдаёт момент последней сборки — вкладка
+  // Штампы встроены мета-тегами при сборке; сервер отдаёт тот же встроенный штамп — вкладка
   // перезагружается сама, когда надзорник пересобрал страницы с новыми данными.
   const metaContent = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
   const buildMs = Date.parse(metaContent('page-built-at')) || 0;
@@ -710,7 +710,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const answer = await fetch('/api/page-state', { cache: 'no-store' });
       if (!answer.ok) return;
       const state = await answer.json();
-      if (typeof state.builtAt === 'number' && buildMs && state.builtAt > buildMs + 1000) {
+      if (typeof state.builtAt === 'number' && buildMs && state.builtAt > buildMs) {
         if (stampNode) stampNode.textContent = 'Страницы обновились — перезагружаю…';
         location.reload();
       }
@@ -1038,6 +1038,28 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   // Счётчики «всего (настроено)» считает сборка по всему поддереву узла; страница их только показывает.
   const COUNT_TITLE = 'Всего требований (с настройкой проверки)';
   const countHtml = (key) => `${COUNTS.get(key).total} <span class="count-configured">(${COUNTS.get(key).configured})</span>`;
+
+  // Выбранные проверки переживают автоматическую перезагрузку на новую сборку: снимок правой части
+  // (глава, добавленные пункты, скрытые строки) хранится в sessionStorage вкладки для выбранного дома.
+  const viewStorageKey = () => `tz-structured-view:${selected?.quarter ?? ''}:${selected?.house ?? ''}`;
+  function readStoredView() {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(sessionStorage.getItem(viewStorageKey()) ?? 'null');
+    } catch (error) {
+      // Сессионное хранилище недоступно или снимок испорчен — правая часть открывается пустой.
+      void error;
+    }
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  }
+  function saveStoredView() {
+    try {
+      sessionStorage.setItem(viewStorageKey(), JSON.stringify({ partId: activePartId, added: [...state.added], removed: [...state.removed] }));
+    } catch (error) {
+      // Сессионное хранилище недоступно (приватный режим) — правая часть работает без снимка.
+      void error;
+    }
+  }
 
   // Владельцы узлов и записей для ссылок из других страниц: по ним слайдер открывает нужную главу.
   const NODE_OWNER = new Map();
@@ -1508,10 +1530,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     $('#empty').hidden = blank || addedConfigured === 0 || visible !== 0;
     $('#result-count').innerHTML = selectionSummaryHtml(selectedRecords, configured.length);
     syncPackageBar();
+    saveStoredView();
   }
 
   // Переключение главы: состояние правой части начинается заново, оглавление и документ пересобираются.
-  function loadChapter(partId) {
+  // restored — снимок из sessionStorage при перезагрузке страницы: глава и выбранные пункты возвращаются.
+  function loadChapter(partId, restored = null) {
     const chapter = CHAPTER_BY_ID.get(partId) ?? CHAPTERS[0];
     const part = chapter.part;
     activePartId = part.id;
@@ -1534,6 +1558,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.focus = root.key;
     state.added.clear();
     state.removed.clear();
+    if (restored && restored.partId === part.id) {
+      for (const key of Array.isArray(restored.added) ? restored.added : []) {
+        if (!NODE_BY_KEY.has(key)) continue;
+        state.added.add(key);
+        openBranch(key);
+      }
+      const known = new Set(records.map((record) => record.id));
+      for (const id of Array.isArray(restored.removed) ? restored.removed : []) {
+        if (known.has(id)) state.removed.add(id);
+      }
+    }
 
     const number = (part.short.match(/\d+/) ?? [''])[0];
     const label = number ? `главы ${number}` : part.short.toLocaleLowerCase('ru');
@@ -2846,7 +2881,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void loadLiveQuarters();
   });
-  loadChapter(DATA.defaultPart);
+  const storedView = readStoredView();
+  loadChapter(CHAPTER_BY_ID.has(storedView?.partId) ? storedView.partId : DATA.defaultPart, storedView);
   syncHash();
   void loadTasks();
   void loadSettings();

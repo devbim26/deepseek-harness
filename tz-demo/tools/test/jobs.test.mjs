@@ -2,7 +2,7 @@
 // прогона на подставном сайте NW, живучесть при сбоях чтения, таймаут, отмена ждущих и проверка полей маршрутов.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDemoServer } from '../serve.mjs';
@@ -131,6 +131,30 @@ test('состояние страниц: завершённый анализ з�
   assert.equal(state.json.lastAnalysis.recordId, 'ТЗ5-0001');
   assert.equal(state.json.lastAnalysis.doneAt, saved.doneAt);
   assert.equal((await call('POST', '/api/page-state')).status, 405);
+});
+
+test('состояние страниц: builtAt — встроенный штамп сборки, а не время изменения файла', async (t) => {
+  const nw = await startFakeNw(t);
+  const dir = mkdtempSync(join(tmpdir(), 'tz-page-stamp-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const page = join(dir, 'page.html');
+  const stamp = '2026-12-17T14:41:06.772Z';
+  writeFileSync(page, `<!DOCTYPE html><html><head><meta name="page-built-at" content="${stamp}"></head><body></body></html>`);
+  // Файл записан на секунды позже штампа — страница со сверкой по времени файла перезагружалась бы сама.
+  const later = (Date.parse(stamp) + 5000) / 1000;
+  utimesSync(page, later, later);
+  const { call } = await startDemo(t, nw.base, { pages: [page] });
+  const state = await call('GET', '/api/page-state');
+  assert.equal(state.status, 200);
+  assert.equal(state.json.builtAt, Date.parse(stamp));
+  // Без метки в странице остаётся время изменения файла.
+  const bare = join(dir, 'bare.html');
+  writeFileSync(bare, '<!DOCTYPE html><html><head></head><body></body></html>');
+  const bareMtime = (Date.parse(stamp) + 6000) / 1000;
+  utimesSync(bare, bareMtime, bareMtime);
+  const bareDemo = await startDemo(t, nw.base, { pages: [bare] });
+  const bareState = await bareDemo.call('GET', '/api/page-state');
+  assert.ok(Math.abs(bareState.json.builtAt - bareMtime * 1000) < 1);
 });
 
 test('анализ: ответ записи сохраняется и возвращается странице после перезагрузки', async (t) => {
