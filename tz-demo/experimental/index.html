@@ -36,24 +36,26 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* Шапка страницы: бренд, заголовок системы, объект и вкладки в одной строке. */
-.topbar { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s6); background: var(--surface); border-bottom: 1px solid var(--line); }
+/* Шапка страницы: бренд, объект проверки, заголовок системы и вкладки в одной строке. */
+.topbar { position: sticky; top: 0; z-index: 20; height: 80px; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s6); overflow: hidden; background: radial-gradient(ellipse 46% 130% at 52% 45%, #fff 0%, rgba(255, 255, 255, .7) 55%, rgba(255, 255, 255, 0) 100%), linear-gradient(180deg, #fbfdff 0%, #f4f8fc 100%); border-bottom: 1px solid var(--line); }
+.topbar > * { position: relative; z-index: 1; }
+.topbar > .topbar-art { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 .brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; text-decoration: none; }
-.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 13px; letter-spacing: .02em; }
-.brand-name { font-weight: 500; font-size: 17px; }
+.brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 14px; letter-spacing: .02em; }
+.brand-name { font-weight: 500; font-size: 18px; }
 .brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
 .page-nav { display: flex; align-items: center; gap: var(--s2); }
-.page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 15px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
 .page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 .page-nav a[aria-current="page"] svg { color: #fff; }
 
 .page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6); }
-.system-title { flex: 1 1 auto; min-width: 0; max-width: none; color: var(--accent-strong); font-size: clamp(18px, 1.45vw, 27px); font-weight: 500; letter-spacing: .012em; line-height: 1.15; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.object-pick { display: flex; flex: none; align-items: center; gap: var(--s3); padding: 4px 10px; border-radius: 8px; background: var(--bg); }
+.system-title { flex: 1 1 auto; min-width: 0; max-width: none; color: var(--accent-strong); font-size: clamp(18px, 1.55vw, 28px); font-weight: 500; letter-spacing: .012em; line-height: 1.15; text-align: center; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.object-pick { display: flex; flex: none; align-items: center; gap: var(--s3); padding: 5px 12px; border-radius: 8px; background: var(--bg); }
 .object-field { display: inline-flex; align-items: center; gap: var(--s2); }
 .object-name { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
-.object-field select { min-height: 30px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.object-field select { min-height: 32px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
 .object-field select:hover { border-color: var(--accent); }
 
 /* Две панели экспериментальной страницы: слева проверки ТЗ, справа выбранные. */
@@ -66,7 +68,7 @@ a { color: inherit; }
 .split:focus-visible { outline: none; }
 .split:focus-visible::after { box-shadow: 0 0 0 2px var(--accent-tint); }
 body.col-drag { cursor: col-resize; user-select: none; }
-.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 112px); min-height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 128px); min-height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .pane-head { display: flex; flex: none; align-items: center; gap: var(--s2); min-height: 68px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .pane-title { color: var(--accent-strong); font-size: 31px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
 .pane-title-sm { font-size: 19px; letter-spacing: 0; }
@@ -90,7 +92,9 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .tz-cover-kicker { position: relative; z-index: 1; color: rgba(255, 255, 255, .62); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
 .tz-cover-num { position: relative; z-index: 1; font-size: 38px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.04em; line-height: .95; }
 .tz-body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; padding: 11px 16px; }
+.tz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
 .tz-title { font-size: 19px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
+.tz-switch { flex: none; min-height: 24px; padding: 0 8px; font-size: 11px; color: var(--accent-strong); }
 .tz-chapter { color: var(--ink-3); font-size: 11px; line-height: 1.35; }
 .tz-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin-top: 2px; }
 .tz-metric { display: grid; gap: 0; line-height: 1.1; }
@@ -294,6 +298,18 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .prompt-status.is-ok { color: var(--pass-ink); }
 .prompt-status.is-error { color: var(--fail-ink); }
 .prompt-status.is-running { color: var(--accent-strong); }
+.documents-dialog { width: min(720px, calc(100vw - 32px)); }
+.documents-dialog[open] { display: flex; flex-direction: column; }
+.documents-body { display: grid; gap: var(--s2); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
+.document-option { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
+.document-option:hover { border-color: var(--accent); }
+.document-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 3px 0 0 var(--accent); }
+.document-cover { display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 500; letter-spacing: .04em; }
+.document-main { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.document-name { color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.document-meta { color: var(--ink-3); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.document-count { color: var(--ink-2); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.document-current { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--accent-strong); color: #fff; font-size: 11px; font-weight: 500; white-space: nowrap; }
 
 @media (hover: hover) {
   .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
@@ -315,10 +331,13 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .selected-scroll { max-height: none; overflow: visible; }
 }
 @media (max-width: 1320px) {
-  .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px var(--s5); row-gap: var(--s2); }
+  .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px var(--s5); row-gap: var(--s2); overflow: visible; }
+  .topbar > .topbar-art { display: none; }
   .system-title { font-size: clamp(18px, 1.8vw, 23px); }
-  .object-pick { margin-left: auto; }
   .page-nav { flex-basis: 100%; justify-content: flex-end; }
+}
+@media (min-width: 1181px) and (max-width: 1320px) {
+  .pane { height: calc(100vh - 155px); }
 }
 @media (max-width: 720px) {
   .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "brand pick" "title title" "nav nav"; gap: var(--s2) var(--s3); padding: 10px var(--s4); height: auto; }
@@ -353,6 +372,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .prompt-actions { padding: var(--s3) var(--s4); }
   .prompt-actions-start, .prompt-actions-end { width: 100%; }
   .prompt-actions-end .btn, .prompt-actions-start .btn { flex: 1 1 140px; }
+  .documents-body { padding: var(--s3) var(--s4); }
   .md-file-name { display: none; }
 }
 @media (max-width: 520px) {
@@ -368,12 +388,59 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span><span class="brand-sep" aria-hidden="true"></span></a>
-  <p class="system-title" id="revision-label"></p>
+  <svg class="topbar-art" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="tz-topbar-fade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#fff" stop-opacity=".9"/>
+        <stop offset=".18" stop-color="#fff" stop-opacity=".68"/>
+        <stop offset=".37" stop-color="#fff" stop-opacity=".22"/>
+        <stop offset=".52" stop-color="#fff" stop-opacity=".07"/>
+        <stop offset=".67" stop-color="#fff" stop-opacity=".22"/>
+        <stop offset=".82" stop-color="#fff" stop-opacity=".68"/>
+        <stop offset="1" stop-color="#fff" stop-opacity=".9"/>
+      </linearGradient>
+      <mask id="tz-topbar-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+        <rect width="100%" height="100%" fill="url(#tz-topbar-fade)"/>
+      </mask>
+      <pattern id="tz-topbar-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M0 23.5H24M23.5 0V24" fill="none" stroke="#1565c0" stroke-width="1" opacity=".07"/>
+      </pattern>
+      <pattern id="tz-topbar-facade" width="240" height="80" patternUnits="userSpaceOnUse">
+        <g fill="none" stroke="#1565c0" stroke-width="1">
+          <path d="M42.5 16.5V67.5M54.5 16.5V67.5" opacity=".27"/>
+          <path d="M48.5 22.5V61.5" opacity=".12"/>
+          <path d="M36.5 18.5H59.5M38.5 21.5H57.5" opacity=".17"/>
+          <path d="M38.5 62.5H57.5M34.5 65.5H62.5" opacity=".17"/>
+          <path d="M140.5 67.5V48.5A28 28 0 0 1 196.5 48.5V67.5" opacity=".27"/>
+          <path d="M144.5 67.5V48.5A24 24 0 0 1 192.5 48.5V67.5" opacity=".12"/>
+          <path d="M132.5 48.5H140.5M196.5 48.5H204.5" opacity=".13"/>
+          <path d="M136.5 65.5H200.5" opacity=".15"/>
+          <path d="M168.5 4.5V78.5" stroke-dasharray="8 3 1 3" opacity=".17"/>
+        </g>
+      </pattern>
+      <pattern id="tz-topbar-frame" width="240" height="80" patternUnits="userSpaceOnUse">
+        <g fill="none" stroke="#1565c0" stroke-width="1">
+          <path d="M0 8.5H240" opacity=".1"/>
+          <path d="M0 12.5H240" opacity=".28"/>
+          <path d="M0 16.5H240" opacity=".13"/>
+          <path d="M36.5 12.5V9.5H59.5V12.5" opacity=".3"/>
+          <path d="M0 67.5H240" opacity=".32"/>
+          <path d="M0 71.5H240" opacity=".13"/>
+          <path d="M12.5 67.5v3M36.5 67.5v3M60.5 67.5v3M84.5 67.5v3M108.5 67.5v3M132.5 67.5v3M156.5 67.5v3M180.5 67.5v3M204.5 67.5v3M228.5 67.5v3" opacity=".18"/>
+          <path d="M48.5 67.5v7M168.5 67.5v7" opacity=".26"/>
+        </g>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#tz-topbar-grid)" mask="url(#tz-topbar-mask)"/>
+    <rect width="100%" height="100%" fill="url(#tz-topbar-facade)" mask="url(#tz-topbar-mask)"/>
+    <rect width="100%" height="100%" fill="url(#tz-topbar-frame)"/>
+  </svg>
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span></a>
   <div class="object-pick" aria-label="Объект проверки">
     <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
     <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
   </div>
+  <p class="system-title" id="revision-label"></p>
   <nav class="page-nav" aria-label="Разделы демо">
     <a href="/index.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Проверки</a>
     <a href="/reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a>
@@ -391,9 +458,12 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
         <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden></div>
       </header>
       <article class="tz-card" id="tz-card" aria-live="polite">
-        <div class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></div>
+        <div class="tz-cover" aria-hidden="true"><span class="tz-cover-kicker" id="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span></div>
         <div class="tz-body">
-          <h3 class="tz-title" id="tz-title">Загрузка данных…</h3>
+          <div class="tz-head">
+            <h3 class="tz-title" id="tz-title">Загрузка данных…</h3>
+            <button type="button" class="btn btn-sm tz-switch" id="documents-open" data-action="open-documents" title="Выбрать документ требований">Документ</button>
+          </div>
           <p class="tz-chapter" id="tz-chapter"></p>
           <div class="tz-metrics" id="tz-metrics"></div>
           <div class="status-pills" id="tz-pills"></div>
@@ -450,6 +520,10 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     </span>
   </div>
 </dialog>
+<dialog class="report-dialog documents-dialog" id="documents-dialog" aria-labelledby="documents-title">
+  <div class="report-head"><h2 id="documents-title">Документ требований</h2><button type="button" class="btn btn-sm" data-action="close-documents">Закрыть</button></div>
+  <div class="documents-body" id="documents-body"></div>
+</dialog>
 <script>
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
 </script>
@@ -505,6 +579,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const state = {
     data: null,
     builtAt: 0,
+    documents: [],
+    externalDocuments: [],
+    activeDocId: '',
+    activeDoc: null,
     chapters: [],
     chapterByPart: new Map(),
     nodeByKey: new Map(),
@@ -569,7 +647,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return `<div class="status-pills">${pills.map((pill) => `<span class="status-pill is-${pill.tone}"><b>${pill.value}</b> ${pill.label}</span>`).join('')}</div>`;
   };
 
-  const viewKey = () => `tz-experiment-view:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
+  const isDocumentView = () => state.activeDoc?.kind === 'document';
+  const viewKey = () => {
+    const base = `tz-experiment-view:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
+    return isDocumentView() ? `${base}:doc:${state.activeDoc.documentId}` : base;
+  };
   const docsKey = () => `tz-experiment-docs:${state.selectedHouse?.quarter ?? ''}:${state.selectedHouse?.house ?? ''}`;
   const readDisabledDocs = () => {
     state.disabledDocs = new Set();
@@ -612,6 +694,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const firstChapter = state.chapterByPart.get(state.data?.defaultPart) ?? state.chapters[0];
     if (!firstChapter) return { selectedNodes: [], pickedRecords: [], hiddenRecords: [], openNodes: [], activeChapterId: '' };
     const rootKey = firstChapter.outline.key;
+    if (isDocumentView()) {
+      const children = firstChapter.outline.children ?? [];
+      return {
+        selectedNodes: children.length ? children.map((child) => child.key) : [rootKey],
+        pickedRecords: [],
+        hiddenRecords: [],
+        openNodes: [rootKey, ...children.map((child) => child.key)],
+        activeChapterId: firstChapter.part.id,
+      };
+    }
     let sectionKey = '';
     const findSection = (node) => {
       if (node.num === '1.1') return node.key;
@@ -680,6 +772,25 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   const syncActiveChapter = (chapterId) => {
     if (chapterId && state.chapterByPart.has(chapterId) && state.activeChapterId !== chapterId) state.activeChapterId = chapterId;
   };
+  const selectDocument = (docId) => {
+    const doc = state.documents.find((item) => item.id === docId);
+    if (!doc) return;
+    if (doc.id === state.activeDocId) {
+      if ($('#documents-dialog').open) $('#documents-dialog').close();
+      return;
+    }
+    saveStoredView();
+    state.activeDocId = doc.id;
+    const url = new URL(location.href);
+    if (doc.kind === 'document') url.searchParams.set('document', doc.documentId);
+    else url.searchParams.delete('document');
+    history.replaceState(null, '', url);
+    indexActiveDocument(doc);
+    applyStoredView(readStoredView() ?? defaultView());
+    renderAll();
+    saveStoredView();
+    if ($('#documents-dialog').open) $('#documents-dialog').close();
+  };
   const openBranch = (key) => {
     state.openNodes.add(key);
     for (let parent = state.parentOf.get(key); parent; parent = state.parentOf.get(parent)) state.openNodes.add(parent);
@@ -704,8 +815,29 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- Индексация данных ---------- */
 
-  function indexData() {
-    state.chapters = Array.isArray(state.data?.chapters) ? state.data.chapters : [];
+  function buildDocuments() {
+    const revision = state.data?.revision;
+    const tzDocument = {
+      id: 'tz',
+      kind: 'tz',
+      documentId: '',
+      name: `ТЗ rev ${revision?.n ?? ''} north waterfront`,
+      short: 'ТЗ',
+      revision: revision?.n ?? 0,
+      date: revision?.date ?? '',
+      title: revision ? `Ревизия ${revision.n} от ${revision.date}` : '',
+      sourceFile: '',
+      sourceVersion: '',
+      chapters: Array.isArray(state.data?.chapters) ? state.data.chapters : [],
+      tasks: null,
+      tasksVersion: '',
+      file: '',
+    };
+    return [tzDocument, ...(Array.isArray(state.externalDocuments) ? state.externalDocuments : [])];
+  }
+  function indexActiveDocument(doc) {
+    state.activeDoc = doc;
+    state.chapters = Array.isArray(doc?.chapters) ? doc.chapters : [];
     state.chapterByPart = new Map(state.chapters.map((chapter) => [chapter.part.id, chapter]));
     state.nodeByKey = new Map();
     state.parentOf = new Map();
@@ -734,6 +866,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (!state.chapters.some((chapter) => chapter.part.id === state.activeChapterId)) {
       state.activeChapterId = state.chapterByPart.get(state.data?.defaultPart)?.part.id ?? state.chapters[0]?.part.id ?? '';
     }
+  }
+  function indexData() {
+    state.documents = buildDocuments();
+    if (!state.activeDocId || !state.documents.some((doc) => doc.id === state.activeDocId)) {
+      const wanted = new URLSearchParams(location.search).get('document');
+      const byUrl = wanted ? state.documents.find((doc) => doc.documentId === wanted || doc.id === wanted) : null;
+      state.activeDocId = byUrl?.id ?? (state.documents[0]?.id ?? '');
+    }
+    const doc = state.documents.find((item) => item.id === state.activeDocId) ?? state.documents[0];
+    indexActiveDocument(doc);
   }
 
   // Живые кварталы и дома «Чертежей NW» добавляются к встроенным в сборку.
@@ -794,6 +936,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const body = await readJson(response);
       if (!response.ok || !body?.data) throw new Error(body?.error ?? `сервер эксперимента ответил ${response.status}`);
       state.data = body.data;
+      state.externalDocuments = Array.isArray(body.documents) ? body.documents : [];
       state.builtAt = Number(body.builtAt) || 0;
       state.loaded = true;
       indexData();
@@ -906,24 +1049,64 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   function renderRevision() {
     const revision = state.data?.revision;
-    if (!revision) return;
+    const doc = state.activeDoc;
+    if (!revision || !doc) return;
     $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
-    $('#revision-label').title = `Ревизия ${revision.n} от ${revision.date}`;
-    $('#tz-cover-num').textContent = pad2(revision.n);
-    $('#tz-title').textContent = `ТЗ rev ${revision.n} north waterfront`;
+    $('#revision-label').title = isDocumentView() ? `Документ требований: ${doc.name}` : `Ревизия ${revision.n} от ${revision.date}`;
+    $('#tz-cover-kicker').textContent = doc.short;
+    $('#tz-cover-num').textContent = pad2(doc.revision);
+    $('#tz-title').textContent = doc.name;
   }
   function renderTzCard() {
     const chapter = state.chapterByPart.get(state.activeChapterId) ?? state.chapters[0];
     if (!chapter) return;
     const stats = statsFor(chapter);
-    $('#tz-chapter').textContent = `${chapter.part.short}. ${chapter.part.topic}`;
+    const doc = state.activeDoc;
+    const unit = isDocumentView() ? ['проверка', 'проверки', 'проверок'] : ['требование', 'требования', 'требований'];
+    $('#tz-chapter').textContent = isDocumentView()
+      ? `Документ требований · ${doc.sourceFile} ${doc.sourceVersion} · ${fmtCount(stats.total)} ${plural(stats.total, 'отдельная проверка', 'отдельные проверки', 'отдельных проверок')}`
+      : `${chapter.part.short}. ${chapter.part.topic}`;
     const metrics = [
-      { value: stats.total, label: plural(stats.total, 'требование', 'требования', 'требований'), tone: '' },
+      { value: stats.total, label: plural(stats.total, ...unit), tone: '' },
       { value: stats.checked, label: 'проверено', tone: 'is-accent' },
       { value: stats.unchecked, label: 'без проверки', tone: 'is-muted' },
     ];
     $('#tz-metrics').innerHTML = metrics.map((metric) => `<div class="tz-metric ${metric.tone}"><b>${fmtCount(metric.value)}</b><span>${metric.label}</span></div>`).join('');
     $('#tz-pills').innerHTML = statsPillsHtml(stats).replace(/^<div class="status-pills">|<\/div>$/g, '');
+    const switchButton = $('#documents-open');
+    if (switchButton) switchButton.title = `Документ требований: ${doc.name}`;
+  }
+  function documentCounts(doc) {
+    let total = 0;
+    let configured = 0;
+    for (const chapter of doc.chapters ?? []) {
+      total += chapter.stats?.total ?? chapter.records?.length ?? 0;
+      configured += chapter.stats?.configured ?? (chapter.records ?? []).filter((record) => record.configured).length;
+    }
+    return { total, configured };
+  }
+  function renderDocumentsModal() {
+    const body = $('#documents-body');
+    if (!body) return;
+    body.innerHTML = state.documents.map((doc) => {
+      const { total, configured } = documentCounts(doc);
+      const current = doc.id === state.activeDocId;
+      const source = doc.kind === 'document'
+        ? `${doc.sourceFile} · ${doc.sourceVersion}`
+        : `ревизия ${doc.revision}${doc.date ? ` от ${doc.date}` : ''}`;
+      const checks = doc.kind === 'document'
+        ? `${fmtCount(configured)} ${plural(configured, 'отдельная проверка', 'отдельные проверки', 'отдельных проверок')}`
+        : `${fmtCount(configured)} ${plural(configured, 'настроенная проверка', 'настроенные проверки', 'настроенных проверок')} · ${fmtCount(total)} ${plural(total, 'требование', 'требования', 'требований')}`;
+      return `<button type="button" class="document-option" data-document="${esc(doc.id)}" aria-pressed="${current}">
+        <span class="document-cover" aria-hidden="true">${esc(doc.short)}</span>
+        <span class="document-main">
+          <span class="document-name">${esc(doc.name)}</span>
+          <span class="document-meta">${esc(source)}</span>
+          <span class="document-count">${checks}</span>
+        </span>
+        ${current ? '<span class="document-current">выбран</span>' : ''}
+      </button>`;
+    }).join('');
   }
   function treeNodeHtml(node, chapter, level) {
     const key = node.key;
@@ -1048,7 +1231,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         <div class="req-basis">
           ${result?.evidence ? `<div><span class="req-answer-label">Источник факта</span>${esc(result.evidence)}</div>` : ''}
           <div><span class="req-answer-label">Правило проверки</span><code>${esc(record.rule)}</code></div>
-          <blockquote class="req-original"><span class="req-answer-label">Дословно в ТЗ</span>«${esc(record.quote)}»</blockquote>
+          <blockquote class="req-original"><span class="req-answer-label">${isDocumentView() ? 'Дословно в документе' : 'Дословно в ТЗ'}</span>«${esc(record.quote)}»</blockquote>
           ${result?.note ? `<p class="req-note"><span class="req-answer-label">Примечание</span>${esc(result.note)}</p>` : ''}
           <div class="req-meta"><span class="class-label"><span class="cls-badge cls-${esc(String(record.cls).toLowerCase())}">${esc(record.cls)}</span>${esc(cls.name)}</span><span class="tag">${esc(record.domain)}</span><span>п. ${esc(record.section)} · стр. ${record.page}</span></div>
         </div>
@@ -1457,7 +1640,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   let liveMaterials = null;
   let reloadTimer = 0;
 
-  const taskOf = (id) => tasksState.data?.tasks[id] ?? null;
+  const documentTaskOwner = (id) => state.documents.find((doc) => doc.tasks && Object.hasOwn(doc.tasks, id)) ?? null;
+  const taskOf = (id) => {
+    const owner = documentTaskOwner(id);
+    if (owner) return owner.tasks[id];
+    return tasksState.data?.tasks[id] ?? null;
+  };
   const savedTaskText = (id) => taskOf(id)?.text ?? '';
   async function refreshMaterials() {
     const house = state.selectedHouse;
@@ -1489,11 +1677,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const materials = isDocDisabled(record.domain)
       ? 'документация раздела отключена для проверки'
       : materialsMap()[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    const requirement = isDocumentView()
+      ? `Требование документа «${state.activeDoc.name}» (п. ${record.section} · стр. ${record.page}): «${record.quote}»`
+      : `Требование ТЗ (${chapter?.part.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`;
     return [
       `Задача: ${record.id} · ${record.short}`,
       `Объект: ${state.selectedHouse?.quarter ?? '?'}, дом ${state.selectedHouse?.house ?? '?'}`,
       `Документация дома: ${docSet}`,
-      `Требование ТЗ (${chapter?.part.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`,
+      requirement,
       `Правило: ${record.rule}`,
       `Материалы: ${record.domain} — ${materials}`,
       '',
@@ -1545,6 +1736,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function updatePromptSource() {
     const node = $('#prompt-source');
     if (!node) return;
+    const owner = documentTaskOwner(promptKey);
+    if (owner) {
+      const task = owner.tasks?.[promptKey];
+      node.textContent = task ? `${task.typical ? 'типовая' : 'своя'} · ${owner.file}` : 'задача не составлена';
+      return;
+    }
     if (tasksState.status === 'loading') node.textContent = 'задачи загружаются…';
     else if (tasksState.status === 'error') node.textContent = `недоступны: ${tasksState.message}`;
     else node.textContent = taskOf(promptKey) ? `${taskOf(promptKey).typical ? 'типовая' : 'своя'} · ${tasksState.data.file}` : 'задача не составлена';
@@ -1625,8 +1822,12 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     promptKey = record.id;
     $('#prompt-title').textContent = `Задача агенту · ${record.id}`;
     const chapter = chapterOfRecord(record);
+    const placeLabel = isDocumentView() ? 'Место в документе' : 'Место в ТЗ';
+    const place = isDocumentView()
+      ? `${state.activeDoc.name} · п. ${record.section} · стр. ${record.page} · ${record.domain}`
+      : `${chapter?.part.short ?? ''}. ${chapter?.part.topic ?? ''} · п. ${record.section} · стр. ${record.page} · ${record.domain}`;
     $('#prompt-context').innerHTML = `
-      <p><small>Место в ТЗ</small>${esc(chapter?.part.short ?? '')}. ${esc(chapter?.part.topic ?? '')} · п. ${esc(record.section)} · стр. ${record.page} · ${esc(record.domain)}</p>
+      <p><small>${placeLabel}</small>${esc(place)}</p>
       <p><small>Требование</small></p>
       <blockquote>«${esc(record.quote)}»</blockquote>
       <p><small>Правило</small><code>${esc(record.rule)}</code></p>
@@ -1647,7 +1848,10 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   async function insertTypicalTask() {
     if (promptSaving) return;
     try {
-      const response = await fetch(`/api/agent-tasks/typical/${encodeURIComponent(promptKey)}`, { cache: 'no-store' });
+      const path = documentTaskOwner(promptKey)
+        ? `/api/document-tasks/typical/${encodeURIComponent(promptKey)}`
+        : `/api/agent-tasks/typical/${encodeURIComponent(promptKey)}`;
+      const response = await fetch(path, { cache: 'no-store' });
       const body = await readJson(response);
       if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
       if ($('#prompt-dialog').open && promptKey) setPromptField(body.text);
@@ -1660,25 +1864,36 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const field = $('#prompt-task-text');
     const id = promptKey;
     const sent = field.value;
+    const owner = documentTaskOwner(id);
     promptSaving = true;
     updatePromptState();
     setPromptStatus('Сохранение…', 'running');
     let status = 0;
     try {
-      const response = await fetch(`/api/agent-tasks/${encodeURIComponent(id)}`, {
+      const response = await fetch(owner ? `/api/document-tasks/${encodeURIComponent(id)}` : `/api/agent-tasks/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: sent, version: tasksState.data.version }),
+        body: JSON.stringify({
+          text: sent,
+          version: owner ? owner.tasksVersion : tasksState.data.version,
+        }),
       });
       status = response.status;
       const body = await readJson(response);
       if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${status}`);
-      tasksState.data = body;
+      if (owner) {
+        owner.tasks = body.tasks;
+        owner.tasksVersion = body.tasksVersion;
+      } else {
+        tasksState.data = body;
+      }
       if (taskDrafts.get(id) === sent) taskDrafts.delete(id);
       promptSaving = false;
       if (promptKey === id) field.value = savedTaskText(id);
       updatePromptState();
-      if (promptKey === id && $('#prompt-dialog').open) setPromptStatus('Сохранено в agent-tasks.md', 'ok');
+      if (promptKey === id && $('#prompt-dialog').open) {
+        setPromptStatus(owner ? `Сохранено в ${owner.file}` : 'Сохранено в agent-tasks.md', 'ok');
+      }
       return true;
     } catch (error) {
       promptSaving = false;
@@ -1789,7 +2004,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (packageRun) return;
     const list = includedRecords();
     if (!list.length) return;
-    const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false };
+    const jobsApi = isDocumentView() ? '/api/experiment-jobs' : '/api/nw/jobs';
+    const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false, jobsApi };
     packageRun = run;
     packageStatus = { text: '', tone: '' };
     syncPackageBar();
@@ -1803,7 +2019,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       }
       reportRow(record, 'Запускаю проверку…', 'running');
       try {
-        const response = await fetch('/api/nw/jobs', {
+        const response = await fetch(jobsApi, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: state.selectedHouse.quarter, house: state.selectedHouse.house }),
@@ -1826,7 +2042,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       await new Promise((resolvePromise) => { setTimeout(resolvePromise, JOB_POLL_MS); });
       let jobs;
       try {
-        const response = await fetch('/api/nw/jobs', { cache: 'no-store' });
+        const response = await fetch(run.jobsApi, { cache: 'no-store' });
         const body = await readJson(response);
         if (!response.ok || !Array.isArray(body?.jobs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
         jobs = body.jobs;
@@ -1858,7 +2074,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         }
         entry.done = true;
         if (job.phase === 'done') {
-          applyPdfReport(job.recordId, job.reportPath, job.reportName, { rerender: false });
+          applyPdfReport(entry.recordId, job.reportPath, job.reportName, { rerender: false });
           reportRow(entry.recordId, job.recordUpdated
             ? 'Проверка завершена · результат записи обновлён'
             : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`, job.recordUpdated ? 'ok' : 'error');
@@ -1883,9 +2099,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const parts = [`${run.stopped ? 'Пакет остановлен' : 'Пакет завершён'} · проверено ${counts.done} из ${run.total}`];
     if (counts.cancelled) parts.push(`отменено ${counts.cancelled}`);
     if (counts.failed) parts.push(`ошибок ${counts.failed}`);
-    if (counts.done) parts.push('страницы пересобираются…');
+    const documentRun = run.jobsApi === '/api/experiment-jobs';
+    if (counts.done) parts.push(documentRun ? 'данные документа обновляются…' : 'страницы пересобираются…');
     setPackageStatus(parts.join(' · '), counts.failed ? 'error' : '');
-    if (counts.done) void rebuildPages();
+    if (counts.done) {
+      if (documentRun) void loadData({ initial: false });
+      else void rebuildPages();
+    }
   }
   async function stopPackage() {
     const run = packageRun;
@@ -1895,7 +2115,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     run.stopping = true;
     syncPackageBar();
     try {
-      const response = await fetch('/api/nw/jobs/cancel', {
+      const response = await fetch(`${run.jobsApi}/cancel`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jobs: ids }),
@@ -2056,6 +2276,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const record = action.dataset.id ? state.recordById.get(action.dataset.id) : null;
     if (name === 'close-report') $('#report-dialog').close();
     else if (name === 'close-prompt') $('#prompt-dialog').close();
+    else if (name === 'close-documents') $('#documents-dialog').close();
+    else if (name === 'open-documents') {
+      renderDocumentsModal();
+      $('#documents-dialog').showModal();
+    }
     else if (name === 'prompt-typical') insertTypicalTask();
     else if (name === 'prompt-preview-toggle') setPromptPreview(!promptPreviewOpen);
     else if (name === 'prompt-edit') {
@@ -2087,6 +2312,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   $('#prompt-dialog').addEventListener('click', (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  $('#documents-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) {
+      event.currentTarget.close();
+      return;
+    }
+    const option = event.target.closest('[data-document]');
+    if (option) selectDocument(option.dataset.document);
   });
   $('#prompt-dialog').addEventListener('input', (event) => {
     if (event.target.id === 'prompt-task-text') setPromptDraft(event.target.value);

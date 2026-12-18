@@ -59,7 +59,7 @@ const responseOf = (status, payload) => ({
   text: async () => (typeof payload === 'string' ? payload : JSON.stringify(payload)),
 });
 
-function openPage(t, { stored, onFetch } = {}) {
+function openPage(t, { stored, onFetch, documents = [] } = {}) {
   const dom = new JSDOM(PAGE, {
     url: 'http://127.0.0.1:8770/',
     runScripts: 'dangerously',
@@ -72,7 +72,7 @@ function openPage(t, { stored, onFetch } = {}) {
           const custom = await onFetch(url, init, method);
           if (custom) return custom;
         }
-        if (url.pathname === '/api/experiment-data') return responseOf(200, { data: DATA, builtAt: 1000, backend: 'http://127.0.0.1:8766' });
+        if (url.pathname === '/api/experiment-data') return responseOf(200, { data: DATA, documents, builtAt: 1000, backend: 'http://127.0.0.1:8766' });
         if (url.pathname === '/api/agent-tasks') return responseOf(200, TASKS);
         if (url.pathname === '/api/agent-settings') return responseOf(200, { agentId: 'custom/agent-9' });
         if (url.pathname === '/api/uploads/houses') return responseOf(200, { quarters: [{ name: 'Квартал 7', short: '7', houses: ['7.3'] }, { name: 'Квартал 3', short: '3', houses: ['3.3'] }] });
@@ -107,6 +107,16 @@ test('страница показывает сводку главы, дерев�
   assert.deepEqual([...document.querySelectorAll('.page-nav a')].map((node) => node.textContent.trim()), ['Проверки', 'Итоги', 'Загрузить']);
   assert.equal(document.querySelector('.page-nav a[aria-current="page"]').textContent.trim(), 'Проверки');
   assert.equal(document.querySelector('.topbar .object-pick'), document.querySelector('.object-pick'), 'выбор объекта перенесен в шапку');
+  assert.deepEqual([...document.querySelector('.topbar').children].filter((node) => !node.classList.contains('topbar-art')).map((node) => node.className || node.id), ['brand', 'object-pick', 'system-title', 'page-nav'], 'порядок шапки: бренд, объект, заголовок, вкладки');
+  const topbarArt = document.querySelector('.topbar-art');
+  assert.ok(topbarArt, 'у шапки есть архитектурный узор');
+  assert.equal(topbarArt.getAttribute('aria-hidden'), 'true', 'узор шапки скрыт от вспомогательных технологий');
+  assert.equal(topbarArt.getAttribute('focusable'), 'false');
+  assert.equal(window.getComputedStyle(topbarArt).pointerEvents, 'none', 'узор не перехватывает клики');
+  assert.ok(document.getElementById('tz-topbar-mask'), 'узор затухает к центру под заголовком');
+  assert.ok(document.getElementById('tz-topbar-frame'), 'в шапке есть чертёжная рамка: карниз, линия земли и шкала');
+  assert.ok(document.getElementById('tz-topbar-facade'), 'в шапке есть ритм пилястр и арок');
+  assert.equal(document.querySelector('.brand-sep'), null);
   assert.equal(document.querySelector('.page-head'), null, 'отдельной строки под шапкой нет');
   assert.equal(document.querySelector('.harness-link'), null);
   assert.equal(document.getElementById('tz-title').textContent, 'ТЗ rev 5 north waterfront');
@@ -384,5 +394,231 @@ test('маркеры документации дома отключаются, �
   await settle(80);
   assert.match(document.querySelector('.check-card[data-record="ТЗ5-0133"] .req-run-note').textContent, /Документация раздела АР отключена для проверки/);
   assert.match(document.getElementById('package-status').textContent, /ошибок 4/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+const CHECK_DOCUMENT = {
+  id: 'tz_20261218093922_9e1990',
+  kind: 'document',
+  documentId: 'tz_20261218093922_9e1990',
+  name: 'Проверка звукоизоляции',
+  short: 'ЗИ',
+  revision: 1,
+  title: 'Звукоизоляция перекрытий и акустика помещений',
+  sourceFile: 'проверка звкоизоляции.docx',
+  sourceVersion: 'v1',
+  file: 'tz-demo/data/requirement-documents/tz_20261218093922_9e1990.json',
+  tasksVersion: 'docv1',
+  chapters: [{
+    part: { id: 'ЗИ1', name: 'Проверка звукоизоляции', short: 'ЗИ', topic: 'Звукоизоляция перекрытий и акустика помещений' },
+    outline: {
+      key: 'ЗИ1', num: 'ЗИ', title: 'Проверка звукоизоляции', page: 1,
+      children: [
+        { key: 'ЗИ1|1.1', num: '1.1', title: 'Звукоизоляция перекрытий по воздушному шуму', page: 1, children: [] },
+        { key: 'ЗИ1|1.2', num: '1.2', title: 'Акустика помещений', page: 1, children: [] },
+      ],
+    },
+    counts: {
+      'ЗИ1': { total: 2, configured: 2 },
+      'ЗИ1|1.1': { total: 1, configured: 1 },
+      'ЗИ1|1.2': { total: 1, configured: 1 },
+    },
+    stats: { total: 2, configured: 2, unchecked: 0, byHouse: {} },
+    records: [
+      {
+        id: 'ЗИ1-0001', section: '1.1', title: 'Звукоизоляция перекрытий по воздушному шуму', page: 1,
+        domain: 'АР', cls: 'A', severity: 'blocking', approval: false,
+        short: 'Звукоизоляция перекрытий по воздушному шуму',
+        rule: "Перекрытия.изоляция_воздушного_шума >= норма (СН 2.04.01-2020)",
+        quote: 'Проверить звукоизоляцию перекрытий по воздужному шиму', configured: true,
+      },
+      {
+        id: 'ЗИ1-0002', section: '1.2', title: 'Акустика помещений', page: 1,
+        domain: 'АР', cls: 'B', severity: 'blocking', approval: false,
+        short: 'Акустика помещений',
+        rule: 'есть(акустический расчёт и мероприятия помещений)',
+        quote: 'проверить акустику помещений', configured: true,
+      },
+    ],
+  }],
+  tasks: {
+    'ЗИ1-0001': { text: 'Проверь звукоизоляцию перекрытий по воздушному шуму по документации дома.', typical: false },
+    'ЗИ1-0002': { text: 'Проверь акустику помещений по документации дома.', typical: false },
+  },
+};
+
+test('модальное окно документов переключает банер, дерево и выбор на проверку звукоизоляции', async (t) => {
+  const dom = openPage(t, { documents: [structuredClone(CHECK_DOCUMENT)] });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined);
+  click(window, document.getElementById('documents-open'));
+  const dialog = document.getElementById('documents-dialog');
+  assert.equal(dialog.open, true);
+  const options = [...document.querySelectorAll('#documents-body .document-option')];
+  assert.deepEqual(options.map((node) => node.dataset.document), ['tz', 'tz_20261218093922_9e1990']);
+  assert.match(options[0].textContent, /ТЗ rev 5 north waterfront/);
+  assert.match(options[0].textContent, /10 настроенных проверок/);
+  assert.match(options[1].textContent, /Проверка звукоизоляции/);
+  assert.match(options[1].textContent, /проверка звкоизоляции\.docx · v1/);
+  assert.match(options[1].textContent, /2 отдельные проверки/);
+
+  click(window, options[1]);
+  await settle();
+  assert.equal(dialog.open, false);
+  assert.match(window.location.href, /document=tz_20261218093922_9e1990/);
+  assert.equal(document.getElementById('tz-title').textContent, 'Проверка звукоизоляции');
+  assert.equal(document.getElementById('tz-cover-kicker').textContent, 'ЗИ');
+  assert.equal(document.getElementById('tz-cover-num').textContent, '01');
+  assert.match(document.getElementById('tz-chapter').textContent, /проверка звкоизоляции\.docx v1 · 2 отдельные проверки/);
+  assert.deepEqual([...document.querySelectorAll('#tz-metrics .tz-metric b')].map((node) => node.textContent), ['2', '0', '0']);
+  assert.match(document.getElementById('tz-pills').textContent, /2 ожидает/);
+  assert.deepEqual([...document.querySelectorAll('#tree [data-record-pick]')].map((node) => node.dataset.recordPick), ['ЗИ1-0001', 'ЗИ1-0002']);
+  assert.equal(document.querySelector('#tree [data-select="ЗИ1|1.1"]').closest('.tree-node').getAttribute('aria-selected'), 'true');
+  assert.equal(document.querySelector('#tree [data-select="ЗИ1|1.2"]').closest('.tree-node').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(cards(document), ['ЗИ1-0001', 'ЗИ1-0002']);
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (2)');
+  assert.match(document.getElementById('selected-summary').textContent, /Выбрано 2 проверки · разделов: 2/);
+  const stored = JSON.parse(window.sessionStorage.getItem('tz-experiment-view:Квартал 7:7.3:doc:tz_20261218093922_9e1990'));
+  assert.deepEqual(stored.selectedNodes.sort(), ['ЗИ1|1.1', 'ЗИ1|1.2']);
+
+  click(window, document.getElementById('documents-open'));
+  click(window, document.querySelector('#documents-body [data-document="tz"]'));
+  await settle();
+  assert.doesNotMatch(window.location.href, /document=/);
+  assert.equal(document.getElementById('tz-title').textContent, 'ТЗ rev 5 north waterfront');
+  assert.equal(document.getElementById('tz-cover-kicker').textContent, 'ТЗ');
+  assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('проверка документа показывает свой промпт, сохраняет правку и возвращает типовую задачу', async (t) => {
+  const requests = [];
+  const initialTask = CHECK_DOCUMENT.tasks['ЗИ1-0001'].text;
+  const dom = openPage(t, {
+    documents: [structuredClone(CHECK_DOCUMENT)],
+    onFetch(url, init, method) {
+      const path = decodeURIComponent(url.pathname);
+      if (path === '/api/document-tasks/ЗИ1-0001' && method === 'PUT') {
+        const body = JSON.parse(init.body);
+        requests.push({ path, method, body });
+        return responseOf(200, {
+          documentId: CHECK_DOCUMENT.documentId,
+          recordId: 'ЗИ1-0001',
+          tasks: { ...structuredClone(CHECK_DOCUMENT.tasks), 'ЗИ1-0001': { text: body.text, typical: false } },
+          tasksVersion: 'docv2',
+        });
+      }
+      if (path === '/api/document-tasks/typical/ЗИ1-0001' && method === 'GET') {
+        requests.push({ path, method });
+        return responseOf(200, { text: 'Что сделать: проверь требование «Звукоизоляция перекрытий по воздушному шуму».' });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  click(window, document.getElementById('documents-open'));
+  click(window, document.querySelector('#documents-body [data-document="tz_20261218093922_9e1990"]'));
+  await settle();
+
+  click(window, document.querySelector('.check-card[data-record="ЗИ1-0001"] [data-action="show-prompt"]'));
+  assert.equal(document.getElementById('prompt-dialog').open, true);
+  assert.equal(document.getElementById('prompt-title').textContent, 'Задача агенту · ЗИ1-0001');
+  assert.match(document.getElementById('prompt-context').textContent, /Место в документе/);
+  assert.equal(document.getElementById('prompt-task-text').value, initialTask);
+  assert.match(document.getElementById('prompt-source').textContent, /^своя · tz-demo\/data\/requirement-documents\/tz_20261218093922_9e1990\.json$/);
+  document.querySelector('#prompt-dialog [data-action="prompt-preview-toggle"]').click();
+  assert.match(document.getElementById('prompt-preview').textContent, /Задача: ЗИ1-0001 · Звукоизоляция перекрытий по воздушному шуму/);
+  assert.match(document.getElementById('prompt-preview').textContent, /Требование документа «Проверка звукоизоляции»/);
+  assert.match(document.getElementById('prompt-preview').textContent, /Материалы: АР — выпуск \(100 л\.\)/);
+  assert.match(document.getElementById('prompt-preview').textContent, /Общая инструкция:/);
+  document.querySelector('#prompt-dialog [data-action="prompt-edit"]').click();
+
+  const field = document.getElementById('prompt-task-text');
+  field.value = `${field.value} Учти лифтовые шахты.`;
+  field.dispatchEvent(new window.Event('input', { bubbles: true }));
+  document.querySelector('#prompt-dialog [data-action="prompt-save"]').click();
+  await settle();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'PUT');
+  assert.equal(requests[0].body.text, `${initialTask} Учти лифтовые шахты.`);
+  assert.equal(requests[0].body.version, 'docv1');
+  assert.match(document.getElementById('prompt-status').textContent, /Сохранено в tz-demo\/data\/requirement-documents\//);
+  assert.equal(document.getElementById('prompt-task-text').value, requests[0].body.text);
+
+  document.querySelector('#prompt-dialog [data-action="prompt-typical"]').click();
+  await settle();
+  assert.equal(requests[1].path, '/api/document-tasks/typical/ЗИ1-0001');
+  assert.equal(document.getElementById('prompt-task-text').value, 'Что сделать: проверь требование «Звукоизоляция перекрытий по воздушному шуму».');
+  document.querySelector('#prompt-dialog [data-action="close-prompt"]').click();
+
+  click(window, document.querySelector('.check-card[data-record="ЗИ1-0001"] [data-action="show-report"]'));
+  assert.match(document.getElementById('report-body').textContent, /Дословно в документе/);
+  assert.match(document.getElementById('report-body').textContent, /воздужному шиму/);
+  document.querySelector('#report-dialog [data-action="close-report"]').click();
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('пакетный запуск проверок документа идёт через экспериментальный сервер и обновляет результат', async (t) => {
+  const sent = [];
+  let finished = false;
+  const documentsForPage = () => {
+    const copy = structuredClone(CHECK_DOCUMENT);
+    if (!finished) return copy;
+    const record = copy.chapters[0].records[0];
+    record.result = RESULT('ЗИ1-0001', 'pass', "Звукоизоляция подтверждена: R'w 52 дБ.", '2026-12-18T10:00:00.000Z');
+    record.report = { href: '/api/nw/report?path=%2Fx%2Freport-1.pdf', name: 'Отчёт-1.pdf', ready: true, size: 0 };
+    copy.chapters[0].stats.byHouse = { '7.3': { checked: 1, pass: 1, partial: 0, fail: 0, na: 0, nd: 0, pending: 1 } };
+    return copy;
+  };
+  const dom = openPage(t, {
+    documents: [structuredClone(CHECK_DOCUMENT)],
+    onFetch(url, init, method) {
+      const path = decodeURIComponent(url.pathname);
+      if (path === '/api/experiment-data') {
+        return responseOf(200, { data: DATA, documents: [documentsForPage()], builtAt: 1000, backend: 'http://127.0.0.1:8766' });
+      }
+      if (path === '/api/experiment-jobs' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        sent.push(body);
+        return responseOf(201, { job: { id: `job-${sent.length}`, recordId: body.recordId, phase: 'queued' } });
+      }
+      if (path === '/api/experiment-jobs' && method === 'GET' && sent.length) {
+        finished = true;
+        return responseOf(200, {
+          jobs: sent.map((body, index) => ({
+            id: `job-${index + 1}`, recordId: body.recordId, phase: 'done', recordUpdated: true,
+            reportPath: `/x/report-${index + 1}.pdf`, reportName: `Отчёт-${index + 1}.pdf`, updateNote: '',
+          })),
+        });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  click(window, document.getElementById('documents-open'));
+  click(window, document.querySelector('#documents-body [data-document="tz_20261218093922_9e1990"]'));
+  await settle();
+  document.getElementById('package-run').click();
+  await settle(2300);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent.map((entry) => entry.recordId), ['ЗИ1-0001', 'ЗИ1-0002']);
+  assert.equal(sent[0].agentId, 'custom/agent-9');
+  assert.equal(sent[0].quarter, 'Квартал 7');
+  assert.equal(sent[0].house, '7.3');
+  assert.match(sent[0].task, /^Задача: ЗИ1-0001 · Звукоизоляция перекрытий по воздушному шуму/);
+  assert.match(sent[0].task, /Требование документа «Проверка звукоизоляции»/);
+  assert.match(sent[0].task, /Материалы: АР — выпуск \(100 л\.\)/);
+  assert.match(document.getElementById('package-status').textContent, /Пакет завершён · проверено 2 из 2/);
+  await settle(120);
+  assert.deepEqual([...document.querySelectorAll('#tz-metrics .tz-metric b')].map((node) => node.textContent), ['2', '1', '0']);
+  assert.match(document.querySelector('.check-card[data-record="ЗИ1-0001"]').textContent, /Соответствует/);
+  assert.match(document.querySelector('.check-card[data-record="ЗИ1-0001"]').textContent, /Звукоизоляция подтверждена/);
+  assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (2)');
   assert.equal(window.__demoErrors, undefined);
 });
