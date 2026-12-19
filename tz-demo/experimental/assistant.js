@@ -13,6 +13,9 @@
   const PANEL_COMPACT_WIDTH = 520;
   const PANEL_STEP = 24;
   const MAX_CHAT_CHARS = 300 * 1024;
+  const SERVER_POLL_MS = 15_000;
+  const SERVER_PROBE_TIMEOUT_MS = 4000;
+  const SERVER_STATE_TEXT = { checking: 'Проверка сервера…', online: 'Сервер доступен', offline: 'Сервер недоступен' };
   const ICON = {
     spark: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 13.8 8.7 19.1 10.5 13.8 12.3 12 17.6 10.2 12.3 4.9 10.5 10.2 8.7Z"/><path d="M18.4 16.6v3M16.9 18.1h3"/></svg>',
     close: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
@@ -88,10 +91,12 @@
   let historyOpen = false;
   const pending = new Map();
   const loading = { config: false, houses: false };
-  const status = { config: null, houses: null, housesError: '' };
+  const status = { config: null, houses: null, housesError: '', server: 'checking' };
   let saveTimer = null;
   let elapsedTimer = null;
   let toastTimer = null;
+  let serverTimer = null;
+  let serverProbeSeq = 0;
   let katexPromise = null;
   let preferredPanelWidth = null;
 
@@ -103,6 +108,7 @@
       response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
+      setServerState('offline');
       throw new Error(`Сервер эксперимента недоступен: ${error?.message || String(error)}`);
     }
     let payload = null;
@@ -201,17 +207,6 @@
     return store.chats[id];
   }
   const getActiveChat = () => ensureActiveChat(activeMode);
-
-  function historyOf(chat, question) {
-    const rows = [];
-    for (const message of chat.messages) {
-      if (message.role === 'user' && typeof message.text === 'string') rows.push({ role: 'user', text: message.text });
-      else if (message.kind === 'norm' && typeof message.response?.answer === 'string') rows.push({ role: 'assistant', text: message.response.answer });
-      else if (message.kind === 'docs' && typeof message.answer === 'string') rows.push({ role: 'assistant', text: message.answer });
-    }
-    if (question !== undefined && rows.length && rows[rows.length - 1].role === 'user' && rows[rows.length - 1].text === question) rows.pop();
-    return rows.slice(-6);
-  }
 
   function formatDate(timestamp) {
     try { return new Date(timestamp).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
@@ -458,6 +453,54 @@
     if (!pending.size && elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
   }
 
+  function renderServerStatus() {
+    const element = byId('as-server');
+    if (!element) return;
+    const state = SERVER_STATE_TEXT[status.server] ? status.server : 'checking';
+    element.dataset.state = state;
+    const text = element.querySelector('.as-server-text');
+    if (text) text.textContent = SERVER_STATE_TEXT[state];
+  }
+  function setServerState(state) {
+    if (status.server === state) return;
+    status.server = state;
+    renderServerStatus();
+  }
+  async function probeServer() {
+    if (!panelOpen) return;
+    const seq = ++serverProbeSeq;
+    const mode = activeMode;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SERVER_PROBE_TIMEOUT_MS);
+    let healthy = false;
+    try {
+      const response = await fetch(`/api/assistant/health?mode=${encodeURIComponent(mode)}`, {
+        headers: { accept: 'application/json' },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      healthy = response.ok;
+    } catch (error) {
+      void error;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (seq !== serverProbeSeq || mode !== activeMode) return;
+    setServerState(healthy ? 'online' : 'offline');
+  }
+  function stopServerWatch() {
+    serverProbeSeq += 1;
+    if (!serverTimer) return;
+    clearInterval(serverTimer);
+    serverTimer = null;
+  }
+  function startServerWatch() {
+    stopServerWatch();
+    setServerState('checking');
+    void probeServer();
+    serverTimer = setInterval(() => { void probeServer(); }, SERVER_POLL_MS);
+  }
+
   function renderTabs() {
     for (const button of document.querySelectorAll('#tz-assistant-root .as-tab')) {
       const selected = button.getAttribute('data-mode') === activeMode;
@@ -529,7 +572,7 @@
     if (!chat.messages.length && !pending.has(chat.id)) {
       const title = activeMode === 'docs' ? 'Консультант по проектной документации' : 'Консультант по нормативной базе';
       const text = activeMode === 'docs'
-        ? 'Спросите о документации выбранного дома — ассистент ответит со ссылками на файлы и листы.'
+        ? 'Простые вопросы по загруженной документации и системе — быстрым поиском; для проверки соответствия ассистент подскажет, как запустить проверку.'
         : 'Спросите о строительных нормах — ответ придёт с цитатами, источниками и найденными фрагментами.';
       box.innerHTML = `<div class="as-empty"><div class="as-empty-mark" aria-hidden="true">${ICON.spark}</div><p class="as-empty-title">${title}</p><p class="as-empty-text">${text}</p></div>`;
     } else {
@@ -564,6 +607,7 @@
     renderToolbar();
     renderMessages();
     updateComposer();
+    renderServerStatus();
     ensureElapsedTimer();
   }
 
@@ -574,7 +618,11 @@
     historyOpen = false;
     ensureActiveChat(mode);
     if (mode === 'docs' && !status.houses) void loadHouses();
-    if (panelOpen) renderAll();
+    if (panelOpen) {
+      renderAll();
+      setServerState('checking');
+      void probeServer();
+    }
   }
 
   function stopRequest(chatId) {
@@ -663,10 +711,10 @@
     ensureElapsedTimer();
     refreshActive(chat);
     try {
-      const history = historyOf(chat, question);
+      const pageDocument = new URLSearchParams(location.search).get('document') || null;
       const started = await api('/api/assistant/doc/ask', {
         method: 'POST',
-        body: { question, history, quarter: chat.quarter, house: chat.house },
+        body: { question, quarter: chat.quarter, house: chat.house, document: pageDocument },
         signal: controller.signal,
       });
       const runId = started?.runId;
@@ -857,11 +905,13 @@
     if (activeMode === 'docs' && !status.houses) void loadHouses();
     document.addEventListener('keydown', onDocumentKeydown, true);
     renderAll();
+    startServerWatch();
     byId('as-input')?.focus();
   }
   function closePanel() {
     if (!panelOpen) return;
     panelOpen = false;
+    stopServerWatch();
     byId('as-panel').hidden = true;
     byId('as-backdrop').hidden = true;
     const fab = byId('as-fab');
@@ -903,7 +953,7 @@
         <header class="as-head">
           <div class="as-brand">
             <span class="as-mark" aria-hidden="true">${ICON.spark}</span>
-            <div><h2 class="as-title" id="as-title">Ассистент</h2><p class="as-sub">проектная и нормативная документация</p></div>
+            <div class="as-brand-text"><h2 class="as-title" id="as-title">Ассистент</h2><p class="as-sub">проектная и нормативная документация</p><span class="as-server" id="as-server" data-state="checking" role="status" aria-live="polite" title="Доступность сервера"><span class="as-server-dot" aria-hidden="true"></span><span class="as-server-text">Проверка сервера…</span></span></div>
           </div>
           <div class="as-head-actions">
             <button type="button" class="as-headbtn" data-action="new-chat" title="Новый чат">${ICON.plus}<span>Новый чат</span></button>

@@ -9,11 +9,25 @@
     plan: 'план', direct: 'прямые ссылки', search: 'поиск', reflect: 'оценка полноты',
     search2: 'дозапрос', compute: 'расчёт (код)', synthesize: 'синтез ответа', done: 'готово', error: 'ошибка',
   };
-  const TOKEN_RE = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]\n]{1,160})\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|!([^!\n]{2,300})!|\*\(([^)\n]{2,200})\)\s*\*\s*\[(\d+)\]|\[(\d+)\]/g;
+  const TOKEN_RE = /!\[([^\]]*)\]\(((?:<[^>\n]*>|[^)\s]+))\)|\[([^\]\n]{1,160})\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`|!([^!\n]{2,300})!|\*\(([^)\n]{2,200})\)\s*\*\s*\[(\d+)\]|\[(\d+)\]/g;
+  // Маркер хранилища вложений сайта NW: agent передаёт локальный путь объекта,
+  // а браузер получает его через прокси /api/nw/attachment.
+  const ATTACHMENT_MARKER = '/attachments/v1/objects/';
 
   const esc = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const att = (value) => esc(value).replace(/"/g, '&quot;');
   const baseHref = () => (typeof location !== 'undefined' && location.href ? location.href : 'http://127.0.0.1:8770/');
+
+  // Путь объекта хранилища вложений: <корень>/attachments/v1/objects/<папка>/<файл>.
+  // Возвращает прокси-адрес или пустую строку для остальных путей.
+  const attachmentProxyUrl = (raw) => {
+    const text = String(raw ?? '').replace(/\\/g, '/');
+    const at = text.lastIndexOf(ATTACHMENT_MARKER);
+    if (at < 0) return '';
+    const parts = text.slice(at + ATTACHMENT_MARKER.length).split('/').filter(Boolean);
+    if (parts.length !== 2 || parts.some((part) => part === '.' || part === '..')) return '';
+    return `/api/nw/attachment?path=${encodeURIComponent(String(raw ?? '').trim())}`;
+  };
 
   function safeLinkUrl(raw) {
     const value = String(raw ?? '').trim();
@@ -25,9 +39,13 @@
   }
 
   function rewriteImageUrl(raw, mode) {
-    const value = String(raw ?? '').trim();
+    const value = String(raw ?? '').trim().replace(/^<|>$/g, '');
     if (!value) return '';
     if (/^data:image\//i.test(value)) return value;
+    if (mode === 'docs') {
+      const attachment = attachmentProxyUrl(value);
+      if (attachment) return attachment;
+    }
     let parsed;
     const base = baseHref();
     try { parsed = new URL(value, base); } catch { return ''; }

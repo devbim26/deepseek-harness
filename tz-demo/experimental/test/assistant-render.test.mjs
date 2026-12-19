@@ -88,6 +88,13 @@ test('docsAnswerHtml: markdown, вложения NW через прокси и �
   assert.match(html, /<b>Ответ:<\/b> толщина 150 мм/);
   assert.match(html, /<img class="as-embed" src="\/api\/nw\/attachment\?path=img%2F1\.png"/);
   assert.match(html, /href="https:\/\/example\.com\/a\?x=1&amp;y=2" target="_blank" rel="noopener noreferrer"/);
+  const attachmentPath = 'C:\\Users\\Lenovo\\.dsh-north-waterfront\\attachments\\v1\\objects\\77\\777a1a03ccec50cec3f17a2969a7d3613d145d143547f58199d131ff983f1417';
+  const attachmentHtml = R.docsAnswerHtml(`![Указания по уплотнению грунта](<${attachmentPath}>)`);
+  assert.match(attachmentHtml, /src="\/api\/nw\/attachment\?path=C%3A%5CUsers%5CLenovo%5C\.dsh-north-waterfront%5Cattachments%5Cv1%5Cobjects%5C77%5C777a/);
+  const invalidAttachment = R.docsAnswerHtml(`![Файл](<C:\\temp\\attachments\\v1\\objects\\..\\secret.png>)`);
+  assert.doesNotMatch(invalidAttachment, /api\/nw\/attachment/);
+  const spacedAttachment = R.docsAnswerHtml(`![Схема](<C:\\Users\\Lenovo\\.dsh-north-waterfront\\attachments\\v1\\objects\\77\\some file.png>)`);
+  assert.match(spacedAttachment, /src="\/api\/nw\/attachment\?path=[^"]*some%20file\.png"/);
   assert.equal(R.errorHtml('<bad>').includes('&lt;bad&gt;'), true);
   assert.equal(R.srcQuery({ code: 'СН 2.04.01-2020', prefix: 'титул' }), 'СН 2.04.01-2020');
   assert.equal(R.srcQuery({ code: 'СН 2.04.01-2020', prefix: 'п.', num: '15.1' }), 'СН 2.04.01-2020, п.15.1');

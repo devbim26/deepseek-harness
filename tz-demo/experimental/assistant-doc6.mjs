@@ -1,6 +1,7 @@
 // Прокси-клиент DOC6.0 для ассистента: /api/ask, /api/deep, /api/docs, /api/state и /figure.
 // Ключ DOCEXP_CHAT_KEY уходит заголовком X-Api-Key только из процесса сервера.
 const fail = (status, message) => Object.assign(new Error(message), { status });
+const HEALTH_TIMEOUT_MS = 3000;
 
 const readPayload = async (response) => {
   const type = response.headers.get('content-type') || '';
@@ -27,7 +28,7 @@ const timeoutError = (error) => error instanceof Error && (error.name === 'Timeo
 
 /**
  * @param {{baseUrl: string, apiKey?: string, timeoutMs?: number, fetchImpl?: typeof fetch}} options
- * @returns {{keyConfigured: boolean, baseUrl: string, ask: Function, deepState: Function, docs: Function, state: Function, figure: Function}}
+ * @returns {{keyConfigured: boolean, baseUrl: string, ask: Function, deepState: Function, docs: Function, state: Function, figure: Function, health: () => Promise<boolean>}}
  */
 export function createDoc6Client({ baseUrl, apiKey = '', timeoutMs = 120_000, fetchImpl = fetch } = {}) {
   const base = String(baseUrl || '').replace(/\/+$/, '');
@@ -67,6 +68,18 @@ export function createDoc6Client({ baseUrl, apiKey = '', timeoutMs = 120_000, fe
     deepState: (runId) => requestJson(`/api/deep?run=${encodeURIComponent(runId)}`),
     docs: () => requestJson('/api/docs'),
     state: () => requestJson('/api/state'),
+    async health() {
+      try {
+        const response = await fetchImpl(`${base}/api/state`, {
+          headers: headers(false),
+          signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, HEALTH_TIMEOUT_MS))),
+        });
+        return response.ok;
+      } catch (error) {
+        void error;
+        return false;
+      }
+    },
     async figure({ doc, file }) {
       const query = new URLSearchParams();
       if (doc) query.set('doc', doc);

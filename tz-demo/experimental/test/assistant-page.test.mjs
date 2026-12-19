@@ -59,6 +59,7 @@ function openAssistant(t, { onFetch, search = '', stored, onWindow } = {}) {
           if (custom) return custom;
         }
         if (url.pathname === '/api/assistant/config') return responseOf(200, { norm: { keyConfigured: true }, docs: { agentId: 'custom/agent-11' }, pollMs: 10 });
+        if (url.pathname === '/api/assistant/health') return responseOf(200, { ok: true, mode: url.searchParams.get('mode') });
         if (url.pathname === '/api/uploads/houses') return responseOf(200, { quarters: [{ name: 'Квартал 7', short: '7', houses: ['7.3', '7.4'] }, { name: 'Квартал 3', short: '3', houses: ['3.3'] }] });
         if (url.pathname === '/api/assistant/norm/state') return responseOf(200, { docs: [['СН 2.04.01-2020', 10], ['СН 3.01.01-2020', 5], ['ГОСТ 30108-94', 2]] });
         if (url.pathname === '/api/assistant/norm/docs') return responseOf(200, { docs: [{ code: 'СН 2.04.01-2020', title: 'Защита от шума', pages: 113, summary: 'Нормы проектирования защиты от шума.', version_label: 'Базовая редакция', cancelled: null, replaced_by: null }] });
@@ -273,7 +274,7 @@ test('нормативный ответ: инлайн-формулы запус�
 });
 
 test('документация: объект из адреса, селекты, запрос с кварталом и домом, markdown-ответ', async (t) => {
-  const { window, document, calls } = openAssistant(t, { search: `?quarter=${encodeURIComponent('Квартал 7')}&house=7.4` });
+  const { window, document, calls } = openAssistant(t, { search: `?quarter=${encodeURIComponent('Квартал 7')}&house=7.4&document=tz_20261218093922_9e1990` });
   await waitFor(() => document.getElementById('as-fab'));
   click(window, document.getElementById('as-fab'));
   await waitFor(() => document.querySelector('#as-toolbar select[data-field="quarter"]')?.value === 'Квартал 7');
@@ -287,7 +288,8 @@ test('документация: объект из адреса, селекты, 
   assert.equal(ask.body.question, 'Какая толщина утепления?');
   assert.equal(ask.body.quarter, 'Квартал 7');
   assert.equal(ask.body.house, '7.4');
-  assert.equal(ask.body.history.length, 0);
+  assert.equal(ask.body.document, 'tz_20261218093922_9e1990');
+  assert.equal('history' in ask.body, false);
   const userMessage = document.querySelector('.as-msg.as-user');
   assert.match(userMessage.textContent, /Квартал 7/);
   assert.match(userMessage.textContent, /7\.4/);
@@ -300,6 +302,55 @@ test('документация: объект из адреса, селекты, 
   assert.equal(docsChat.house, '7.4');
   assert.equal(docsChat.messages.length, 2);
   assert.equal(docsChat.messages[1].kind, 'docs');
+});
+
+test('доступность сервера: кружок и надпись, проверка по активному режиму', async (t) => {
+  assert.match(CSS, /\.as-server\[data-state="online"\] \.as-server-dot\s*\{[^}]*background:\s*#1f9d55/);
+  assert.match(CSS, /\.as-server\[data-state="offline"\] \.as-server-dot\s*\{[^}]*background:\s*#d64545/);
+  const { window, document, calls } = openAssistant(t, {
+    onFetch: async ({ url }) => {
+      if (url.pathname === '/api/assistant/health') {
+        const mode = url.searchParams.get('mode');
+        return mode === 'norm' ? responseOf(200, { ok: true, mode }) : responseOf(503, { ok: false, mode });
+      }
+      return null;
+    },
+  });
+  await waitFor(() => document.getElementById('as-fab'));
+  click(window, document.getElementById('as-fab'));
+  const badge = document.getElementById('as-server');
+  assert.ok(badge, 'индикатор доступности смонтирован');
+  assert.equal(badge.getAttribute('role'), 'status');
+  assert.equal(badge.getAttribute('title'), 'Доступность сервера');
+  assert.ok(badge.querySelector('.as-server-dot'));
+  await waitFor(() => badge.dataset.state === 'offline');
+  assert.equal(badge.querySelector('.as-server-text').textContent, 'Сервер недоступен');
+  click(window, document.querySelector('.as-tab[data-mode="norm"]'));
+  await waitFor(() => badge.dataset.state === 'online');
+  assert.equal(badge.querySelector('.as-server-text').textContent, 'Сервер доступен');
+  const modes = calls.filter((call) => call.path === '/api/assistant/health').map((call) => new URLSearchParams(call.search).get('mode'));
+  assert.ok(modes.includes('docs'));
+  assert.ok(modes.includes('norm'));
+});
+
+test('каждый новый вопрос — новая сессия без истории прошлых реплик', async (t) => {
+  const { window, document, calls } = openAssistant(t, { search: `?quarter=${encodeURIComponent('Квартал 7')}&house=7.4` });
+  await waitFor(() => document.getElementById('as-fab'));
+  click(window, document.getElementById('as-fab'));
+  await waitFor(() => document.querySelector('#as-toolbar select[data-field="quarter"]')?.value === 'Квартал 7');
+  const input = document.getElementById('as-input');
+  const questions = ['Первый вопрос?', 'Уточняющий вопрос?'];
+  for (const [index, question] of questions.entries()) {
+    input.value = question;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    submit(window, document.getElementById('as-form'));
+    await waitFor(() => calls.filter((call) => call.path === '/api/assistant/doc/ask').length === index + 1);
+    await waitFor(() => document.querySelectorAll('#as-messages .as-msg.as-bot:not(.as-pending-msg)').length === index + 1);
+  }
+  const asks = calls.filter((call) => call.path === '/api/assistant/doc/ask');
+  assert.deepEqual(asks.map((ask) => ask.body.question), questions);
+  for (const ask of asks) assert.equal('history' in ask.body, false);
+  assert.equal(document.querySelectorAll('#as-messages .as-msg.as-user').length, 2);
 });
 
 test('история чатов: список, переключение, удаление и черновик', async (t) => {

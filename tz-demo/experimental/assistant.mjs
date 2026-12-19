@@ -88,11 +88,20 @@ function normalizeHistory(value) {
 }
 
 /**
- * @param {{doc6: object, consultant: object, pollMs?: number, runTimeoutMs?: number, now?: () => number}} options
+ * @param {{doc6: object, consultant: object, contextOf?: Function, pollMs?: number, runTimeoutMs?: number, now?: () => number}} options
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, pathname: string, search: string) => Promise<boolean>}
  */
-export function createAssistantRoutes({ doc6, consultant, pollMs = 2000, runTimeoutMs = 900_000, now = () => Date.now() }) {
+export function createAssistantRoutes({ doc6, consultant, contextOf, pollMs = 2000, runTimeoutMs = 900_000, now = () => Date.now() }) {
   const runs = new Map();
+  const probe = async (service) => {
+    if (typeof service?.health !== 'function') return false;
+    try {
+      return (await service.health()) === true;
+    } catch (error) {
+      void error;
+      return false;
+    }
+  };
 
   return async function assistantRoutes(req, res, pathname, search) {
     if (!pathname.startsWith('/api/assistant/')) return false;
@@ -101,6 +110,14 @@ export function createAssistantRoutes({ doc6, consultant, pollMs = 2000, runTime
       if (pathname === '/api/assistant/config') {
         if (method !== 'GET') throw fail(405, `метод ${method} не поддерживается`);
         sendJson(res, 200, { norm: { keyConfigured: doc6.keyConfigured === true }, docs: { agentId: consultant.agentId }, pollMs });
+        return true;
+      }
+      if (pathname === '/api/assistant/health') {
+        if (method !== 'GET') throw fail(405, `метод ${method} не поддерживается`);
+        const mode = new URLSearchParams(search).get('mode') ?? '';
+        if (mode !== 'docs' && mode !== 'norm') throw fail(400, 'параметр mode — docs или norm');
+        const ok = await probe(mode === 'norm' ? doc6 : consultant);
+        sendJson(res, ok ? 200 : 503, { ok, mode });
         return true;
       }
       if (pathname === '/api/assistant/norm/ask') {
@@ -159,8 +176,16 @@ export function createAssistantRoutes({ doc6, consultant, pollMs = 2000, runTime
         const question = requiredString(body, 'question', 4000);
         const quarter = requiredString(body, 'quarter', 128);
         const house = requiredString(body, 'house', 128);
-        const history = normalizeHistory(body.history);
-        const { runId } = await consultant.start({ question, history, quarter, house });
+        const document = normalizeDoc(body.document);
+        let context = '';
+        if (typeof contextOf === 'function') {
+          try {
+            context = (await contextOf({ quarter, house, document })) || '';
+          } catch (error) {
+            context = `Контекст загруженных документов недоступен: ${error?.message || String(error)}. Используйте инструменты drawing5 и tz, чтобы проверить загруженную документацию.`;
+          }
+        }
+        const { runId } = await consultant.start({ question, quarter, house, document, context });
         runs.set(runId, now());
         for (const key of runs.keys()) { if (runs.size <= 500) break; runs.delete(key); }
         sendJson(res, 201, { runId });

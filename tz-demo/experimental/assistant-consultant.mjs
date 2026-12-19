@@ -1,50 +1,39 @@
-// Клиент сайта «Чертежей NW» для режима «Документация»: запуск кастомного агента
-// через /plugins/checks/api/start и опрос /plugins/checks/api/run?id=.
+// Клиент сайта «Чертежей NW» для режима «Документация»: быстрая консультация
+// через /plugins/checks/api/consult/start и опрос /plugins/checks/api/consult/run?id=.
+// Проверки при этом остаются на своих маршрутах /start и /run.
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
-export const TASK_LIMIT = 6000;
-const HISTORY_ENTRIES = 4;
+export const TASK_LIMIT = 12000;
+const HEALTH_TIMEOUT_MS = 3000;
 
 /**
- * Собирает задачу агенту: вопрос и последние реплики диалога в пределах TASK_LIMIT.
+ * Обрезает строку до предела с многоточием.
+ * @param {string} value исходный текст.
+ * @param {number} limit предел длины.
+ * @returns {string} текст не длиннее предела.
+ */
+const clip = (value, limit) => (value.length <= limit ? value : `${value.slice(0, Math.max(0, limit - 1))}…`);
+
+/**
+ * Собирает задачу консультанту: вопрос и контекст загруженной документации в пределах TASK_LIMIT.
+ * Каждый вопрос запускается в новой сессии, поэтому история диалога в задачу не входит.
  * @param {string} question вопрос пользователя.
- * @param {{role?: string, text?: string}[]} [history] предыдущие реплики.
+ * @param {string} [context] текст с выбранным объектом и списком загруженных документов.
  * @returns {string} текст задачи для сайта NW.
  */
-export function composeConsultantTask(question, history = []) {
-  const base = `Вопрос по проектной документации: ${String(question ?? '').trim()}`;
-  const entries = (Array.isArray(history) ? history : [])
-    .map((item) => {
-      if (!item || typeof item !== 'object') return null;
-      const role = item.role === 'assistant' ? 'Ассистент' : item.role === 'user' ? 'Пользователь' : '';
-      const text = typeof item.text === 'string' ? item.text.replace(/\s+/g, ' ').trim() : '';
-      return role && text ? { role, text } : null;
-    })
-    .filter(Boolean)
-    .slice(-HISTORY_ENTRIES);
-  if (!entries.length) return base;
-  const header = '\n\nКонтекст предыдущих сообщений:\n';
-  let budget = TASK_LIMIT - base.length - header.length;
-  const kept = [];
-  for (let index = entries.length - 1; index >= 0; index -= 1) {
-    const entry = entries[index];
-    const line = `${entry.role}: ${entry.text}`;
-    const allowance = budget - (kept.length ? 1 : 0);
-    if (line.length > allowance) {
-      if (!kept.length && allowance > 60) kept.push(`${line.slice(0, allowance - 1)}…`);
-      break;
-    }
-    kept.push(line);
-    budget -= line.length + (kept.length > 1 ? 1 : 0);
-  }
-  if (!kept.length) return base;
-  kept.reverse();
-  return `${base}${header}${kept.join('\n')}`;
+export function composeConsultantTask(question, context = '') {
+  const base = `Консультационный вопрос (не проверка): ${String(question ?? '').trim()}`;
+  const contextText = typeof context === 'string' ? context.trim() : '';
+  const contextBlock = contextText ? `\n\n${contextText}` : '';
+  const head = base + contextBlock;
+  if (head.length <= TASK_LIMIT) return head;
+  const allowance = TASK_LIMIT - base.length - 2;
+  return allowance > 20 ? `${base}\n\n${clip(contextText, allowance)}` : clip(base, TASK_LIMIT);
 }
 
 /**
  * @param {{nwUrl: string, agentId?: string, timeoutMs?: number, fetchImpl?: typeof fetch}} options
- * @returns {{agentId: string, start: Function, run: Function}}
+ * @returns {{agentId: string, start: Function, run: Function, health: () => Promise<boolean>}}
  */
 export function createConsultantClient({ nwUrl, agentId = 'custom/agent-11', timeoutMs = 15_000, fetchImpl = fetch } = {}) {
   let root;
@@ -68,7 +57,7 @@ export function createConsultantClient({ nwUrl, agentId = 'custom/agent-11', tim
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       const message = typeof payload?.error === 'string' && payload.error.trim() ? payload.error.trim() : `сайт NW ответил ${response.status}`;
-      const suffix = path === 'start' ? ` Проверьте кастомного агента ${agentId} на сайте NW (/plugins/checks/api/agents).` : '';
+      const suffix = path === 'consult/start' ? ` Проверьте кастомного агента ${agentId} на сайте NW (/plugins/checks/api/agents).` : '';
       throw fail(502, `Сайт NW: ${message}.${suffix}`);
     }
     if (!payload || typeof payload !== 'object') throw fail(502, 'Сайт NW вернул пустой ответ');
@@ -77,22 +66,33 @@ export function createConsultantClient({ nwUrl, agentId = 'custom/agent-11', tim
 
   return {
     agentId,
-    async start({ question, history = [], quarter, house }) {
-      const task = composeConsultantTask(question, history);
-      const payload = await request('start', { method: 'POST', body: { agents: [{ id: agentId }], task, quarter, house } });
-      const runId = payload?.run?.id;
-      if (typeof runId !== 'string' || !runId) throw fail(502, 'Сайт NW не вернул идентификатор прогона');
+    async start({ question, context = '' }) {
+      const task = composeConsultantTask(question, context);
+      const payload = await request('consult/start', { method: 'POST', body: { agentId, task } });
+      const runId = payload?.runId;
+      if (typeof runId !== 'string' || !runId) throw fail(502, 'Сайт NW не вернул идентификатор консультации');
       return { runId };
     },
     async run(runId) {
-      const payload = await request(`run?id=${encodeURIComponent(runId)}`);
-      const step = payload?.run?.steps?.[0];
-      if (!step || typeof step !== 'object') throw fail(404, `Прогон ${runId} не найден на сайте NW`);
-      const agentName = typeof step.agentName === 'string' ? step.agentName : '';
-      if (step.status === 'done') return { status: 'done', agentName, answer: typeof step.answer === 'string' ? step.answer : '' };
-      if (step.status === 'failed') return { status: 'failed', agentName, error: typeof step.error === 'string' && step.error.trim() ? step.error : 'консультант не закончил работу' };
-      if (step.status === 'running') return { status: 'running', agentName };
+      const payload = await request(`consult/run?id=${encodeURIComponent(runId)}`);
+      const status = typeof payload?.status === 'string' ? payload.status : '';
+      const agentName = typeof payload?.agentName === 'string' ? payload.agentName : '';
+      if (status === 'done') return { status: 'done', agentName, answer: typeof payload?.answer === 'string' ? payload.answer : '' };
+      if (status === 'failed') return { status: 'failed', agentName, error: typeof payload?.error === 'string' && payload.error.trim() ? payload.error : 'консультант не закончил работу' };
+      if (status === 'running') return { status: 'running', agentName };
       return { status: 'queued', agentName };
+    },
+    async health() {
+      try {
+        const response = await fetchImpl(`${apiRoot}agents`, {
+          headers: { accept: 'application/json' },
+          signal: AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, HEALTH_TIMEOUT_MS))),
+        });
+        return response.ok;
+      } catch (error) {
+        void error;
+        return false;
+      }
     },
   };
 }

@@ -130,6 +130,80 @@ test('сервер: недоступное живое демо отвечает 
   assert.match(proxiedBody.error, /не отвечает/);
 });
 
+test('сервер: контекст консультанта собирается из загрузок живого демо и документа требований', async (t) => {
+  const tree = {
+    tz: {
+      versions: [
+        { n: 5, file: 'ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf', version: 'v1', pages: 292, documentId: 'tz_20261125152506_e3d599', status: 'ready' },
+        { n: 6, file: 'проверка звкоизоляции.docx', version: 'v1', pages: null, documentId: 'tz_20261218093922_9e1990', status: 'ready' },
+      ],
+    },
+    quarters: [{
+      name: 'Квартал 7', developmentId: 'dev_7',
+      houses: [{
+        name: '7.3', houseId: 'house_7_3', developmentId: 'dev_7',
+        sections: [{ code: 'АР', files: [{ label: 'v1', file: '21.08_2025-7.3-АР.pdf', sheets: 100, documentId: 'doc_ap', status: 'ready' }] }],
+      }],
+    }],
+  };
+  const backend = createServer((req, res) => {
+    if (req.url === '/') res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+    else if (req.url === '/api/uploads') res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify({ tree }));
+    else res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет маршрута"}');
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => new Promise((resolvePromise) => backend.close(resolvePromise)));
+
+  let consultBody = null;
+  const nw = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      const json = (status, payload) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(payload)); };
+      if (req.url === '/plugins/checks/api/agents' && req.method === 'GET') return json(200, { agents: [{ id: 'custom/agent-11' }] });
+      if (req.url === '/plugins/checks/api/consult/start' && req.method === 'POST') {
+        consultBody = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        return json(201, { runId: 'consult-1', agentName: 'Консультант по документации' });
+      }
+      if (req.url === '/plugins/checks/api/consult/run?id=consult-1') return json(200, { status: 'done', agentName: 'Консультант по документации', answer: 'Толщина 150 мм' });
+      return json(404, { error: 'нет маршрута' });
+    });
+  });
+  const nwUrl = await listen(nw);
+  t.after(() => new Promise((resolvePromise) => nw.close(resolvePromise)));
+
+  const server = createExperimentServer({ backend: backendUrl, nwUrl, doc6Url: 'http://127.0.0.1:1', assistantTimeoutMs: 2000 });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const healthDocs = await fetch(`${base}/api/assistant/health?mode=docs`);
+  assert.equal(healthDocs.status, 200);
+  assert.deepEqual(await healthDocs.json(), { ok: true, mode: 'docs' });
+  const healthNorm = await fetch(`${base}/api/assistant/health?mode=norm`);
+  assert.equal(healthNorm.status, 503);
+  assert.deepEqual(await healthNorm.json(), { ok: false, mode: 'norm' });
+
+  const started = await fetch(`${base}/api/assistant/doc/ask`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ question: 'Что загружено?', quarter: 'Квартал 7', house: '7.3', document: 'tz_20261218093922_9e1990' }),
+  });
+  assert.equal(started.status, 201);
+  assert.deepEqual(await started.json(), { runId: 'consult-1' });
+  assert.ok(consultBody, 'запрос ушёл на consult-маршрут');
+  assert.match(consultBody.task, /Консультационный вопрос \(не проверка\): Что загружено\?/);
+  assert.match(consultBody.task, /Объект: квартал «Квартал 7», дом «7\.3»/);
+  assert.match(consultBody.task, /Загруженная проектная документация/);
+  assert.match(consultBody.task, /АР: версия v1, файл «21\.08_2025-7\.3-АР\.pdf», 100 л\., documentId doc_ap/);
+  assert.match(consultBody.task, /проверка звкоизоляции\.docx/);
+  assert.match(consultBody.task, /Активный документ требований в интерфейсе/);
+  assert.doesNotMatch(consultBody.task, /Контекст предыдущих сообщений/);
+
+  const run = await fetch(`${base}/api/assistant/doc/run?id=consult-1`);
+  assert.equal(run.status, 200);
+  assert.deepEqual(await run.json(), { status: 'done', agentName: 'Консультант по документации', answer: 'Толщина 150 мм' });
+});
+
 test('сервер: статика ассистента, маршрут /api/assistant/config до прокси и подключение в страницах', async (t) => {
   const backendSeen = [];
   const backend = createServer((req, res) => {
