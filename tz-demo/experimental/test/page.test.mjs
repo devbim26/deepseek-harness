@@ -102,12 +102,15 @@ test('страница показывает сводку главы, дерев�
   const { window } = dom;
   const document = window.document;
   assert.equal(window.__demoErrors, undefined, 'скрипт страницы отрабатывает без ошибок');
-  assert.equal(document.getElementById('revision-label').textContent, 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ');
+  assert.equal(document.getElementById('revision-label').textContent, 'Проверка проектной документации по чек-листу');
   assert.equal(document.getElementById('revision-label').title, 'Ревизия 5 от 06.08.2026');
   assert.deepEqual([...document.querySelectorAll('.page-nav a')].map((node) => node.textContent.trim()), ['Проверки', 'Итоги', 'Загрузить']);
   assert.equal(document.querySelector('.page-nav a[aria-current="page"]').textContent.trim(), 'Проверки');
   assert.equal(document.querySelector('.topbar .object-pick'), document.querySelector('.object-pick'), 'выбор объекта перенесен в шапку');
-  assert.deepEqual([...document.querySelector('.topbar').children].filter((node) => !node.classList.contains('topbar-art')).map((node) => node.className || node.id), ['brand', 'object-pick', 'system-title', 'page-nav'], 'порядок шапки: бренд, объект, заголовок, вкладки');
+  assert.deepEqual([...document.querySelector('.topbar-main-row').children].map((node) => node.className || node.id), ['topbar-left', 'system-title', 'app-version', 'page-nav'], 'порядок основной строки шапки: левая группа, заголовок, вкладки');
+  assert.deepEqual([...document.querySelector('.topbar-left').children].map((node) => node.className || node.id), ['brand', 'object-pick'], 'в левой группе шапки бренд и выбор объекта');
+  assert.equal(document.querySelector('.topbar-brand-row .devbim-brand').textContent, 'DevBIM', 'в верхнем ряду шапки по центру стоит эмблема DevBIM');
+  assert.equal(document.querySelector('.topbar .app-version').textContent, 'version 0.7', 'под заголовком шапки указана версия');
   const topbarArt = document.querySelector('.topbar-art');
   assert.ok(topbarArt, 'у шапки есть архитектурный узор');
   assert.equal(topbarArt.getAttribute('aria-hidden'), 'true', 'узор шапки скрыт от вспомогательных технологий');
@@ -396,6 +399,38 @@ test('снимок выбора в sessionStorage восстанавливает
   assert.equal(dom.window.__demoErrors, undefined);
   assert.deepEqual(cards(document), ['ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
   assert.equal(document.getElementById('package-run').textContent, 'Запустить весь пакет (3)');
+});
+
+test('без загруженной документации показывается подсказка и запуск анализа открывает окно ошибки', async (t) => {
+  let posted = 0;
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/materials') return responseOf(200, { materials: {} });
+      if (url.pathname === '/api/nw/jobs' && method === 'POST') {
+        posted += 1;
+        throw new Error('проверка не должна запускаться без документации');
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined, 'скрипт страницы отрабатывает без ошибок');
+  assert.equal(document.getElementById('doc-markers').hidden, true, 'маркеров документации нет');
+  const empty = document.getElementById('docs-empty');
+  assert.equal(empty.hidden, false, 'показана подсказка загрузить документацию');
+  assert.equal(empty.textContent, 'Загрузите документацию для анализа…');
+  click(window, document.getElementById('package-run'));
+  await settle(80);
+  const dialog = document.getElementById('docs-error-dialog');
+  assert.equal(dialog.open, true, 'открылось небольшое окно с ошибкой');
+  assert.match(dialog.textContent, /Документация не загружена/);
+  assert.match(dialog.textContent, /Загрузите документацию для анализа/);
+  assert.equal(posted, 0, 'задания анализа не отправлены');
+  click(window, dialog.querySelector('[data-action="close-docs-error"]'));
+  assert.equal(dialog.open, false, 'окно ошибки закрывается');
+  assert.equal(window.__demoErrors, undefined);
 });
 
 test('маркеры документации дома отключаются, запоминаются и блокируют проверку отключенного раздела', async (t) => {

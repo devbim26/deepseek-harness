@@ -25,7 +25,7 @@
   --shadow: 0 1px 2px rgba(15, 27, 45, .06);
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 body { margin: 0; font: 15px/1.5 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4, p, blockquote { margin: 0; }
 h1, h2, h3, h4 { font-weight: 500; }
@@ -36,27 +36,33 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* Шапка страницы: бренд, объект проверки, заголовок системы и вкладки в одной строке. */
-.topbar { position: sticky; top: 0; z-index: 20; height: 80px; display: flex; align-items: center; gap: var(--s4); padding: 0 var(--s6); overflow: hidden; background: radial-gradient(ellipse 46% 130% at 52% 45%, #fff 0%, rgba(255, 255, 255, .7) 55%, rgba(255, 255, 255, 0) 100%), linear-gradient(180deg, #fbfdff 0%, #f4f8fc 100%); border-bottom: 1px solid var(--line); }
+/* Единая шапка страницы: чертёжный фон на всю высоту, DevBIM сверху по центру, ниже бренд, объект, заголовок и вкладки. */
+.topbar { position: sticky; top: 0; z-index: 20; height: 144px; display: flex; flex-direction: column; overflow: hidden; background: radial-gradient(ellipse 46% 90% at 50% 62%, #fff 0%, rgba(255, 255, 255, .74) 55%, rgba(255, 255, 255, 0) 100%), linear-gradient(180deg, #fbfdff 0%, #f4f8fc 100%); border-bottom: 1px solid var(--line); }
 .topbar > * { position: relative; z-index: 1; }
 .topbar > .topbar-art { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.topbar-brand-row { display: flex; flex: none; align-items: center; justify-content: center; height: 40px; padding: 4px var(--s6) 0; }
+.devbim-brand { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: .015em; color: var(--ink); white-space: nowrap; user-select: none; }
+.devbim-brand span { color: #14a0e6; }
+.topbar-main-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "version version" "left nav"; flex: 1 1 auto; align-content: center; align-items: center; gap: var(--s1) var(--s4); min-height: 0; padding: 2px var(--s6) 10px; }
+.app-version { grid-area: version; color: var(--ink-3); font-size: 11px; font-weight: 500; letter-spacing: .03em; line-height: 1.2; text-align: center; }
+.topbar-left { display: flex; grid-area: left; align-items: center; gap: var(--s4); min-width: 0; min-height: 42px; }
 .brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; text-decoration: none; }
 .brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 18%; background: var(--accent); color: #fff; font-weight: 500; font-size: 14px; letter-spacing: .02em; }
 .brand-name { font-weight: 500; font-size: 18px; }
-.brand-sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s1); }
-.page-nav { display: flex; align-items: center; gap: var(--s2); }
+.page-nav { display: flex; grid-area: nav; align-items: center; justify-self: end; gap: var(--s2); }
 .page-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 15px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .page-nav a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
 .page-nav a[aria-current="page"] { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 .page-nav a[aria-current="page"] svg { color: #fff; }
 
 .page { width: min(1680px, 100%); margin: 0 auto; padding: var(--s5) var(--s6); }
-.system-title { flex: 1 1 auto; min-width: 0; max-width: none; color: var(--accent-strong); font-size: clamp(18px, 1.55vw, 28px); font-weight: 500; letter-spacing: .012em; line-height: 1.15; text-align: center; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.object-pick { display: flex; flex: none; align-items: center; gap: var(--s3); padding: 5px 12px; border-radius: 8px; background: var(--bg); }
+.system-title { grid-area: title; flex: 1 1 auto; min-width: 0; max-width: none; color: var(--ink); font-size: clamp(16px, 1.32vw, 22px); font-weight: 600; letter-spacing: .01em; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.object-pick { display: flex; flex: none; align-items: center; gap: var(--s3); padding: 5px 12px; border-radius: 8px; background: var(--ink-3); }
 .object-field { display: inline-flex; align-items: center; gap: var(--s2); }
-.object-name { color: var(--accent-strong); font-size: 13px; font-weight: 600; }
-.object-field select { min-height: 32px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent-strong); font-size: 13px; font-weight: 600; cursor: pointer; }
-.object-field select:hover { border-color: var(--accent); }
+.object-name { color: #fff; font-size: 13px; font-weight: 600; }
+.object-field select { min-height: 32px; padding: 2px 6px; border: 1px solid rgba(255, 255, 255, .5); border-radius: var(--radius-sm); background: rgba(255, 255, 255, .14); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.object-field select option { background: var(--surface); color: var(--ink); }
+.object-field select:hover { border-color: #fff; }
 
 /* Две панели экспериментальной страницы: слева проверки ТЗ, справа выбранные. */
 .workspace { display: grid; grid-template-columns: minmax(0, var(--left-w, 54%)) 24px minmax(0, 1fr); gap: 0; align-items: stretch; }
@@ -68,20 +74,20 @@ a { color: inherit; }
 .split:focus-visible { outline: none; }
 .split:focus-visible::after { box-shadow: 0 0 0 2px var(--accent-tint); }
 body.col-drag { cursor: col-resize; user-select: none; }
-.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 128px); min-height: 520px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.pane { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 192px); min-height: 480px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .pane-head { display: flex; flex: none; align-items: center; gap: var(--s2); min-height: 68px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 .pane-title { color: var(--accent-strong); font-size: 31px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
 .pane-title-sm { font-size: 19px; letter-spacing: 0; }
-.icon-btn { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--accent-strong); text-decoration: none; cursor: pointer; }
-.icon-btn svg { width: 18px; height: 18px; }
-.icon-btn:hover { border-color: var(--accent); background: var(--accent-tint); }
+.pane-upload { min-height: 36px; }
+.pane-upload svg { flex: none; width: 15px; height: 15px; color: var(--accent-strong); }
 .checks-pane > .pane-head { flex-wrap: wrap; border-bottom: 0; padding-bottom: 10px; row-gap: var(--s2); }
-.doc-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.doc-marker { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 7px 2px 10px; border: 1px solid transparent; border-radius: 7px; background: var(--accent-strong); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; }
-.doc-marker:hover { border-color: var(--accent); background: var(--accent); }
+.doc-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin-left: auto; }
+.docs-empty { margin-left: auto; padding: 6px 10px; border: 1px dashed var(--accent); border-radius: 8px; background: var(--accent-tint); color: var(--accent-strong); font-size: 12.5px; font-weight: 500; line-height: 1.3; white-space: nowrap; }
+.doc-marker { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 7px 2px 10px; border: 1px solid transparent; border-radius: 7px; background: var(--ink-3); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.doc-marker:hover { background: var(--na-ink); }
 .doc-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .doc-marker[aria-pressed="false"] { border-color: var(--line-strong); background: var(--na-bg); color: var(--ink-3); }
-.doc-marker[aria-pressed="false"]:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.doc-marker[aria-pressed="false"]:hover { border-color: var(--ink-3); background: var(--line); color: var(--na-ink); }
 .doc-marker[aria-pressed="false"] .doc-marker-code { text-decoration: line-through; }
 .doc-marker-x { flex: none; width: 14px; height: 14px; }
 
@@ -313,6 +319,11 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 .prompt-status.is-error { color: var(--fail-ink); }
 .prompt-status.is-running { color: var(--accent-strong); }
 .documents-dialog { width: min(720px, calc(100vw - 32px)); }
+.docs-error-dialog { width: min(430px, calc(100vw - 32px)); }
+.docs-error-body { display: grid; gap: var(--s3); padding: var(--s4) var(--s5); color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.docs-error-body p { margin: 0; }
+.docs-error-body b { color: var(--ink); font-weight: 500; }
+.docs-error-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); }
 .documents-dialog[open] { display: flex; flex-direction: column; }
 .documents-body { display: grid; gap: var(--s4); min-height: 0; padding: var(--s4) var(--s5); overflow: auto; }
 .documents-group { display: grid; gap: var(--s2); }
@@ -420,20 +431,26 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .selected-scroll { max-height: none; overflow: visible; }
 }
 @media (max-width: 1320px) {
-  .topbar { flex-wrap: wrap; height: auto; min-height: 64px; padding: 10px var(--s5); row-gap: var(--s2); overflow: visible; }
+  .topbar { height: auto; overflow: visible; }
   .topbar > .topbar-art { display: none; }
-  .system-title { font-size: clamp(18px, 1.8vw, 23px); }
-  .page-nav { flex-basis: 100%; justify-content: flex-end; }
+  .topbar-main-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "version version" "left nav"; gap: var(--s1) var(--s4); min-height: 64px; padding: 10px var(--s5); }
+  .topbar-left { min-height: 42px; }
+  .system-title { font-size: clamp(16px, 1.5vw, 20px); }
+}
+@media (max-width: 900px) {
+  .topbar-main-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "version" "left" "nav"; gap: var(--s2); }
 }
 @media (min-width: 1181px) and (max-width: 1320px) {
-  .pane { height: calc(100vh - 155px); }
+  .pane { height: calc(100vh - 196px); }
 }
 @media (max-width: 720px) {
-  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "brand pick" "title title" "nav nav"; gap: var(--s2) var(--s3); padding: 10px var(--s4); height: auto; }
-  .brand { grid-area: brand; }
+  .topbar-brand-row { height: 36px; padding: 4px var(--s4) 0; }
+  .devbim-brand { font-size: 27px; }
+  .topbar-left { display: contents; }
+  .topbar-main-row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title title" "version version" "brand pick" "nav nav"; gap: var(--s2) var(--s3); padding: 10px var(--s4); height: auto; }
+  .brand { grid-area: brand; min-height: 42px; }
   .brand-name { font-size: 15px; }
-  .brand-sep { display: none; }
-  .system-title { grid-area: title; font-size: 16px; white-space: normal; overflow: visible; }
+  .system-title { grid-area: title; font-size: 15px; line-height: 1.4; white-space: normal; overflow: visible; }
   .object-pick { grid-area: pick; justify-self: end; margin-left: 0; }
   .page-nav { grid-area: nav; justify-self: end; flex-basis: auto; }
   .page { padding: var(--s4) var(--s4) var(--s5); }
@@ -461,6 +478,7 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
   .prompt-actions { padding: var(--s3) var(--s4); }
   .prompt-actions-start, .prompt-actions-end { width: 100%; }
   .prompt-actions-end .btn, .prompt-actions-start .btn { flex: 1 1 140px; }
+  .docs-empty { white-space: normal; }
   .documents-body { padding: var(--s3) var(--s4); }
   .md-file-name { display: none; }
 }
@@ -495,29 +513,30 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
       <pattern id="tz-topbar-grid" width="24" height="24" patternUnits="userSpaceOnUse">
         <path d="M0 23.5H24M23.5 0V24" fill="none" stroke="#1565c0" stroke-width="1" opacity=".07"/>
       </pattern>
-      <pattern id="tz-topbar-facade" width="240" height="80" patternUnits="userSpaceOnUse">
+      <pattern id="tz-topbar-facade" width="240" height="144" patternUnits="userSpaceOnUse">
         <g fill="none" stroke="#1565c0" stroke-width="1">
-          <path d="M42.5 16.5V67.5M54.5 16.5V67.5" opacity=".27"/>
-          <path d="M48.5 22.5V61.5" opacity=".12"/>
-          <path d="M36.5 18.5H59.5M38.5 21.5H57.5" opacity=".17"/>
-          <path d="M38.5 62.5H57.5M34.5 65.5H62.5" opacity=".17"/>
-          <path d="M140.5 67.5V48.5A28 28 0 0 1 196.5 48.5V67.5" opacity=".27"/>
-          <path d="M144.5 67.5V48.5A24 24 0 0 1 192.5 48.5V67.5" opacity=".12"/>
-          <path d="M132.5 48.5H140.5M196.5 48.5H204.5" opacity=".13"/>
-          <path d="M136.5 65.5H200.5" opacity=".15"/>
-          <path d="M168.5 4.5V78.5" stroke-dasharray="8 3 1 3" opacity=".17"/>
+          <path d="M42.5 18.5V135.5M54.5 18.5V135.5" opacity=".26"/>
+          <path d="M48.5 24.5V129.5" opacity=".12"/>
+          <path d="M36.5 20.5H59.5M38.5 23.5H57.5" opacity=".17"/>
+          <path d="M38.5 130.5H57.5M34.5 133.5H62.5" opacity=".17"/>
+          <path d="M140.5 135.5V106.5A28 28 0 0 1 196.5 106.5V135.5" opacity=".26"/>
+          <path d="M144.5 135.5V106.5A24 24 0 0 1 192.5 106.5V135.5" opacity=".12"/>
+          <path d="M132.5 106.5H140.5M196.5 106.5H204.5" opacity=".13"/>
+          <path d="M136.5 133.5H200.5" opacity=".15"/>
+          <path d="M168.5 10.5V142.5" stroke-dasharray="8 3 1 3" opacity=".17"/>
         </g>
       </pattern>
-      <pattern id="tz-topbar-frame" width="240" height="80" patternUnits="userSpaceOnUse">
+      <pattern id="tz-topbar-frame" width="240" height="144" patternUnits="userSpaceOnUse">
         <g fill="none" stroke="#1565c0" stroke-width="1">
-          <path d="M0 8.5H240" opacity=".1"/>
-          <path d="M0 12.5H240" opacity=".28"/>
-          <path d="M0 16.5H240" opacity=".13"/>
-          <path d="M36.5 12.5V9.5H59.5V12.5" opacity=".3"/>
-          <path d="M0 67.5H240" opacity=".32"/>
-          <path d="M0 71.5H240" opacity=".13"/>
-          <path d="M12.5 67.5v3M36.5 67.5v3M60.5 67.5v3M84.5 67.5v3M108.5 67.5v3M132.5 67.5v3M156.5 67.5v3M180.5 67.5v3M204.5 67.5v3M228.5 67.5v3" opacity=".18"/>
-          <path d="M48.5 67.5v7M168.5 67.5v7" opacity=".26"/>
+          <path d="M0 7.5H240" opacity=".12"/>
+          <path d="M0 11.5H240" opacity=".26"/>
+          <path d="M0 15.5H240" opacity=".12"/>
+          <path d="M36.5 11.5V8.5H59.5V11.5" opacity=".28"/>
+          <path d="M0 40.5H240" stroke-dasharray="4 4" opacity=".14"/>
+          <path d="M0 135.5H240" opacity=".32"/>
+          <path d="M0 139.5H240" opacity=".13"/>
+          <path d="M12.5 135.5v3M36.5 135.5v3M60.5 135.5v3M84.5 135.5v3M108.5 135.5v3M132.5 135.5v3M156.5 135.5v3M180.5 135.5v3M204.5 135.5v3M228.5 135.5v3" opacity=".18"/>
+          <path d="M48.5 135.5v7M168.5 135.5v7" opacity=".26"/>
         </g>
       </pattern>
     </defs>
@@ -525,17 +544,25 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     <rect width="100%" height="100%" fill="url(#tz-topbar-facade)" mask="url(#tz-topbar-mask)"/>
     <rect width="100%" height="100%" fill="url(#tz-topbar-frame)"/>
   </svg>
-  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span></a>
-  <div class="object-pick" aria-label="Объект проверки">
-    <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
-    <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
+  <div class="topbar-brand-row">
+    <span class="devbim-brand" title="DevBIM">Dev<span>BIM</span></span>
   </div>
-  <p class="system-title" id="revision-label"></p>
-  <nav class="page-nav" aria-label="Разделы демо">
-    <a href="/index.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Проверки</a>
-    <a href="/reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a>
-    <a href="/uploads.html" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg>Загрузить</a>
-  </nav>
+  <div class="topbar-main-row">
+    <div class="topbar-left">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">NW</span><span class="brand-name">Северный берег</span></a>
+      <div class="object-pick" aria-label="Объект проверки">
+        <label class="object-field"><span class="object-name">квартал:</span><select id="quarter-select" aria-label="Квартал"></select></label>
+        <label class="object-field"><span class="object-name">дом:</span><select id="house-select" aria-label="Дом"></select></label>
+      </div>
+    </div>
+    <p class="system-title" id="revision-label">Проверка проектной документации по чек-листу</p>
+    <span class="app-version">version 0.7</span>
+    <nav class="page-nav" aria-label="Разделы демо">
+      <a href="/index.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Проверки</a>
+      <a href="/reports.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a>
+      <a href="/uploads.html" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg>Загрузить</a>
+    </nav>
+  </div>
 </header>
 <main class="page">
   <h1 class="visually-hidden">Проверки ТЗ</h1>
@@ -544,7 +571,8 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
     <section class="pane checks-pane" id="checks-pane" aria-label="Проверки ТЗ">
       <header class="pane-head">
         <h2 class="pane-title" id="checks-title">Проверки</h2>
-        <a class="icon-btn" href="/uploads.html" title="Загрузка документов" aria-label="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg></a>
+        <a class="btn pane-upload" href="/uploads.html" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg>Загрузить</a>
+        <span class="docs-empty" id="docs-empty" role="status" hidden>Загрузите документацию для анализа…</span>
         <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden></div>
       </header>
       <button type="button" class="tz-card" id="tz-card" data-action="open-documents" aria-live="polite" title="Выбрать документ требований" aria-label="Выбрать документ требований">
@@ -612,6 +640,16 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
 <dialog class="report-dialog documents-dialog" id="documents-dialog" aria-labelledby="documents-title">
   <div class="report-head"><h2 id="documents-title">Проверки</h2><button type="button" class="btn btn-sm" data-action="close-documents">Закрыть</button></div>
   <div class="documents-body" id="documents-body"></div>
+</dialog>
+<dialog class="report-dialog docs-error-dialog" id="docs-error-dialog" aria-labelledby="docs-error-title">
+  <div class="report-head"><h2 id="docs-error-title">Документация не загружена</h2><button type="button" class="btn btn-sm" data-action="close-docs-error">Закрыть</button></div>
+  <div class="docs-error-body">
+    <p><b>Анализ не запущен.</b> Загрузите документацию для анализа, затем повторите запуск.</p>
+    <div class="docs-error-actions">
+      <a class="btn btn-sm btn-primary" href="/uploads.html">Загрузить документацию</a>
+      <button type="button" class="btn btn-sm" data-action="close-docs-error">Понятно</button>
+    </div>
+  </div>
 </dialog>
 <script>
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
@@ -1148,7 +1186,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       if (isSystemView() && !state.systemDocs.length && !state.systemLoading) void loadSystemState();
     } catch (error) {
       if (initial || !state.loaded) {
-        $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
+        $('#revision-label').textContent = 'Проверка проектной документации по чек-листу';
         showDataError(error instanceof TypeError ? 'Живой сервер демо не отвечает — проверьте, что он запущен на 127.0.0.1:8766.' : error.message);
       }
     } finally {
@@ -1404,7 +1442,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const kicker = $('#tz-cover-kicker');
     const num = $('#tz-cover-num');
     if (systemCheck) {
-      $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
+      $('#revision-label').textContent = 'Проверка проектной документации по чек-листу';
       $('#revision-label').title = `Системная проверка: ${systemCheck.name}`;
       kicker.textContent = systemCheck.short;
       num.textContent = pad2(systemCheck.revision);
@@ -1424,7 +1462,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       card.setAttribute('aria-label', `Выбрать проверку: ${systemCheck.name}`);
       return;
     }
-    $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
+    $('#revision-label').textContent = 'Проверка проектной документации по чек-листу';
     $('#revision-label').title = isDocumentView() ? `Документ требований: ${doc.name}` : `Ревизия ${revision.n} от ${revision.date}`;
     kicker.textContent = doc.short;
     num.textContent = pad2(doc.revision);
@@ -2027,6 +2065,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (!box) return;
     const docs = loadedDocs();
     box.hidden = isSystemView() || !docs.length;
+    const empty = $('#docs-empty');
+    if (empty) empty.hidden = isSystemView() || docs.length > 0;
     const closeIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l6 6M9 3L3 9"/></svg>';
     const openIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 2.5v7M2.5 6h7"/></svg>';
     box.innerHTML = docs.map((domain) => {
@@ -2789,16 +2829,24 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       }
     }, 2000);
   }
+  function showDocsError() {
+    const dialog = $('#docs-error-dialog');
+    if (dialog && !dialog.open) dialog.showModal();
+  }
   async function startPackage() {
     if (packageRun) return;
     const list = includedRecords();
     if (!list.length) return;
+    await refreshMaterials();
+    if (!loadedDocs().length) {
+      showDocsError();
+      return;
+    }
     const jobsApi = isDocumentView() ? '/api/experiment-jobs' : '/api/nw/jobs';
     const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false, jobsApi };
     packageRun = run;
     packageStatus = { text: '', tone: '' };
     syncPackageBar();
-    await refreshMaterials();
     for (const record of list) {
       const reason = taskBlockReasonFor(record, savedTaskText(record.id));
       if (reason) {
@@ -3198,6 +3246,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (name === 'close-report') $('#report-dialog').close();
     else if (name === 'close-prompt') $('#prompt-dialog').close();
     else if (name === 'close-documents') $('#documents-dialog').close();
+    else if (name === 'close-docs-error') $('#docs-error-dialog').close();
     else if (name === 'open-documents') {
       renderDocumentsModal();
       $('#documents-dialog').showModal();
@@ -3233,6 +3282,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   });
 
   $('#prompt-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  $('#docs-error-dialog').addEventListener('click', (event) => {
     if (event.target === event.currentTarget) event.currentTarget.close();
   });
   $('#documents-dialog').addEventListener('click', (event) => {
@@ -3322,7 +3374,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   initSplit();
   renderTree();
-  $('#revision-label').textContent = 'СИСТЕМА КОНТРОЛЯ ПРОЕКТНОЙ ДОКУМЕНТАЦИИ';
+  $('#revision-label').textContent = 'Проверка проектной документации по чек-листу';
   $('#tree').innerHTML = '<p class="sel-group-note">Загружаю проверки…</p>';
   $('#selected-summary').innerHTML = '<div class="summary-line">Загрузка выбранных проверок…</div>';
   void loadTasks();

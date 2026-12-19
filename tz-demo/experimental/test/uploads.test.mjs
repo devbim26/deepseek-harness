@@ -131,6 +131,15 @@ test('страница показывает объект, проектную д�
   const { window } = dom;
   const document = window.document;
   assert.equal(window.__demoErrors, undefined, 'скрипт страницы отрабатывает без ошибок');
+  assert.equal(document.querySelector('.page-nav a[aria-current="page"]').textContent.trim(), 'Загрузить');
+  assert.equal(document.querySelector('.topbar .system-title').textContent, 'Проверка проектной документации по чек-листу', 'заголовок шапки как на странице «Проверки»');
+  assert.equal(window.getComputedStyle(document.querySelector('.topbar .system-title')).textTransform, 'none', 'заголовок шапки набирается без капса');
+  assert.deepEqual([...document.querySelector('.topbar-main-row').children].map((node) => node.className || node.id), ['topbar-left', 'system-title', 'app-version', 'page-nav']);
+  assert.ok(document.querySelector('.topbar-art'), 'чертёжный узор шапки един на всех страницах');
+  assert.equal(document.querySelector('.topbar .object-pick'), null, 'выбор квартала и дома остаётся только на первой странице');
+  assert.equal(document.querySelector('.brand-sep'), null);
+  assert.equal(document.querySelector('.topbar-brand-row .devbim-brand').textContent, 'DevBIM', 'эмблема DevBIM по центру сверху');
+  assert.equal(document.querySelector('.topbar .app-version').textContent, 'version 0.7', 'под заголовком шапки указана версия');
   assert.deepEqual([...document.querySelectorAll('main h2')].map((node) => node.textContent), [
     'Объект', 'Проектная документация', 'Загрузка требований',
   ]);
