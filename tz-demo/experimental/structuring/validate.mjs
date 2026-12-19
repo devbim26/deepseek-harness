@@ -11,7 +11,7 @@ const VERDICTS = new Set(['pass', 'partial', 'fail', 'na', 'nd']);
 const DOCUMENT_FIELDS = ['documentId', 'name', 'short', 'revision', 'sourceFile', 'sourceVersion', 'title', 'sections'];
 const SECTION_FIELDS = ['num', 'title', 'checks'];
 const CHECK_FIELDS = ['id', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote', 'task'];
-const RESULT_FIELDS = ['id', 'verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops', 'house', 'reportPath', 'reportName'];
+const RESULT_FIELDS = ['id', 'verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops', 'house', 'reportPath', 'reportName', 'versionKey', 'versionLabel'];
 const CROP_FIELDS = ['caption', 'source', 'image'];
 // Управляющие символы C0 (кроме табуляции и перевода строки), DEL, двунаправленные
 // и невидимые управляющие метки Unicode: ими подменяют порядок или смысл текста.
@@ -218,6 +218,12 @@ export function validateResult(result, { knownIds, documentId }) {
   }
   if (result.reportName !== undefined) {
     normalized.reportName = safeText(result.reportName, 'reportName', LIMITS.resultReportName, { label });
+  }
+  if (result.versionKey !== undefined) {
+    normalized.versionKey = safeText(result.versionKey, 'versionKey', LIMITS.resultVersionKey, { label });
+  }
+  if (result.versionLabel !== undefined) {
+    normalized.versionLabel = safeText(result.versionLabel, 'versionLabel', LIMITS.resultVersionLabel, { label });
   }
   return normalized;
 }

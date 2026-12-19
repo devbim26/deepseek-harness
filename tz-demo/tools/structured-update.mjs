@@ -137,8 +137,9 @@ export function fallbackResultFromAnswer(answer) {
 
 /**
  * Заменяет результат записи в файле reviewed-результатов; остальные записи остаются как были.
+ * Запись определяется парой `id` и `versionKey`: результаты версий одного требования хранятся отдельно.
  * @param {string} path Путь к structured-results.json.
- * @param {object} result Результат записи; идентификатор `id` определяет заменяемую запись.
+ * @param {object} result Результат записи; `id` и `versionKey` определяют заменяемую запись.
  * @returns {void}
  * @throws {Error} Файл не читается как массив результатов или не записывается.
  */
@@ -158,7 +159,9 @@ export function updateStructuredResult(path, result) {
     }
     if (!Array.isArray(list)) throw new Error('Файл результатов: ожидался массив записей');
   }
-  const index = list.findIndex((item) => item !== null && typeof item === 'object' && item.id === result.id);
+  const versionKey = typeof result.versionKey === 'string' ? result.versionKey : '';
+  const index = list.findIndex((item) => item !== null && typeof item === 'object'
+    && item.id === result.id && (typeof item.versionKey === 'string' ? item.versionKey : '') === versionKey);
   if (index >= 0) list[index] = result;
   else list.push(result);
   writeFileSync(`${path}.tmp`, `${JSON.stringify(list, null, 2)}\n`);

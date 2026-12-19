@@ -36,25 +36,54 @@ export function projectDocument({ raw, results, version, file }) {
       keys.get(sectionKey).configured += 1;
     }
   }
-  const byId = new Map(results.map((result) => [result.id, result]));
+  const byId = new Map();
+  for (const result of results) {
+    if (!byId.has(result.id)) byId.set(result.id, []);
+    byId.get(result.id).push(result);
+  }
+  const reportOf = (result) => {
+    if (typeof result.reportPath !== 'string' || !result.reportPath.trim()) return null;
+    return {
+      href: `/api/nw/report?path=${encodeURIComponent(result.reportPath)}`,
+      name: typeof result.reportName === 'string' && result.reportName.trim() ? result.reportName : 'отчёт.pdf',
+      ready: true,
+      size: 0,
+    };
+  };
+  const stripReport = (result) => {
+    const { reportPath, reportName, ...rest } = result;
+    void reportPath;
+    void reportName;
+    return rest;
+  };
   const byHouse = {};
   for (const record of records) {
-    const result = byId.get(record.id);
-    if (!result) continue;
-    const { reportPath, reportName, ...rest } = result;
-    record.result = rest;
-    if (typeof reportPath === 'string' && reportPath.trim()) {
-      record.report = {
-        href: `/api/nw/report?path=${encodeURIComponent(reportPath)}`,
-        name: typeof reportName === 'string' && reportName.trim() ? reportName : 'отчёт.pdf',
-        ready: true,
-        size: 0,
-      };
+    const all = byId.get(record.id) ?? [];
+    if (!all.length) continue;
+    const versioned = all.filter((result) => result.versionKey);
+    const list = versioned.length ? versioned : all;
+    const legacy = list.length === 1 && !list[0].versionKey;
+    if (legacy) {
+      record.result = stripReport(list[0]);
+      const report = reportOf(list[0]);
+      if (report) record.report = report;
+    } else {
+      record.results = list.map((result) => {
+        const rest = stripReport(result);
+        const report = reportOf(result);
+        return report ? { ...rest, report } : rest;
+      });
+      const latest = list.reduce((left, right) => (Date.parse(right.checkedAt || 0) >= Date.parse(left.checkedAt || 0) ? right : left));
+      record.result = stripReport(latest);
+      const report = reportOf(latest);
+      if (report) record.report = report;
     }
-    const stats = byHouse[result.house] ?? { checked: 0, pass: 0, partial: 0, fail: 0, na: 0, nd: 0, pending: 0 };
-    stats.checked += 1;
-    if (Object.hasOwn(stats, result.verdict)) stats[result.verdict] += 1;
-    byHouse[result.house] = stats;
+    for (const result of list) {
+      const stats = byHouse[result.house] ?? { checked: 0, pass: 0, partial: 0, fail: 0, na: 0, nd: 0, pending: 0 };
+      stats.checked += 1;
+      if (Object.hasOwn(stats, result.verdict)) stats[result.verdict] += 1;
+      byHouse[result.house] = stats;
+    }
   }
   const total = records.length;
   for (const stats of Object.values(byHouse)) stats.pending = Math.max(0, total - stats.checked);

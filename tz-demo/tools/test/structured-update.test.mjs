@@ -113,6 +113,23 @@ test('результат записи: файл создаётся, запись
   }
 });
 
+test('результат записи: версии одного требования хранятся и заменяются отдельно', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tz-structured-update-'));
+  try {
+    const path = join(dir, 'structured-results.json');
+    const first = { id: 'ТЗ5-0001', versionKey: 'ОВ|doc1', versionLabel: 'ОВ(1)', verdict: 'fail', fact: 'Первый', evidence: 'Лист 1', note: '', jobId: 'run-1', answer: 'Ответ 1', crops: [] };
+    const second = { id: 'ТЗ5-0001', versionKey: 'ОВ|doc2', versionLabel: 'ОВ(2)', verdict: 'pass', fact: 'Второй', evidence: 'Лист 2', note: '', jobId: 'run-2', answer: 'Ответ 2', crops: [] };
+    updateStructuredResult(path, first);
+    updateStructuredResult(path, second);
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), [first, second]);
+    const replacement = { ...second, verdict: 'partial', fact: 'Новый второй', jobId: 'run-3' };
+    updateStructuredResult(path, replacement);
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), [first, replacement]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('результат записи: файл не с массивом отклоняется', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tz-structured-update-'));
   try {

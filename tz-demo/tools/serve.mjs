@@ -12,7 +12,8 @@
 // /api/uploads обслуживает страницу «Загрузка документов»: дерево «квартал → дом → раздел → файлы», план загрузки
 // по именам файлов, создание кварталов и домов, приём файлов и ревизий ТЗ — всё через «Чертежи NW» (drawing5),
 // то же хранилище, что у окна «Чертежи» сайта NW и Telegram-бота; /api/documents отдаёт файлы NW_documents_raw.
-// /api/uploads/materials отдаёт комплекты дома для строки «Материалы» задания проверки на сайте NW.
+// /api/uploads/materials отдаёт комплекты дома для строки «Материалы» задания проверки на сайте NW
+// и список документов по версиям для маркеров экспериментального интерфейса.
 // Перезапуск демо — POST /api/restart: сервер пишет файл перезапуска и завершается; надзорник supervise.mjs по файлу
 // пересобирает страницу, перезапускает туннель tz-control2 и поднимает сервер снова.
 // Запросы маршрутов принимаются под именем хоста петли или публичного хоста и с тем же origin.
@@ -34,7 +35,7 @@ import { createDrawing5, Drawing5Error } from './drawing5.mjs';
 import { currentRevision, loadRevision, readRegistry, ROOT } from './lib.mjs';
 import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer, updateStructuredResult } from './structured-update.mjs';
 import {
-  drawing5Tree, findHouse, isSafeDocumentPath, isSafeSegment, isSectionName, materialsOf,
+  drawing5Tree, findHouse, isSafeDocumentPath, isSafeSegment, isSectionName, documentsOf, materialsOf,
   normalizeHouseName, normalizeQuarterName, drawingHouseName, planFiles, sameName,
 } from './uploads.mjs';
 
@@ -521,7 +522,7 @@ async function readAnalysesFile(path) {
 
 // Запись ответа завершённой проверки: прежние записи сохраняются, файл заменяется атомарно.
 // Нечитаемый файл не блокирует сохранение нового ответа — он важнее прошлого содержимого.
-function saveAnalysis(path, analysis) {
+function saveAnalysis(path, analysis, key = analysis.recordId) {
   let text = '';
   try {
     text = readFileSync(path, 'utf8');
@@ -537,7 +538,7 @@ function saveAnalysis(path, analysis) {
       console.error(`Файл анализов не разбирается как JSON — запись заменяется: ${error.message}`);
     }
   }
-  stored[analysis.recordId] = analysis;
+  stored[key] = analysis;
   writeFileSync(`${path}.tmp`, `${JSON.stringify(stored, null, 2)}\n`);
   renameSync(`${path}.tmp`, path);
 }
@@ -904,7 +905,7 @@ async function uploadsRoutes(req, res, pathname, search, drawing5) {
       const house = params.get('house') ?? '';
       const tree = await uploadsTreeFromDrawing5(drawing5);
       if (!findHouse(tree, quarter, house)) throw new Reply(404, `нет дома «${house}» в квартале «${quarter}»`);
-      sendJson(res, 200, { materials: materialsOf(tree, quarter, house) });
+      sendJson(res, 200, { materials: materialsOf(tree, quarter, house), documents: documentsOf(tree, quarter, house) });
     } else if (pathname === `${UPLOADS_API}/houses`) {
       if (method !== 'GET') throw unsupported();
       sendJson(res, 200, { quarters: await housesTreeFromDrawing5(drawing5) });
@@ -1064,7 +1065,8 @@ export function createDemoServer({
 
   // Задание для страницы: без текста задачи — списку и опросу он не нужен, задача читается из файла задач.
   const jobView = (job) => ({
-    id: job.id, recordId: job.recordId, agentId: job.agentId, agentName: job.agentName, phase: job.phase,
+    id: job.id, recordId: job.recordId, versionKey: job.versionKey ?? '', versionLabel: job.versionLabel ?? '',
+    agentId: job.agentId, agentName: job.agentName, phase: job.phase,
     runId: job.runId, answer: job.answer, reportPath: job.reportPath, reportName: job.reportName,
     error: job.error, recordUpdated: job.recordUpdated, updateNote: job.updateNote,
     at: job.at, startedAt: job.startedAt, doneAt: job.doneAt, quarter: job.quarter, house: job.house,
@@ -1121,13 +1123,22 @@ export function createDemoServer({
           job.recordUpdated = false;
           job.updateNote = parseError.message;
         } else {
-          updateStructuredResult(structuredResultsFile(), {
+          const result = {
             id: job.recordId, verdict: parsed.verdict, fact: parsed.fact,
             // Без адресов листов в ответе доказательством служит опубликованный отчёт агента.
             evidence: parsed.evidence || job.reportName || 'См. ответ агента',
             note: parsed.note, jobId: job.runId || job.id, checkedAt: new Date(job.doneAt).toISOString(),
             answer: parsed.answer, crops: [],
-          });
+          };
+          if (job.versionKey) {
+            result.versionKey = job.versionKey;
+            if (job.versionLabel) result.versionLabel = job.versionLabel;
+            if (job.reportPath) {
+              result.reportPath = job.reportPath;
+              result.reportName = job.reportName || 'отчёт.pdf';
+            }
+          }
+          updateStructuredResult(structuredResultsFile(), result);
           job.recordUpdated = true;
           job.updateNote = fallback ? 'итог-блок не пришёл — поля собраны из ответа' : '';
         }
@@ -1138,11 +1149,16 @@ export function createDemoServer({
         console.error(`Результат записи ${job.recordId} не обновлён: ${error.message}`);
       }
       try {
-        saveAnalysis(analysesPath, {
+        const analysis = {
           recordId: job.recordId, jobId: job.id, agentName: job.agentName ?? '',
           answer: job.answer, reportPath: job.reportPath, reportName: job.reportName,
           doneAt: new Date(job.doneAt).toISOString(),
-        });
+        };
+        if (job.versionKey) {
+          analysis.versionKey = job.versionKey;
+          if (job.versionLabel) analysis.versionLabel = job.versionLabel;
+        }
+        saveAnalysis(analysesPath, analysis, job.versionKey ? `${job.recordId}|${job.versionKey}` : job.recordId);
       } catch (error) {
         // Ответ не сохранился — свежий ответ страница всё равно показала; после перезагрузки его не будет.
         console.error(`Файл анализов не записан: ${error.message}`);
@@ -1273,10 +1289,18 @@ export function createDemoServer({
           }
           return body[name];
         };
+        const optionalField = (name, limit) => {
+          if (body[name] === undefined || body[name] === null || body[name] === '') return '';
+          return field(name, limit);
+        };
         let recordId = '';
         let custom = false;
+        let versionKey = '';
+        let versionLabel = '';
         if (!queryJob) {
           recordId = field('recordId', 64);
+          versionKey = optionalField('versionKey', 128);
+          versionLabel = optionalField('versionLabel', 64);
           custom = isCustomCheckId(recordId);
           if (custom) {
             if (!readCustomChecks(customChecksPath).checks.some((check) => check.id === recordId)) {
@@ -1286,13 +1310,15 @@ export function createDemoServer({
             recordOf(recordId, recordsOf(recordsList));
           }
           for (const job of jobs.values()) {
-            if (job.recordId === recordId && JOB_ACTIVE_PHASES.has(job.phase)) throw new Reply(409, `запись ${recordId} уже проверяется — дождитесь ответа`);
+            if (job.recordId === recordId && (job.versionKey ?? '') === versionKey && JOB_ACTIVE_PHASES.has(job.phase)) {
+              throw new Reply(409, `запись ${recordId}${versionKey ? ` версии ${versionKey}` : ''} уже проверяется — дождитесь ответа`);
+            }
           }
         }
         const job = {
           // Свободный запрос не пишет результат записи и уходит агенту без требования итог-блока: те же
           // правила, что у кастомной проверки (custom), но recordId у него пустой.
-          id: `job-${jobSeq += 1}`, recordId, custom: queryJob ? true : custom, agentId: field('agentId', 128), agentName: '',
+          id: `job-${jobSeq += 1}`, recordId, versionKey, versionLabel, custom: queryJob ? true : custom, agentId: field('agentId', 128), agentName: '',
           task: field('task', 8192), quarter: field('quarter', 128), house: field('house', 128),
           phase: 'queued', runId: '', answer: '', reportPath: '', reportName: '', error: '',
           recordUpdated: false, updateNote: '', at: Date.now(), startedAt: 0, doneAt: 0,

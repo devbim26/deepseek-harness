@@ -494,6 +494,37 @@ export function materialsOf(tree, quarterName, houseName) {
 }
 
 /**
+ * Документы дома для маркеров интерфейса: отдельная запись на каждую версию раздела.
+ * @param {object} tree Дерево документов.
+ * @param {string} quarterName Квартал.
+ * @param {string} houseName Дом.
+ * @returns {Array<{ key: string, section: string, domain: string, version: number, label: string, file: string, sheets: number|null, status: string }>}
+ *   key — ключ раздела и версии для отметки отключения; domain — домен требований раздела (код раздела без домена).
+ */
+export function documentsOf(tree, quarterName, houseName) {
+  const house = findHouse(tree, quarterName, houseName);
+  if (!house) return [];
+  const documents = [];
+  for (const section of house.sections) {
+    if (!section.files.length) continue;
+    const domain = section.domain ?? section.code;
+    for (const file of section.files) {
+      documents.push({
+        key: `${section.code}|${file.documentId || file.path || file.version}`,
+        section: section.code,
+        domain,
+        version: file.version,
+        label: file.label ?? versionLabel(file.version),
+        file: file.file,
+        sheets: file.sheets ?? null,
+        status: file.status ?? 'ready',
+      });
+    }
+  }
+  return documents;
+}
+
+/**
  * План загрузки файлов в дом: что распознано из имени и куда файл попадёт без правок пользователя.
  * @param {object} tree Дерево документов.
  * @param {string} quarterName Квартал.

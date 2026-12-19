@@ -32,6 +32,8 @@ export const LIMITS = Object.freeze({
   resultHouse: 64,
   resultReportPath: 500,
   resultReportName: 260,
+  resultVersionKey: 128,
+  resultVersionLabel: 64,
   resultsPerDocument: 5000,
 });
 

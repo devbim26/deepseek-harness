@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  COMMON_SECTION, SECTION_CODES, UPLOADS_MARKER, UPLOADS_REGISTRY, domainOfSection, drawing5Tz, drawing5Tree,
+  COMMON_SECTION, SECTION_CODES, UPLOADS_MARKER, UPLOADS_REGISTRY, documentsOf, domainOfSection, drawing5Tz, drawing5Tree,
   drawingHouseName, isSafeDocumentPath, isSafeFileName, isSafeSegment, isSectionCode, isSectionName, materialsOf,
   normalizeHouseName, normalizeQuarterName, parseDrawingName, parseFileName, planFiles, readUploadsRegistry,
   uniqueFileName, uploadsHtml, uploadsSeed, uploadsTree, versionNumber, writeUploadsRegistry,
@@ -195,6 +195,21 @@ test('materialsOf: комплекты дома по доменам, как в с
   };
   const withUpload = uploadsTree({ buildings: BUILDINGS, drawingsDir: join(root, 'drawings'), tzDir: join(root, 'TZ'), manifest: MANIFEST, registry });
   assert.equal(materialsOf(withUpload, 'Квартал 7', '7.3').КР, 'КЖ1: выпуск (17 л.); КЖ2: выпуск');
+});
+
+test('documentsOf: отдельная запись на каждый документ и версию с доменом требований', (t) => {
+  const root = fakeRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const tree = uploadsTree({ buildings: BUILDINGS, drawingsDir: join(root, 'drawings'), tzDir: join(root, 'TZ'), manifest: MANIFEST });
+  const documents = documentsOf(tree, 'Квартал 7', '7.3');
+  assert.deepEqual(documents.map((doc) => [doc.section, doc.domain, doc.version, doc.label, doc.file, doc.sheets]), [
+    ['АР', 'АР', 0, 'выпуск', '21.08_2025-7.3-АР.pdf', 100],
+    ['АР', 'АР', 1, 'изм. 1', '21.08_2025-7.3-АР изм.1.pdf', 56],
+    ['КЖ1', 'КР', 0, 'выпуск', '21.08_2025-7.3-АР.pdf', 17],
+  ]);
+  assert.equal(new Set(documents.map((doc) => doc.key)).size, 3, 'ключи документов и версий не повторяются');
+  assert.ok(documents.every((doc) => doc.status === 'ready'));
+  assert.deepEqual(documentsOf(tree, 'Квартал 7', 'нет'), []);
 });
 
 test('planFiles: распознанный файл, общий раздел, конфликт версии и чужой дом', (t) => {

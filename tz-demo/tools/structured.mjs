@@ -5,6 +5,7 @@ export const STRUCTURED_MARKER = '/*__STRUCTURED_DATA__*/';
 const CHAPTER_SHORT = /^Глава \d+$/;
 const FIELDS = ['id', 'section', 'title', 'page', 'domain', 'cls', 'severity', 'approval', 'short', 'rule', 'quote'];
 const RESULT_FIELDS = ['verdict', 'fact', 'evidence', 'note', 'jobId', 'checkedAt', 'answer', 'crops', 'house'];
+const RESULT_OPTIONAL_FIELDS = ['versionKey', 'versionLabel', 'reportPath', 'reportName'];
 const CROP_FIELDS = ['caption', 'source', 'image'];
 const REQUIRED_TEXT = ['id', 'section', 'domain', 'cls', 'severity', 'short', 'rule', 'quote'];
 const REQUIRED_RESULT_TEXT = ['id', 'verdict', 'fact', 'evidence', 'jobId', 'answer', 'house'];
@@ -62,7 +63,7 @@ function resultOf(result, configuredIds, knownIds) {
     if (result.checkedAt && !Number.isFinite(Date.parse(result.checkedAt))) fail(`результат ${id}: result.checkedAt не дата «${result.checkedAt}»`);
   }
   if (!Array.isArray(result.crops)) fail(`результат ${id}: result.crops не массив`);
-  return Object.fromEntries(RESULT_FIELDS.map((field) => [field, field === 'crops'
+  const projected = Object.fromEntries(RESULT_FIELDS.map((field) => [field, field === 'crops'
     ? result.crops.map((crop, index) => {
       const path = `result.crops[${index}]`;
       if (crop === null || typeof crop !== 'object' || Array.isArray(crop)) fail(`результат ${id}: некорректный ${path}`);
@@ -73,6 +74,12 @@ function resultOf(result, configuredIds, knownIds) {
       return Object.fromEntries(CROP_FIELDS.map((cropField) => [cropField, crop[cropField]]));
     })
     : field === 'checkedAt' ? (typeof result.checkedAt === 'string' ? result.checkedAt : '') : result[field]]));
+  for (const field of RESULT_OPTIONAL_FIELDS) {
+    if (result[field] === undefined) continue;
+    if (typeof result[field] !== 'string' || !result[field].trim()) fail(`результат ${id}: пустое или нетекстовое result.${field}`);
+    projected[field] = result[field];
+  }
+  return projected;
 }
 
 // Кварталы и дома, из которых выбирается объект проверки в шапке страницы: у каждого дома
@@ -157,12 +164,14 @@ function chapterStats(records) {
   const configured = records.filter((record) => record.configured).length;
   const byHouse = {};
   for (const record of records) {
-    if (!record.result) continue;
-    const house = byHouse[record.result.house] ?? (byHouse[record.result.house] = { checked: 0, pass: 0, partial: 0, fail: 0, na: 0, nd: 0 });
-    house.checked += 1;
-    house[record.result.verdict] += 1;
+    const list = Array.isArray(record.results) ? record.results : (record.result ? [record.result] : []);
+    for (const result of list) {
+      const house = byHouse[result.house] ?? (byHouse[result.house] = { checked: 0, pass: 0, partial: 0, fail: 0, na: 0, nd: 0 });
+      house.checked += 1;
+      house[result.verdict] += 1;
+    }
   }
-  for (const house of Object.values(byHouse)) house.pending = configured - house.checked;
+  for (const house of Object.values(byHouse)) house.pending = Math.max(0, configured - house.checked);
   return { total: records.length, configured, unchecked: records.length - configured, byHouse };
 }
 
@@ -210,19 +219,38 @@ export function structuredHtml(template, revision, manifest, { configuredIds = [
   const configured = new Set(configuredIds);
   const recordReports = reportsOf(recordReportsValue, knownIds);
   const resultById = new Map();
+  const seenResultKeys = new Set();
   for (const result of results) {
-    const projected = resultOf(result, configured, knownIds);
-    if (resultById.has(result.id)) fail(`${label}: результат ${result.id} повторяется`);
-    resultById.set(result.id, projected);
+    const projectedResult = resultOf(result, configured, knownIds);
+    const versionKey = typeof projectedResult.versionKey === 'string' ? projectedResult.versionKey : '';
+    const key = `${result.id}|${versionKey}`;
+    if (seenResultKeys.has(key)) fail(`${label}: результат ${result.id}${versionKey ? ` версии ${versionKey}` : ''} повторяется`);
+    seenResultKeys.add(key);
+    if (!resultById.has(result.id)) resultById.set(result.id, []);
+    resultById.get(result.id).push(projectedResult);
   }
 
   const projected = chapters.map(({ part, outline, selected }) => {
     const records = selected.map((record) => {
       const fields = Object.fromEntries([...FIELDS, 'configured'].map((field) => [field, field === 'configured' ? configured.has(record.id) : record[field]]));
-      const result = resultById.get(record.id);
+      const all = resultById.get(record.id) ?? [];
+      const versioned = all.filter((item) => item.versionKey);
+      const list = versioned.length ? versioned : all;
+      const legacy = list.length === 1 && !list[0].versionKey;
+      const result = !list.length
+        ? undefined
+        : legacy
+          ? list[0]
+          : list.reduce((left, right) => (Date.parse(right.checkedAt || 0) >= Date.parse(left.checkedAt || 0) ? right : left));
       const report = recordReports.get(record.id);
       const lastCheck = Object.hasOwn(lastChecks, record.id) ? lastChecks[record.id] : undefined;
-      return { ...fields, ...(lastCheck ? { lastCheck } : {}), ...(report ? { report } : {}), ...(result ? { result } : {}) };
+      return {
+        ...fields,
+        ...(lastCheck ? { lastCheck } : {}),
+        ...(report ? { report } : {}),
+        ...(result ? { result } : {}),
+        ...(list.length && !legacy ? { results: list } : {}),
+      };
     });
     const own = new Map();
     for (const record of records) {

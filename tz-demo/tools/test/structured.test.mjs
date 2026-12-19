@@ -125,6 +125,26 @@ test('проецируются настройка и reviewed-результат
   assert.deepEqual(options, optionsBefore);
 });
 
+test('результаты версий одной записи проецируются в results и считаются отдельно', () => {
+  const first = makeResult({ versionKey: 'ОВ|doc_ov1', versionLabel: 'ОВ(1)', verdict: 'fail', fact: 'Первая версия' });
+  const second = makeResult({
+    versionKey: 'ОВ|doc_ov2', versionLabel: 'ОВ(2)', verdict: 'pass', fact: 'Вторая версия',
+    checkedAt: '2026-12-07T16:15:04.828Z', jobId: 'job-2',
+  });
+  const data = payloadOf(structuredHtml(TEMPLATE, makeRevision(), MANIFEST, {
+    configuredIds: [RESULT_ID], results: [first, second],
+  }));
+  const record = data.chapters[0].records[0];
+  assert.deepEqual(record.results.map((result) => [result.versionKey, result.versionLabel, result.verdict, result.fact]), [
+    ['ОВ|doc_ov1', 'ОВ(1)', 'fail', 'Первая версия'],
+    ['ОВ|doc_ov2', 'ОВ(2)', 'pass', 'Вторая версия'],
+  ]);
+  assert.equal(record.result.versionKey, 'ОВ|doc_ov2', 'основной результат записи — последняя проверенная версия');
+  assert.deepEqual(data.chapters[0].stats.byHouse['7.3'], {
+    checked: 2, pass: 1, partial: 0, fail: 1, na: 0, nd: 0, pending: 0,
+  });
+});
+
 test('главы проецируются в порядке частей со своей статистикой и счётчиками', () => {
   const revision = makeRevision([makeRecord(), makeSecondRecord()], { second: true });
   const result = makeResult({ id: SECOND_ID, fact: 'Плита 200 мм', evidence: 'КР · лист 7' });

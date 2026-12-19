@@ -59,7 +59,7 @@ const responseOf = (status, payload) => ({
   text: async () => (typeof payload === 'string' ? payload : JSON.stringify(payload)),
 });
 
-function openPage(t, { stored, onFetch, documents = [] } = {}) {
+function openPage(t, { stored, onFetch, documents = [], data = DATA } = {}) {
   const dom = new JSDOM(PAGE, {
     url: 'http://127.0.0.1:8770/',
     runScripts: 'dangerously',
@@ -72,10 +72,11 @@ function openPage(t, { stored, onFetch, documents = [] } = {}) {
           const custom = await onFetch(url, init, method);
           if (custom) return custom;
         }
-        if (url.pathname === '/api/experiment-data') return responseOf(200, { data: DATA, documents, builtAt: 1000, backend: 'http://127.0.0.1:8766' });
+        if (url.pathname === '/api/experiment-data') return responseOf(200, { data, documents, builtAt: 1000, backend: 'http://127.0.0.1:8766' });
         if (url.pathname === '/api/agent-tasks') return responseOf(200, TASKS);
         if (url.pathname === '/api/agent-settings') return responseOf(200, { agentId: 'custom/agent-9' });
         if (url.pathname === '/api/uploads/houses') return responseOf(200, { quarters: [{ name: 'Квартал 7', short: '7', houses: ['7.3'] }, { name: 'Квартал 3', short: '3', houses: ['3.3'] }] });
+        if (url.pathname === '/api/uploads') return responseOf(200, { tree: { quarters: [] } });
         if (url.pathname === '/api/uploads/materials') return responseOf(200, { materials: { АР: 'выпуск (100 л.)' } });
         if (url.pathname === '/api/nw/analyses') return responseOf(200, { analyses: [] });
         if (url.pathname === '/api/page-state') return responseOf(200, { builtAt: 1000, lastAnalysis: null });
@@ -191,9 +192,72 @@ test('требование в дереве и корзина скрывают п
   assert.equal(document.querySelector('#tree [data-select="R3-1|1.2"]').getAttribute('aria-pressed'), 'false');
 
   click(window, document.querySelector('#tree [data-select="R3-1|1.2"]'));
-  assert.match(document.getElementById('selected-list').textContent, /Проверки в разделе не настроены/);
+  assert.match(document.getElementById('selected-list').textContent, /Список проверок пуст/);
+  assert.doesNotMatch(document.getElementById('selected-list').textContent, /Проверки в разделе не настроены/);
+  assert.equal(document.querySelector('#tree [data-select="R3-1|1.2"]').getAttribute('aria-pressed'), 'false');
   click(window, document.querySelector('#tree [data-select="R3-1|1.1"]'));
   assert.equal(cards(document).length, 4, 'повторный выбор раздела возвращает его проверки');
+});
+
+test('выбор раздела с проверками только в подразделах не добавляет пустую группу', async (t) => {
+  const dom = openPage(t, {
+    stored: {
+      selectedNodes: ['R3-1'], pickedRecords: [], hiddenRecords: [],
+      openNodes: ['R3-1'], activeChapterId: 'R3-1',
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined);
+  assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']);
+  assert.deepEqual([...document.querySelectorAll('.sel-group')].map((node) => node.dataset.group), ['R3-1|1.1', 'R3-1|1.1.1']);
+  assert.doesNotMatch(document.getElementById('selected-list').textContent, /Проверки в разделе не настроены|Все проверки раздела скрыты/);
+  assert.match(document.getElementById('selected-summary').textContent, /Выбрано 4 проверки · разделов: 2/);
+});
+
+test('удаление последней карточки снимает выбор раздела и не оставляет пустых групп', async (t) => {
+  const dom = openPage(t);
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  for (const id of ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144']) {
+    const trash = document.querySelector(`.check-card[data-record="${id}"] [data-action="dismiss"]`);
+    assert.ok(trash, `карточка ${id} должна быть в списке`);
+    click(window, trash);
+  }
+  assert.deepEqual(cards(document), []);
+  assert.match(document.getElementById('selected-list').textContent, /Список проверок пуст/);
+  assert.doesNotMatch(document.getElementById('selected-list').textContent, /Все проверки раздела скрыты|Проверки в разделе не настроены/);
+  assert.match(document.getElementById('selected-summary').textContent, /Проверки не выбраны/);
+  assert.equal(document.querySelector('#tree [data-select="R3-1|1.1"]').getAttribute('aria-pressed'), 'false');
+  const stored = JSON.parse(window.sessionStorage.getItem('tz-experiment-view:Квартал 7:7.3'));
+  assert.deepEqual(stored.selectedNodes, []);
+  assert.deepEqual(stored.hiddenRecords, []);
+  click(window, document.querySelector('#tree [data-select="R3-1|1.1"]'));
+  assert.deepEqual(cards(document), ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144'], 'повторный выбор возвращает все проверки');
+});
+
+test('старый снимок выбора с пустыми разделами очищается при загрузке', async (t) => {
+  const dom = openPage(t, {
+    stored: {
+      selectedNodes: ['R3-1|1.1', 'R3-1|1.2'],
+      pickedRecords: [],
+      hiddenRecords: ['ТЗ5-0133', 'ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144'],
+      openNodes: ['R3-1', 'R3-1|1.1'],
+      activeChapterId: 'R3-1',
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.deepEqual(cards(document), []);
+  assert.match(document.getElementById('selected-list').textContent, /Список проверок пуст/);
+  assert.match(document.getElementById('selected-summary').textContent, /Проверки не выбраны/);
+  assert.equal(document.querySelector('#tree [data-select="R3-1|1.1"]').getAttribute('aria-pressed'), 'false');
+  const saved = JSON.parse(window.sessionStorage.getItem('tz-experiment-view:Квартал 7:7.3'));
+  assert.deepEqual(saved.selectedNodes, []);
+  assert.deepEqual(saved.hiddenRecords, []);
 });
 
 test('требования перетаскиваются в «выбрано», Ctrl+клик отмечает несколько для переноса', async (t) => {
@@ -494,6 +558,271 @@ test('маркеры документации дома отключаются, �
   await settle(80);
   assert.match(document.querySelector('.check-card[data-record="ТЗ5-0133"] .req-run-note').textContent, /Документация раздела АР отключена для проверки/);
   assert.match(document.getElementById('package-status').textContent, /ошибок 4/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('маркеры показывают все документы и версии дома, отключают отдельную версию и листаются стрелками', async (t) => {
+  const krData = structuredClone(DATA);
+  for (const item of krData.chapters[0].records) item.domain = 'КР';
+  const documents = [
+    { key: 'АР|doc_ar', section: 'АР', domain: 'АР', version: 1, label: 'v1', file: '21.08_2025-7.3-АР.pdf', sheets: 100, status: 'ready' },
+    { key: 'КЖ1|doc_k1', section: 'КЖ1', domain: 'КР', version: 1, label: '1', file: '05-01-2026-1Пр-КЖ1.pdf', sheets: 17, status: 'ready' },
+    { key: 'КЖ2|doc_k2', section: 'КЖ2', domain: 'КР', version: 1, label: '1', file: '05-01-2026-1Пр-КЖ2.pdf', sheets: 69, status: 'ready' },
+    { key: 'ОВ|doc_ov1', section: 'ОВ', domain: 'ОВ', version: 1, label: '1', file: '21.08-2025-7.3-ОВ.pdf', sheets: 2, status: 'ready' },
+    { key: 'ОВ|doc_ov2', section: 'ОВ', domain: 'ОВ', version: 2, label: 'v2', file: '21.08-2025-7.3-ОВ.pdf', sheets: 74, status: 'ready' },
+  ];
+  const dom = openPage(t, {
+    data: krData,
+    onFetch(url) {
+      if (url.pathname === '/api/uploads/materials') {
+        return responseOf(200, {
+          materials: { АР: 'v1 (100 л.)', КР: 'КЖ1: 1 (17 л.); КЖ2: 1 (69 л.)', ОВ: '1 (2 л.), v2 (74 л.)' },
+          documents,
+        });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined);
+  let markers = [...document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.deepEqual(markers.map((node) => node.querySelector('.doc-marker-code').textContent),
+    ['АР(1)', 'КЖ1(1)', 'КЖ2(1)', 'ОВ(1)', 'ОВ(2)']);
+  assert.deepEqual(markers.map((node) => node.getAttribute('aria-pressed')), ['true', 'true', 'true', 'true', 'true']);
+  assert.equal(markers[1].title, 'Отключить документацию раздела КЖ1 (версия 1) · 05-01-2026-1Пр-КЖ1.pdf');
+
+  click(window, markers[1]);
+  markers = [...document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.equal(markers[1].getAttribute('aria-pressed'), 'false');
+  assert.equal(window.sessionStorage.getItem('tz-experiment-docs:Квартал 7:7.3'), JSON.stringify(['КЖ1|doc_k1']));
+
+  click(window, document.querySelector('.check-card[data-record="ТЗ5-0133"] [data-action="show-prompt"]'));
+  document.querySelector('#prompt-dialog [data-action="prompt-preview-toggle"]').click();
+  let preview = document.getElementById('prompt-preview').textContent;
+  assert.match(preview, /Документация дома: АР\(1\), КЖ1\(1\) \(отключена\), КЖ2\(1\), ОВ\(1\), ОВ\(2\)/);
+  assert.match(preview, /Материалы: КР — КЖ2: 1 \(69 л\.\)/, 'отключённая версия не попадает в материалы домена');
+  document.querySelector('#prompt-dialog [data-action="close-prompt"]').click();
+
+  click(window, markers[2]);
+  click(window, document.querySelector('.check-card[data-record="ТЗ5-0133"] [data-action="show-prompt"]'));
+  document.querySelector('#prompt-dialog [data-action="prompt-preview-toggle"]').click();
+  preview = document.getElementById('prompt-preview').textContent;
+  assert.match(preview, /Материалы: КР — документация раздела отключена для проверки/);
+  document.querySelector('#prompt-dialog [data-action="close-prompt"]').click();
+
+  const prev = document.getElementById('doc-markers-prev');
+  const next = document.getElementById('doc-markers-next');
+  const track = document.getElementById('doc-markers-track');
+  assert.equal(prev.hidden, true, 'без переполнения стрелки скрыты');
+  let scrollLeft = 0;
+  Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 620 });
+  Object.defineProperty(track, 'clientWidth', { configurable: true, value: 220 });
+  Object.defineProperty(track, 'scrollLeft', { configurable: true, get: () => scrollLeft, set: (value) => { scrollLeft = value; } });
+  window.dispatchEvent(new window.Event('resize'));
+  assert.equal(prev.hidden, false, 'при переполнении строки появляются стрелки');
+  assert.equal(next.hidden, false);
+  assert.equal(prev.disabled, true, 'в начале ленты назад листать некуда');
+  assert.equal(next.disabled, false);
+  click(window, next);
+  assert.equal(track.scrollLeft, 165);
+  assert.equal(prev.disabled, false);
+  track.scrollLeft = 500;
+  track.dispatchEvent(new window.Event('scroll'));
+  assert.equal(next.disabled, true, 'в конце ленты вперёд листать некуда');
+  click(window, prev);
+  assert.equal(track.scrollLeft, 335);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('маркеры берут документы по версиям из /api/uploads, если /api/uploads/materials не содержит documents', async (t) => {
+  const dom = openPage(t, {
+    onFetch(url) {
+      if (url.pathname === '/api/uploads/materials') {
+        return responseOf(200, { materials: { АР: 'v1 (100 л.)', КР: 'КЖ1: 1 (17 л.); КЖ2: 1 (69 л.)' } });
+      }
+      if (url.pathname === '/api/uploads') {
+        return responseOf(200, {
+          tree: {
+            quarters: [{
+              name: 'Квартал 7',
+              houses: [{
+                name: '7.3',
+                sections: [
+                  { code: 'АР', domain: 'АР', files: [{ label: 'v1', version: 1, file: 'АР.pdf', sheets: 100, documentId: 'doc_ar' }] },
+                  { code: 'КЖ1', domain: 'КР', files: [{ label: '1', version: 1, file: 'КЖ1.pdf', sheets: 17, path: 'drawing5/doc_k1' }] },
+                  { code: 'КЖ2', domain: 'КР', files: [{ label: '1', version: 1, file: 'КЖ2.pdf', sheets: 69, path: 'drawing5/doc_k2' }] },
+                ],
+              }],
+            }],
+          },
+        });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const markers = [...window.document.querySelectorAll('#doc-markers .doc-marker')];
+  assert.deepEqual(markers.map((node) => node.querySelector('.doc-marker-code').textContent), ['АР(1)', 'КЖ1(1)', 'КЖ2(1)']);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+const OV_DOCUMENTS = [
+  { key: 'ОВ|doc_ov1', section: 'ОВ', domain: 'ОВ', version: 1, label: '1', file: '21.08-2025-7.3-ОВ.pdf', sheets: 2, status: 'ready' },
+  { key: 'ОВ|doc_ov2', section: 'ОВ', domain: 'ОВ', version: 2, label: 'v2', file: '21.08-2025-7.3-ОВ.pdf', sheets: 74, status: 'ready' },
+];
+const ONE_RECORD_VIEW = {
+  selectedNodes: ['R3-1|1.1'], pickedRecords: [], hiddenRecords: ['ТЗ5-0140', 'ТЗ5-0143', 'ТЗ5-0144'],
+  openNodes: ['R3-1', 'R3-1|1.1'], activeChapterId: 'R3-1',
+};
+
+test('карточка показывает отдельные статусы и отчёты по версиям документа', async (t) => {
+  const ovData = structuredClone(DATA);
+  for (const item of ovData.chapters[0].records) item.domain = 'ОВ';
+  const record = ovData.chapters[0].records[0];
+  delete record.result;
+  record.results = [
+    { ...RESULT('ТЗ5-0133', 'fail', 'Первая версия не проходит', '2026-12-18T10:00:00.000Z'), versionKey: 'ОВ|doc_ov1', versionLabel: 'ОВ(1)' },
+    { ...RESULT('ТЗ5-0133', 'pass', 'Вторая версия проходит', '2026-12-18T11:00:00.000Z'), versionKey: 'ОВ|doc_ov2', versionLabel: 'ОВ(2)' },
+  ];
+  const dom = openPage(t, {
+    data: ovData,
+    stored: ONE_RECORD_VIEW,
+    onFetch(url) {
+      if (url.pathname === '/api/uploads/materials') {
+        return responseOf(200, { materials: { ОВ: '1 (2 л.), v2 (74 л.)' }, documents: OV_DOCUMENTS });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  assert.equal(window.__demoErrors, undefined);
+  const card = document.querySelector('.check-card[data-record="ТЗ5-0133"]');
+  const versions = [...card.querySelectorAll('.check-version')];
+  assert.deepEqual(versions.map((node) => node.querySelector('.check-version-label').textContent), ['ОВ(1)', 'ОВ(2)']);
+  assert.deepEqual(versions.map((node) => node.querySelector('.verdict').textContent), ['Не соответствует', 'Соответствует']);
+  assert.match(card.querySelector('.check-side-top .verdict').textContent, /Не соответствует/);
+  assert.match(document.getElementById('selected-summary').textContent, /Проверено 2 · без проверки 0/);
+
+  click(window, versions[0]);
+  assert.match(document.getElementById('report-body').textContent, /Версия документа\s*ОВ\(1\)/);
+  assert.match(document.getElementById('report-body').textContent, /Первая версия не проходит/);
+  document.querySelector('#report-dialog [data-action="close-report"]').click();
+  click(window, versions[1]);
+  assert.match(document.getElementById('report-body').textContent, /Версия документа\s*ОВ\(2\)/);
+  assert.match(document.getElementById('report-body').textContent, /Вторая версия проходит/);
+  document.querySelector('#report-dialog [data-action="close-report"]').click();
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('пакетный запуск создаёт отдельное задание и промпт для каждой версии документа', async (t) => {
+  const ovData = structuredClone(DATA);
+  for (const item of ovData.chapters[0].records) {
+    item.domain = 'ОВ';
+    delete item.result;
+    delete item.results;
+  }
+  const sent = [];
+  let seq = 0;
+  const dom = openPage(t, {
+    data: ovData,
+    stored: ONE_RECORD_VIEW,
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/materials') {
+        return responseOf(200, { materials: { ОВ: '1 (2 л.), v2 (74 л.)' }, documents: OV_DOCUMENTS });
+      }
+      if (url.pathname === '/api/nw/jobs' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        sent.push(body);
+        seq += 1;
+        return responseOf(201, {
+          job: { id: `job-${seq}`, recordId: body.recordId, versionKey: body.versionKey, versionLabel: body.versionLabel, phase: 'queued' },
+        });
+      }
+      if (url.pathname === '/api/nw/jobs' && method === 'GET' && sent.length) {
+        return responseOf(200, {
+          jobs: sent.map((body, index) => ({
+            id: `job-${index + 1}`, recordId: body.recordId, versionKey: body.versionKey, versionLabel: body.versionLabel,
+            phase: 'done', recordUpdated: true, reportPath: '', reportName: '', updateNote: '',
+          })),
+        });
+      }
+      if (url.pathname === '/api/restart') return responseOf(200, { ok: true });
+      if (url.pathname === '/api/page-state' && sent.length) return responseOf(200, { builtAt: 1000 });
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const versions = [...document.querySelectorAll('.check-card[data-record="ТЗ5-0133"] .check-version')];
+  assert.deepEqual(versions.map((node) => node.querySelector('.check-version-label').textContent), ['ОВ(1)', 'ОВ(2)']);
+  assert.deepEqual(versions.map((node) => node.querySelector('.verdict').textContent), ['Ожидает проверки', 'Ожидает проверки']);
+
+  document.getElementById('package-run').click();
+  await settle(2300);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent.map((entry) => [entry.recordId, entry.versionKey, entry.versionLabel]), [
+    ['ТЗ5-0133', 'ОВ|doc_ov1', 'ОВ(1)'],
+    ['ТЗ5-0133', 'ОВ|doc_ov2', 'ОВ(2)'],
+  ]);
+  assert.match(sent[0].task, /Проверяемый документ: ОВ\(1\)/);
+  assert.match(sent[0].task, /Материалы: ОВ — 1 \(2 л\.\)(\n|$)/);
+  assert.doesNotMatch(sent[0].task, /v2 \(74 л\.\)/);
+  assert.match(sent[1].task, /Проверяемый документ: ОВ\(2\)/);
+  assert.match(sent[1].task, /Материалы: ОВ — v2 \(74 л\.\)(\n|$)/);
+  assert.doesNotMatch(sent[1].task, /1 \(2 л\.\)/);
+  assert.match(document.getElementById('run-log').textContent, /Пакет завершён · проверено 2 из 2/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('отключённая версия помечается в карточке и не запускается', async (t) => {
+  const ovData = structuredClone(DATA);
+  for (const item of ovData.chapters[0].records) {
+    item.domain = 'ОВ';
+    delete item.result;
+    delete item.results;
+  }
+  const sent = [];
+  const dom = openPage(t, {
+    data: ovData,
+    stored: ONE_RECORD_VIEW,
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/materials') {
+        return responseOf(200, { materials: { ОВ: '1 (2 л.), v2 (74 л.)' }, documents: OV_DOCUMENTS });
+      }
+      if (url.pathname === '/api/nw/jobs' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        sent.push(body);
+        return responseOf(201, { job: { id: `job-${sent.length}`, recordId: body.recordId, phase: 'queued' } });
+      }
+      if (url.pathname === '/api/nw/jobs' && method === 'GET' && sent.length) {
+        return responseOf(200, {
+          jobs: sent.map((body, index) => ({ id: `job-${index + 1}`, recordId: body.recordId, phase: 'done', recordUpdated: true, reportPath: '', reportName: '', updateNote: '' })),
+        });
+      }
+      if (url.pathname === '/api/restart') return responseOf(200, { ok: true });
+      if (url.pathname === '/api/page-state' && sent.length) return responseOf(200, { builtAt: 1000 });
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  click(window, document.querySelector('#doc-markers .doc-marker[data-doc-key="ОВ|doc_ov2"]'));
+  const versions = [...document.querySelectorAll('.check-card[data-record="ТЗ5-0133"] .check-version')];
+  assert.deepEqual(versions.map((node) => node.querySelector('.check-version-label').textContent), ['ОВ(1)', 'ОВ(2)']);
+  assert.deepEqual(versions.map((node) => node.querySelector('.verdict').textContent), ['Ожидает проверки', 'отключена']);
+  assert.equal(versions[1].disabled, true, 'строка отключённой версии не открывает отчёт');
+  document.getElementById('package-run').click();
+  await settle(2300);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].versionKey, 'ОВ|doc_ov1');
+  assert.match(sent[0].task, /Проверяемый документ: ОВ\(1\)/);
   assert.equal(window.__demoErrors, undefined);
 });
 

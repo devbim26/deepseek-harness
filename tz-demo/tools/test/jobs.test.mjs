@@ -192,6 +192,35 @@ test('результат: итог-блок обновляет запись и �
   assert.equal(saved['ТЗ5-0001'].answer, job.answer);
 });
 
+test('результат: версии одной записи сохраняются отдельно', async (t) => {
+  const nw = await startFakeNw(t);
+  const { call, dir } = await startDemo(t, nw.base);
+  nw.state.runResult = { answer: ANSWER_WITH_RESULT };
+  const firstTask = { ...TASK, versionKey: 'ОВ|doc_ov1', versionLabel: 'ОВ(1)' };
+  await call('POST', '/api/nw/jobs', firstTask);
+  assert.ok(await waitFor(async () => jobOf(await jobsOf(call), 'ТЗ5-0001')?.phase === 'done'));
+  const secondTask = { ...TASK, versionKey: 'ОВ|doc_ov2', versionLabel: 'ОВ(2)' };
+  assert.equal((await call('POST', '/api/nw/jobs', secondTask)).status, 201);
+  assert.ok(await waitFor(async () => (await jobsOf(call)).filter((job) => job.versionKey).every((job) => job.phase === 'done')));
+  const results = JSON.parse(readFileSync(join(dir, 'structured-results.json'), 'utf8'));
+  assert.deepEqual(results.map((result) => [result.id, result.versionKey, result.versionLabel]), [
+    ['ТЗ5-0001', 'ОВ|doc_ov1', 'ОВ(1)'],
+    ['ТЗ5-0001', 'ОВ|doc_ov2', 'ОВ(2)'],
+  ]);
+  const analyses = JSON.parse(readFileSync(join(dir, 'analyses.json'), 'utf8'));
+  assert.deepEqual(Object.keys(analyses).sort(), ['ТЗ5-0001|ОВ|doc_ov1', 'ТЗ5-0001|ОВ|doc_ov2']);
+});
+
+test('задание: та же запись другой версии не считается повторной, та же версия — 409', async (t) => {
+  const nw = await startFakeNw(t);
+  nw.state.holdRun = true;
+  const { call } = await startDemo(t, nw.base);
+  const task = { ...TASK, versionKey: 'ОВ|doc_ov1', versionLabel: 'ОВ(1)' };
+  assert.equal((await call('POST', '/api/nw/jobs', task)).status, 201);
+  assert.equal((await call('POST', '/api/nw/jobs', task)).status, 409);
+  assert.equal((await call('POST', '/api/nw/jobs', { ...task, versionKey: 'ОВ|doc_ov2', versionLabel: 'ОВ(2)' })).status, 201);
+});
+
 test('результат: без вердикта запись не меняется, причина видна в статусе', async (t) => {
   const nw = await startFakeNw(t);
   const { call, dir } = await startDemo(t, nw.base);

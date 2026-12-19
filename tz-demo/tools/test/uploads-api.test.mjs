@@ -407,6 +407,14 @@ test('загрузки: файл уходит в «Чертежи» потоко
   assert.equal(materials.status, 200);
   assert.equal(materials.json.materials.АР, 'v1 (100 л.), изм. 2');
   assert.equal(materials.json.materials.Прочее, 'v1');
+  const documents = materials.json.documents;
+  assert.deepEqual(documents.map((doc) => [doc.section, doc.domain, doc.version, doc.label, doc.status]), [
+    ['АР', 'АР', 1, 'v1', 'ready'],
+    ['АР', 'АР', 2, 'изм. 2', 'processing'],
+    ['Прочее', 'Прочее', 1, 'v1', 'processing'],
+  ]);
+  assert.equal(documents[0].sheets, 100);
+  assert.equal(new Set(documents.map((doc) => doc.key)).size, documents.length, 'у каждой версии свой ключ маркера');
 });
 
 test('загрузки: файл отклоняется при чужом доме, неверном разделе, запросе и методе', async (t) => {

@@ -126,6 +126,33 @@ test('документ требований проецируется в глав
   });
 });
 
+test('результаты проверки документа хранятся и проецируются отдельно по версиям', (t) => {
+  const { dir, resultsDir } = tempDocuments(t);
+  const [doc] = loadRequirementDocuments({ dir, resultsDir });
+  const base = {
+    id: 'ЗИ1-0001', fact: 'Факт', evidence: 'АР · лист 12', note: '', jobId: 'run-1',
+    checkedAt: '2026-12-18T10:00:00.000Z', answer: 'Ответ агента', crops: [], house: '7.3',
+  };
+  saveRequirementDocumentResult({
+    dir, resultsDir, documentId: doc.documentId,
+    result: { ...base, verdict: 'fail', versionKey: 'ОВ|doc_ov1', versionLabel: 'ОВ(1)' },
+  });
+  saveRequirementDocumentResult({
+    dir, resultsDir, documentId: doc.documentId,
+    result: { ...base, verdict: 'pass', jobId: 'run-2', versionKey: 'ОВ|doc_ov2', versionLabel: 'ОВ(2)' },
+  });
+  const [withResults] = loadRequirementDocuments({ dir, resultsDir });
+  const record = withResults.chapters[0].records[0];
+  assert.deepEqual(record.results.map((result) => [result.versionKey, result.versionLabel, result.verdict]), [
+    ['ОВ|doc_ov1', 'ОВ(1)', 'fail'],
+    ['ОВ|doc_ov2', 'ОВ(2)', 'pass'],
+  ]);
+  assert.equal(record.result.versionKey, 'ОВ|doc_ov2', 'основной результат — последняя проверенная версия');
+  assert.deepEqual(withResults.chapters[0].stats.byHouse['7.3'], {
+    checked: 2, pass: 1, partial: 0, fail: 1, na: 0, nd: 0, pending: 0,
+  });
+});
+
 test('сохранение задачи проверки документа проверяет версию, текст и наличие проверки', (t) => {
   const { dir, resultsDir } = tempDocuments(t);
   const [doc] = loadRequirementDocuments({ dir, resultsDir });
@@ -289,6 +316,63 @@ test('сервер эксперимента: данные документа, з
     body: JSON.stringify({ jobs: ['job-999'] }),
   });
   assert.equal(cancelUnknown.status, 404);
+});
+
+test('сервер эксперимента: задания версий одной проверки сохраняют отдельные результаты', async (t) => {
+  const { dir, resultsDir } = tempDocuments(t);
+  const backend = createServer((req, res) => {
+    if (req.url === '/' && req.method === 'GET') res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+    else res.writeHead(404).end();
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => close(backend));
+  let seq = 0;
+  const nw = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      if (req.url === '/plugins/checks/api/start') {
+        seq += 1;
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ run: { id: `run-${seq}` } }));
+      } else if (req.url.startsWith('/plugins/checks/api/run')) {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          run: { steps: [{ status: 'done', agentName: 'Агент', answer: "Готово.\n```json\n{\"verdict\":\"соответствует\",\"fact\":\"Факт\",\"evidence\":\"Лист 1\",\"note\":\"\"}\n```", reportPath: '', reportName: '' }] },
+        }));
+      } else {
+        res.writeHead(404).end();
+      }
+    });
+  });
+  const nwUrl = await listen(nw);
+  t.after(() => close(nw));
+  const server = createExperimentServer({ backend: backendUrl, documentsDir: dir, resultsDir, nwUrl, jobPollMs: 10, dataTtlMs: 0 });
+  const base = await listen(server);
+  t.after(() => close(server));
+  for (const [versionKey, versionLabel] of [['ОВ|doc_ov1', 'ОВ(1)'], ['ОВ|doc_ov2', 'ОВ(2)']]) {
+    const response = await fetch(`${base}/api/experiment-jobs`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        recordId: 'ЗИ1-0001', versionKey, versionLabel, agentId: 'custom/agent-9', task: 'Задача',
+        quarter: 'Квартал 7', house: '7.3',
+      }),
+    });
+    assert.equal(response.status, 201);
+    const job = (await response.json()).job;
+    assert.equal(job.versionKey, versionKey);
+    assert.equal(job.versionLabel, versionLabel);
+    const finished = await waitFor(async () => {
+      const body = await (await fetch(`${base}/api/experiment-jobs`)).json();
+      return body.jobs.find((item) => item.id === job.id && item.phase === 'done');
+    });
+    assert.equal(finished.recordUpdated, true);
+  }
+  const refreshed = await (await fetch(`${base}/api/experiment-data`)).json();
+  const record = refreshed.documents[0].chapters[0].records[0];
+  assert.deepEqual(record.results.map((result) => [result.versionKey, result.versionLabel]), [
+    ['ОВ|doc_ov1', 'ОВ(1)'],
+    ['ОВ|doc_ov2', 'ОВ(2)'],
+  ]);
 });
 
 const expectStructuringError = (fn, code, status) => assert.throws(fn, (error) => {

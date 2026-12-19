@@ -81,9 +81,15 @@ body.col-drag { cursor: col-resize; user-select: none; }
 .pane-upload { min-height: 36px; }
 .pane-upload svg { flex: none; width: 15px; height: 15px; color: var(--accent-strong); }
 .checks-pane > .pane-head { flex-wrap: wrap; border-bottom: 0; padding-bottom: 10px; row-gap: var(--s2); }
-.doc-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin-left: auto; }
+.doc-markers { display: flex; flex: 1 1 280px; align-items: center; gap: 4px; min-width: 0; margin-left: auto; }
+.doc-markers-track { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; padding: 2px 1px; overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; scrollbar-width: none; }
+.doc-markers-track::-webkit-scrollbar { display: none; }
+.doc-markers-arrow { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.doc-markers-arrow:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
+.doc-markers-arrow:disabled { opacity: .35; cursor: default; }
+.doc-markers-arrow svg { width: 14px; height: 14px; }
 .docs-empty { margin-left: auto; padding: 6px 10px; border: 1px dashed var(--accent); border-radius: 8px; background: var(--accent-tint); color: var(--accent-strong); font-size: 12.5px; font-weight: 500; line-height: 1.3; white-space: nowrap; }
-.doc-marker { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 7px 2px 10px; border: 1px solid transparent; border-radius: 7px; background: var(--ink-3); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.doc-marker { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 30px; padding: 2px 7px 2px 10px; border: 1px solid transparent; border-radius: 7px; background: var(--ink-3); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .doc-marker:hover { background: var(--na-ink); }
 .doc-marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .doc-marker[aria-pressed="false"] { border-color: var(--line-strong); background: var(--na-bg); color: var(--ink-3); }
@@ -190,6 +196,11 @@ body.is-req-dragging .tree-check { cursor: grabbing; }
 .check-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; }
 .check-text { display: grid; gap: 4px; min-width: 0; }
 .check-fact { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.check-versions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.check-version { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 7px 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 11.5px; line-height: 1.35; cursor: pointer; }
+.check-version:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-tint); }
+.check-version:disabled { cursor: default; opacity: .65; }
+.check-version-label { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .check-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .check-time { color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .check-run { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
@@ -573,7 +584,11 @@ code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm);
         <h2 class="pane-title" id="checks-title">Проверки</h2>
         <a class="btn pane-upload" href="/uploads.html" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg>Загрузить</a>
         <span class="docs-empty" id="docs-empty" role="status" hidden>Загрузите документацию для анализа…</span>
-        <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden></div>
+        <div class="doc-markers" id="doc-markers" role="group" aria-label="Документация дома" hidden>
+          <button type="button" class="doc-markers-arrow" id="doc-markers-prev" data-marker-scroll="-1" aria-label="Прокрутить документацию влево" aria-controls="doc-markers-track" title="Прокрутить влево" hidden><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 4-4 4 4 4"/></svg></button>
+          <div class="doc-markers-track" id="doc-markers-track" tabindex="0"></div>
+          <button type="button" class="doc-markers-arrow" id="doc-markers-next" data-marker-scroll="1" aria-label="Прокрутить документацию вправо" aria-controls="doc-markers-track" title="Прокрутить вправо" hidden><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 4 4 4-4 4"/></svg></button>
+        </div>
       </header>
       <button type="button" class="tz-card" id="tz-card" data-action="open-documents" aria-live="polite" title="Выбрать документ требований" aria-label="Выбрать документ требований">
         <span class="tz-cover" id="tz-cover" aria-hidden="true"><span class="tz-cover-kicker" id="tz-cover-kicker">ТЗ</span><span class="tz-cover-num" id="tz-cover-num">05</span><span class="tz-cover-art" id="tz-cover-art" hidden></span></span>
@@ -730,6 +745,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     recordById: new Map(),
     recordsOrdered: [],
     ownConfigured: new Map(),
+    configuredSubtrees: new Set(),
     configuredTotal: 0,
     selectedNodes: new Set(),
     pickedRecords: new Set(),
@@ -757,14 +773,41 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   /* ---------- Сводка и выбор дома ---------- */
 
-  const resultOf = (record) => {
-    const result = record?.result;
-    if (!result) return null;
-    return !result.house || result.house === state.selectedHouse?.house ? result : null;
+  const applicableResult = (result) => Boolean(result) && (!result.house || result.house === state.selectedHouse?.house);
+  const resultListOf = (record) => {
+    if (!record) return [];
+    const list = Array.isArray(record.results) ? record.results : (record.result ? [record.result] : []);
+    return list.filter(applicableResult);
   };
-  const statusOf = (record) => {
-    const result = resultOf(record);
-    return result ? VERDICTS[result.verdict] ?? VERDICTS.nd : PENDING;
+  const resultOf = (record) => {
+    const list = resultListOf(record);
+    if (!list.length) return null;
+    const legacy = list.find((item) => !item.versionKey);
+    if (legacy) return legacy;
+    return list.reduce((latest, item) => (Date.parse(item.checkedAt || 0) >= Date.parse(latest.checkedAt || 0) ? item : latest));
+  };
+  const statusOfResult = (result) => (result ? VERDICTS[result.verdict] ?? VERDICTS.nd : PENDING);
+  const statusOf = (record) => statusOfResult(resultOf(record));
+  const resultForVersion = (record, versionKey = '') => {
+    if (!versionKey) return resultOf(record);
+    return resultListOf(record).find((item) => item.versionKey === versionKey) ?? resultOf(record);
+  };
+  const reportOfResult = (result, record) => {
+    if (result?.report?.ready) return result.report;
+    if (typeof result?.reportPath === 'string' && result.reportPath.trim()) {
+      return {
+        href: `/api/nw/report?path=${encodeURIComponent(result.reportPath)}`,
+        name: result.reportName || 'отчёт.pdf',
+        ready: true,
+        size: 0,
+      };
+    }
+    return record?.report ?? null;
+  };
+  const aggregateStatus = (statuses) => {
+    if (!statuses.length) return PENDING;
+    const order = { fail: 0, partial: 1, nd: 2, pending: 3, na: 4, pass: 5 };
+    return [...statuses].sort((left, right) => (order[left.tone] ?? 9) - (order[right.tone] ?? 9))[0];
   };
   const chapterOfRecord = (record) => state.chapters.find((chapter) => chapter.records.includes(record)) ?? null;
   const statsFor = (chapter) => {
@@ -845,8 +888,108 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
   };
   const materialsMap = () => (liveMaterials && typeof liveMaterials === 'object' ? liveMaterials : state.selectedHouse?.materials ?? {});
-  const loadedDocs = () => Object.keys(materialsMap());
-  const isDocDisabled = (domain) => loadedDocs().includes(domain) && state.disabledDocs.has(domain);
+  const documentItems = () => {
+    if (Array.isArray(liveDocuments) && liveDocuments.length) {
+      return liveDocuments.filter((doc) => doc && typeof doc === 'object' && typeof doc.section === 'string' && doc.section);
+    }
+    return Object.keys(materialsMap()).map((domain) => ({
+      key: domain, section: domain, domain, version: 0, label: '', file: '', sheets: null, status: '',
+    }));
+  };
+  const markerKeyOf = (doc) => String(doc.key || doc.domain || doc.section);
+  const markerVersionOf = (doc) => {
+    if (Number.isInteger(doc.version) && doc.version > 0) return String(doc.version);
+    if (doc.label) return String(doc.label);
+    return doc.version ? String(doc.version) : '';
+  };
+  const markerLabelOf = (doc) => {
+    const version = markerVersionOf(doc);
+    return version ? `${doc.section}(${version})` : String(doc.section || doc.domain);
+  };
+  const isMarkerDisabled = (doc) => state.disabledDocs.has(markerKeyOf(doc)) || state.disabledDocs.has(doc.domain);
+  const docHasVersion = (doc) => Boolean(doc && (doc.label || (Number.isInteger(doc.version) && doc.version > 0)));
+  const domainDocs = (domain) => documentItems().filter((doc) => doc.domain === domain);
+  const loadedDocs = () => [...new Set(documentItems().map((doc) => doc.domain).filter(Boolean))];
+  const isDocDisabled = (domain) => {
+    const docs = documentItems().filter((doc) => doc.domain === domain);
+    return docs.length > 0 && docs.every(isMarkerDisabled);
+  };
+  const versionTargets = (record) => domainDocs(record?.domain)
+    .filter((doc) => docHasVersion(doc) && !isMarkerDisabled(doc))
+    .map((doc) => ({ key: markerKeyOf(doc), label: markerLabelOf(doc), doc }));
+  const versionEntriesOf = (record) => {
+    const allResults = resultListOf(record);
+    const results = allResults.filter((result) => result.versionKey);
+    const docs = domainDocs(record?.domain).filter(docHasVersion);
+    if (!results.length && (allResults.some((result) => !result.versionKey) || !docs.length)) return [];
+    const entries = [];
+    const seen = new Set();
+    for (const doc of docs) {
+      const key = markerKeyOf(doc);
+      seen.add(key);
+      entries.push({
+        key,
+        label: markerLabelOf(doc),
+        result: results.find((item) => item.versionKey === key) ?? null,
+        disabled: isMarkerDisabled(doc),
+        doc,
+      });
+    }
+    for (const result of results) {
+      if (seen.has(result.versionKey)) continue;
+      entries.push({
+        key: result.versionKey,
+        label: result.versionLabel || result.versionKey,
+        result,
+        disabled: false,
+        doc: null,
+      });
+    }
+    return entries;
+  };
+  const normalizeDisabledDocs = () => {
+    const docs = documentItems();
+    if (!docs.some((doc) => markerKeyOf(doc) !== doc.domain)) return;
+    const domains = new Set(docs.map((doc) => doc.domain));
+    let changed = false;
+    for (const value of [...state.disabledDocs]) {
+      if (docs.some((doc) => markerKeyOf(doc) === value)) continue;
+      if (!domains.has(value)) continue;
+      state.disabledDocs.delete(value);
+      for (const doc of docs.filter((item) => item.domain === value)) state.disabledDocs.add(markerKeyOf(doc));
+      changed = true;
+    }
+    if (changed) saveDisabledDocs();
+  };
+  const materialFileText = (doc) => {
+    const label = doc.label ? String(doc.label) : (doc.version ? `изм. ${doc.version}` : 'выпуск');
+    return `${label}${doc.sheets ? ` (${doc.sheets} л.)` : ''}`;
+  };
+  const materialsForTarget = (domain, targetDoc) => {
+    const docs = domainDocs(domain).filter(docHasVersion);
+    const sectionCount = new Set(docs.map((doc) => doc.section)).size;
+    const text = materialFileText(targetDoc);
+    return sectionCount > 1 ? `${targetDoc.section}: ${text}` : text;
+  };
+  const materialsFor = (domain) => {
+    if (!Array.isArray(liveDocuments) || !liveDocuments.length) {
+      return materialsMap()[domain] ?? `комплекты раздела ${domain} не загружены`;
+    }
+    const docs = documentItems().filter((doc) => doc.domain === domain);
+    if (!docs.length) return `комплекты раздела ${domain} не загружены`;
+    const sectionCount = new Set(docs.map((doc) => doc.section)).size;
+    const bySection = new Map();
+    for (const doc of docs) {
+      if (isMarkerDisabled(doc)) continue;
+      if (!bySection.has(doc.section)) bySection.set(doc.section, []);
+      bySection.get(doc.section).push(materialFileText(doc));
+    }
+    const sections = [...bySection].map(([section, files]) => ({ section, files: files.join(', ') }));
+    if (!sections.length) return 'комплекты раздела отключены';
+    return sectionCount > 1
+      ? sections.map((section) => `${section.section}: ${section.files}`).join('; ')
+      : sections[0].files;
+  };
   const rebuildQuarters = () => {
     state.quarters = [];
     for (const house of state.houses) {
@@ -942,6 +1085,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       if (chapter) state.openNodes.add(chapter.outline.key);
     }
     state.activeChapterId = view.activeChapterId || state.chapters[0]?.part.id || '';
+    normalizeSelection();
   };
   const syncActiveChapter = (chapterId) => {
     if (chapterId && state.chapterByPart.has(chapterId) && state.activeChapterId !== chapterId) state.activeChapterId = chapterId;
@@ -1003,6 +1147,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (same && !initial) return;
     state.selectedHouse = house;
     liveMaterials = null;
+    liveDocuments = null;
     readDisabledDocs();
     readSystemDismissed();
     if (isSystemView()) {
@@ -1059,6 +1204,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     state.recordById = new Map();
     state.recordsOrdered = [];
     state.ownConfigured = new Map();
+    state.configuredSubtrees = new Set();
     const walk = (node, chapter, parentKey) => {
       state.nodeByKey.set(node.key, { node, chapter, parentKey });
       state.parentOf.set(node.key, parentKey);
@@ -1076,6 +1222,13 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         state.ownConfigured.get(key).push(record);
       }
     }
+    const markConfigured = (node) => {
+      let has = (state.ownConfigured.get(node.key) ?? []).length > 0;
+      for (const child of node.children ?? []) if (markConfigured(child)) has = true;
+      if (has) state.configuredSubtrees.add(node.key);
+      return has;
+    };
+    for (const chapter of state.chapters) markConfigured(chapter.outline);
     state.configuredTotal = state.recordsOrdered.filter((record) => record.configured).length;
     if (!state.chapters.some((chapter) => chapter.part.id === state.activeChapterId)) {
       state.activeChapterId = state.chapterByPart.get(state.data?.defaultPart)?.part.id ?? state.chapters[0]?.part.id ?? '';
@@ -1349,13 +1502,31 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return Boolean(chapter) && (isNodeIncluded(`${chapter.part.id}|${record.section}`) || state.pickedRecords.has(record.id));
   };
   const includedRecords = () => state.recordsOrdered.filter(isIncluded);
-  const subtreeHasIncluded = (node, chapter) => {
-    const check = (item) => {
-      const exact = state.ownConfigured.get(item.key) ?? [];
-      if (exact.some(isIncluded)) return true;
-      return (item.children ?? []).some(check);
-    };
-    return check(node);
+  const recordNodeKey = (record) => {
+    const chapter = chapterOfRecord(record);
+    return chapter ? `${chapter.part.id}|${record.section}` : '';
+  };
+  const nodeHasConfigured = (key) => state.configuredSubtrees.has(key);
+  const normalizeSelection = () => {
+    const keep = new Set();
+    for (const record of includedRecords()) {
+      for (let current = recordNodeKey(record); current; current = state.parentOf.get(current) ?? '') {
+        if (state.selectedNodes.has(current)) keep.add(current);
+      }
+    }
+    for (const key of [...state.selectedNodes]) {
+      if (!keep.has(key) || !nodeHasConfigured(key)) state.selectedNodes.delete(key);
+    }
+    for (const id of [...state.hiddenRecords]) {
+      let covered = false;
+      for (let current = recordNodeKey(state.recordById.get(id)); current; current = state.parentOf.get(current) ?? '') {
+        if (state.selectedNodes.has(current)) {
+          covered = true;
+          break;
+        }
+      }
+      if (!covered) state.hiddenRecords.delete(id);
+    }
   };
   const toggleNode = (key) => {
     const info = state.nodeByKey.get(key);
@@ -1365,6 +1536,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       state.selectedNodes.add(key);
       openBranch(key);
     }
+    normalizeSelection();
     syncActiveChapter(info.chapter.part.id);
     renderAll();
     saveStoredView();
@@ -1380,9 +1552,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       else state.pickedRecords.delete(record.id);
     } else if (state.hiddenRecords.has(record.id)) {
       state.hiddenRecords.delete(record.id);
+      if (!isNodeIncluded(nodeKey)) state.pickedRecords.add(record.id);
     } else {
       state.pickedRecords.add(record.id);
     }
+    normalizeSelection();
     syncActiveChapter(chapter.part.id);
     renderAll();
     saveStoredView();
@@ -1408,16 +1582,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         changed = true;
       }
     }
+    if (changed) normalizeSelection();
     return changed;
   };
   const dismissRecord = (id) => {
     const record = state.recordById.get(id);
     if (!record) return;
-    const chapter = chapterOfRecord(record);
-    const nodeKey = chapter ? `${chapter.part.id}|${record.section}` : '';
-    if (!chapter || !isNodeIncluded(nodeKey)) state.pickedRecords.delete(id);
-    state.hiddenRecords.add(id);
+    const nodeKey = recordNodeKey(record);
+    if (nodeKey && isNodeIncluded(nodeKey)) state.hiddenRecords.add(id);
+    else state.pickedRecords.delete(id);
     state.dragMarks.delete(id);
+    normalizeSelection();
     renderAll();
     saveStoredView();
   };
@@ -1923,15 +2098,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const groups = [];
     for (const { key, chapter } of state.nodeOrder) {
       const records = byNode.get(key) ?? [];
+      if (!records.length) continue;
       const info = state.nodeByKey.get(key);
-      if (records.length) {
-        groups.push({ key, chapter, node: info.node, records, note: '' });
-      } else if (state.selectedNodes.has(key)) {
-        const own = state.ownConfigured.get(key) ?? [];
-        if (!subtreeHasIncluded(info.node, chapter) || own.length === 0) {
-          groups.push({ key, chapter, node: info.node, records: [], note: own.length ? 'Все проверки раздела скрыты' : 'Проверки в разделе не настроены' });
-        }
-      }
+      groups.push({ key, chapter, node: info.node, records });
     }
     return groups;
   }
@@ -1944,18 +2113,25 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const counts = { pass: 0, partial: 0, fail: 0, na: 0, nd: 0, pending: 0 };
     let checked = 0;
     let lastMs = 0;
+    let totalSlots = 0;
     for (const record of records) {
-      const result = resultOf(record);
-      if (!result) {
-        counts.pending += 1;
-        continue;
+      const entries = versionEntriesOf(record);
+      const slots = entries.length
+        ? entries.filter((entry) => entry.result || !entry.disabled).map((entry) => entry.result)
+        : [resultOf(record)];
+      for (const result of slots) {
+        totalSlots += 1;
+        if (!result) {
+          counts.pending += 1;
+          continue;
+        }
+        checked += 1;
+        if (counts[result.verdict] !== undefined) counts[result.verdict] += 1;
+        const ms = result.checkedAt ? Date.parse(result.checkedAt) : 0;
+        if (ms > lastMs) lastMs = ms;
       }
-      checked += 1;
-      if (counts[result.verdict] !== undefined) counts[result.verdict] += 1;
-      const ms = result.checkedAt ? Date.parse(result.checkedAt) : 0;
-      if (ms > lastMs) lastMs = ms;
     }
-    const unchecked = records.length - checked;
+    const unchecked = Math.max(0, totalSlots - checked);
     if (!records.length) {
       $('#selected-summary').innerHTML = '<div class="summary-line">Проверки не выбраны</div><div class="summary-note">Отметьте раздел или требование в дереве слева — здесь появится краткая сводка</div>';
       return;
@@ -1972,29 +2148,36 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       <div class="status-pills">${pills.map((pill) => `<span class="status-pill is-${pill.tone}"><b>${pill.value}</b> ${pill.label}</span>`).join('')}</div>`;
   }
 
-  function reportActionsHtml(record) {
-    const report = record.report;
+  function reportActionsHtml(record, result = resultOf(record), versionKey = '') {
+    const report = reportOfResult(result, record);
+    const versionAttr = versionKey ? ` data-version-key="${esc(versionKey)}"` : '';
     if (report?.ready) {
       return `<a class="btn btn-sm" href="${esc(report.href)}" target="_blank" rel="noopener" title="Открыть PDF-отчёт по записи ${esc(record.id)} в новой вкладке">${OPEN_ICON}<span>Открыть PDF</span></a><a class="btn btn-sm btn-primary" href="${esc(report.href)}" download="${esc(report.name)}" title="Скачать PDF-отчёт по записи ${esc(record.id)}">${DOWNLOAD_ICON}<span>Скачать PDF</span></a>`;
     }
-    return `<button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}" title="Открыть локальную HTML-сводку проверки">${OPEN_ICON}<span>Открыть HTML</span></button><button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}" title="Скачать локальную HTML-сводку проверки">${DOWNLOAD_ICON}<span>Скачать HTML</span></button>`;
+    return `<button type="button" class="btn btn-sm" data-action="open-report" data-id="${esc(record.id)}"${versionAttr} title="Открыть локальную HTML-сводку проверки">${OPEN_ICON}<span>Открыть HTML</span></button><button type="button" class="btn btn-sm btn-primary" data-action="download-report" data-id="${esc(record.id)}"${versionAttr} title="Скачать локальную HTML-сводку проверки">${DOWNLOAD_ICON}<span>Скачать HTML</span></button>`;
   }
   function cropsHtml(result) {
     if (!result?.crops?.length) return '';
     return `<div class="req-crops">${result.crops.map((crop) => `<figure><img src="${esc(crop.image)}" alt="${esc(crop.caption)}" loading="lazy"><figcaption>${esc(crop.caption)}<span>${esc(crop.source)}</span></figcaption></figure>`).join('')}</div>`;
   }
-  function detailHtml(record) {
-    const result = resultOf(record);
-    const status = statusOf(record);
+  function detailHtml(record, versionKey = '') {
+    const result = resultForVersion(record, versionKey);
+    const status = result ? statusOfResult(result) : statusOf(record);
     const cls = CLASSES[record.cls] ?? { name: record.cls };
-    return `<div class="req-toolbar"><span class="req-toolbar-end">${reportActionsHtml(record)}</span></div>
+    const report = reportOfResult(result, record);
+    const versionText = versionKey ? (result?.versionLabel || versionKey) : (result?.versionLabel || '');
+    const versionTag = versionText
+      ? `<div><span class="req-answer-label">Версия документа</span>${esc(versionText)}</div>`
+      : '';
+    return `<div class="req-toolbar"><span class="req-toolbar-end">${reportActionsHtml(record, result, versionKey)}</span></div>
       <div class="req-answer">
         ${result
           ? `<div class="req-answer-head"><small>Ответ агента</small><span class="req-answer-job">Задание <code>${esc(result.jobId)}</code></span></div>
-            <div class="md">${reportChips(renderMarkdown(result.answer), record.report)}</div>
+            <div class="md">${reportChips(renderMarkdown(result.answer), report)}</div>
             ${cropsHtml(result)}`
           : `<p class="req-note">${esc(status.text)}</p>`}
         <div class="req-basis">
+          ${versionTag}
           ${result?.evidence ? `<div><span class="req-answer-label">Источник факта</span>${esc(result.evidence)}</div>` : ''}
           <div><span class="req-answer-label">Правило проверки</span><code>${esc(record.rule)}</code></div>
           <blockquote class="req-original"><span class="req-answer-label">${isDocumentView() ? 'Дословно в документе' : 'Дословно в ТЗ'}</span>«${esc(record.quote)}»</blockquote>
@@ -2004,11 +2187,28 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       </div>`;
   }
   function recordCardHtml(record) {
+    const entries = versionEntriesOf(record);
+    const versioned = entries.length > 0;
     const result = resultOf(record);
-    const status = statusOf(record);
+    const status = versioned
+      ? aggregateStatus(entries.filter((entry) => entry.result || !entry.disabled).map((entry) => statusOfResult(entry.result)))
+      : statusOf(record);
+    const factText = result ? result.fact : status.text;
     const checkedMs = result?.checkedAt ? Date.parse(result.checkedAt) : 0;
     const checkedText = checkedMs ? formatStamp(checkedMs) : '—';
     const note = state.runNotes.get(record.id) ?? { text: '', tone: '' };
+    const versionsHtml = versioned
+      ? `<div class="check-versions" role="list" aria-label="Статусы по версиям">${entries.map((entry) => {
+        const st = entry.result
+          ? statusOfResult(entry.result)
+          : (entry.disabled ? { tone: 'na', label: 'отключена', text: 'Версия документа отключена' } : PENDING);
+        const title = `${entry.label}: ${st.label}${entry.result?.fact ? ` · ${entry.result.fact}` : ''}`;
+        const action = entry.result
+          ? ` data-action="show-report" data-id="${esc(record.id)}" data-version-key="${esc(entry.key)}"`
+          : ' disabled';
+        return `<button type="button" class="check-version" role="listitem"${action} title="${esc(title)}"><span class="check-version-label">${esc(entry.label)}</span><span class="verdict verdict-${st.tone}">${esc(st.label)}</span></button>`;
+      }).join('')}</div>`
+      : '';
     return `<article class="check-card" data-record="${esc(record.id)}">
       <div class="check-top">
         <div class="check-main">
@@ -2023,7 +2223,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       </div>
       <div class="check-body">
         <div class="check-text">
-          <p class="check-fact" title="${esc(result ? result.fact : status.text)}">${esc(result ? result.fact : status.text)}</p>
+          <p class="check-fact" title="${esc(factText)}">${esc(factText)}</p>
+          ${versionsHtml}
           <div class="check-meta">
             <span class="check-time" title="${checkedMs ? 'Дата и время последней проверки' : 'Дата последней проверки не сохранена'}">${esc(checkedText)}</span>
             ${record.approval ? '<span class="tag approval">Требует согласования</span>' : ''}
@@ -2053,27 +2254,47 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
         const counts = group.chapter.counts?.[group.key] ?? { total: 0, configured: 0 };
         return `<section class="sel-group" data-group="${esc(group.key)}">
           <div class="sel-group-head"><span class="sel-group-title">${esc(group.node.num)} ${esc(group.node.title)}</span><span class="sel-group-count">${fmtCount(counts.total)} (${counts.configured})</span></div>
-          ${group.records.length ? group.records.map(recordCardHtml).join('') : `<p class="sel-group-note">${esc(group.note)}</p>`}
+          ${group.records.map(recordCardHtml).join('')}
         </section>`;
       }).join('');
     }
     list.scrollTop = scroll;
   }
 
+  function updateDocMarkerArrows() {
+    const box = $('#doc-markers');
+    const track = $('#doc-markers-track');
+    const prev = $('#doc-markers-prev');
+    const next = $('#doc-markers-next');
+    if (!box || !track || !prev || !next) return;
+    const overflow = !box.hidden && track.scrollWidth > track.clientWidth + 1;
+    prev.hidden = !overflow;
+    next.hidden = !overflow;
+    prev.disabled = !overflow || track.scrollLeft <= 0;
+    next.disabled = !overflow || track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
+  }
   function renderDocMarkers() {
     const box = $('#doc-markers');
-    if (!box) return;
-    const docs = loadedDocs();
+    const track = $('#doc-markers-track');
+    if (!box || !track) return;
+    const docs = documentItems();
     box.hidden = isSystemView() || !docs.length;
     const empty = $('#docs-empty');
     if (empty) empty.hidden = isSystemView() || docs.length > 0;
     const closeIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l6 6M9 3L3 9"/></svg>';
     const openIcon = '<svg class="doc-marker-x" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 2.5v7M2.5 6h7"/></svg>';
-    box.innerHTML = docs.map((domain) => {
-      const enabled = !state.disabledDocs.has(domain);
-      const hint = enabled ? `Отключить документацию раздела ${domain}` : `Включить документацию раздела ${domain}`;
-      return `<button type="button" class="doc-marker" data-domain="${esc(domain)}" aria-pressed="${enabled}" title="${esc(hint)}" aria-label="${esc(hint)}"><span class="doc-marker-code">${esc(domain)}</span>${enabled ? closeIcon : openIcon}</button>`;
+    const scroll = track.scrollLeft;
+    track.innerHTML = docs.map((doc) => {
+      const enabled = !isMarkerDisabled(doc);
+      const label = markerLabelOf(doc);
+      const version = markerVersionOf(doc);
+      const versionHint = version ? (/^\d+$/.test(version) ? ` (версия ${version})` : ` (${version})`) : '';
+      const hint = `${enabled ? 'Отключить' : 'Включить'} документацию раздела ${doc.section || doc.domain}${versionHint}`;
+      const title = doc.file ? `${hint} · ${doc.file}` : hint;
+      return `<button type="button" class="doc-marker" data-doc-key="${esc(markerKeyOf(doc))}" data-domain="${esc(doc.domain)}" aria-pressed="${enabled}" title="${esc(title)}" aria-label="${esc(hint)}"><span class="doc-marker-code">${esc(label)}</span>${enabled ? closeIcon : openIcon}</button>`;
     }).join('');
+    track.scrollLeft = scroll;
+    updateDocMarkerArrows();
   }
 
   function renderAll() {
@@ -2342,11 +2563,14 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     else image.replaceWith(label);
   }, true);
 
-  function reportContent(record) {
-    const result = resultOf(record);
-    const status = statusOf(record);
+  function reportContent(record, versionKey = '') {
+    const result = resultForVersion(record, versionKey);
+    const status = result ? statusOfResult(result) : statusOf(record);
+    const report = reportOfResult(result, record);
+    const versionText = versionKey ? (result?.versionLabel || versionKey) : (result?.versionLabel || '');
     return `<h3>${esc(record.short)}</h3><dl>
       <dt>ID</dt><dd>${esc(record.id)}</dd>
+      ${versionText ? `<dt>Версия документа</dt><dd>${esc(versionText)}</dd>` : ''}
       <dt>Вердикт</dt><dd>${esc(status.label)}</dd>
       <dt>Факт</dt><dd>${esc(result?.fact ?? status.text)}</dd>
       <dt>Источник факта</dt><dd>${esc(result?.evidence ?? '—')}</dd>
@@ -2357,31 +2581,40 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       ${result?.note ? `<dt>Примечание</dt><dd>${esc(result.note)}</dd>` : ''}
     </dl>
     <h3>Ответ агента</h3>
-    <div class="md">${reportChips(renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен'), record.report)}</div>
+    <div class="md">${reportChips(renderMarkdown(result?.answer ?? 'Ответ агента ещё не получен'), report)}</div>
     ${cropsHtml(result)}`;
   }
-  function reportDocument(record) {
-    return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${resultOf(record) ? `Сформирован локально из сохранённого ответа агента (задание ${esc(resultOf(record).jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record)}</section></main></body></html>`;
+  function reportDocument(record, versionKey = '') {
+    const result = resultForVersion(record, versionKey);
+    return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт проверки · ${esc(record.id)}</title><style>body{max-width:860px;margin:32px auto;padding:0 20px;font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b2d;background:#f4f6f9}main{padding:24px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}h1,h2,h3,p{margin:0 0 16px}h1{font-size:24px}dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}dt{color:#66768c}dd{margin:0;overflow-wrap:anywhere}code{padding:2px 6px;background:#f4f6f9}.md{display:grid;gap:12px}.md p{margin:0;overflow-wrap:anywhere}.md strong{color:#0f1b2d;font-weight:500}.md code{font-size:13px}.md pre{padding:12px;overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#f4f6f9}.md ul,.md ol{display:grid;gap:4px;margin:0;padding-left:22px}.md-table-wrap{overflow-x:auto;border:1px solid #dfe5ec;border-radius:6px;background:#fff}.md table{width:100%;border-collapse:collapse;font-size:13px}.md th,.md td{padding:7px 10px;border-bottom:1px solid #dfe5ec;text-align:left;vertical-align:top;overflow-wrap:break-word}.md td:first-child{white-space:nowrap}.md thead th{background:#f4f6f9;color:#0f1b2d;font-weight:500;white-space:nowrap}.md tbody tr:last-child td{border-bottom:0}.md mark{padding:0 2px;border-radius:3px;background:#ffe066;color:#0f1b2d}.md figure{margin:0;display:grid;gap:4px}.md img{display:block;width:100%;max-height:460px;height:auto;object-fit:contain;border:1px solid #dfe5ec;border-radius:6px}.md figcaption{color:#66768c;font-size:13px}.md-file{display:inline-flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border:1px solid #c6d0dc;border-radius:999px;background:#fff;color:#0f1b2d;font-size:13px;font-weight:500;text-decoration:none}.md-file-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fbe8e8;color:#b12f2f;font-size:9px}.md-file-name{color:#66768c;font-family:Consolas,monospace;font-size:11px;font-weight:400}.req-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}.req-crops figure{margin:0;display:grid;gap:6px}.req-crops img{display:block;width:100%;height:auto;border:1px solid #dfe5ec;border-radius:6px}.req-crops figcaption{color:#3b4a60;font-size:13px}.req-crops figcaption span{display:block;color:#66768c}@media(max-width:600px){dl{grid-template-columns:1fr}dd{margin-bottom:12px}}</style></head><body><main><h1>Отчёт проверки · ${esc(record.id)}</h1><p>${result ? `Сформирован локально из сохранённого ответа агента (задание ${esc(result.jobId)}).` : 'Подтверждённого результата проверки ещё нет.'}</p><section class="report-content">${reportContent(record, versionKey)}</section></main></body></html>`;
   }
   const reportUrls = new Set();
-  function reportUrl(record) {
-    const url = URL.createObjectURL(new Blob([reportDocument(record)], { type: 'text/html;charset=utf-8' }));
+  function reportUrl(record, versionKey = '') {
+    const url = URL.createObjectURL(new Blob([reportDocument(record, versionKey)], { type: 'text/html;charset=utf-8' }));
     reportUrls.add(url);
     return url;
   }
   window.addEventListener('beforeunload', () => {
     for (const url of reportUrls) URL.revokeObjectURL(url);
   });
-  function showReport(record) {
+  function showReport(record, versionKey = '') {
     $('#report-title').textContent = `Отчет проверки · ${record.id}`;
-    $('#report-body').innerHTML = `<div class="req-detail">${detailHtml(record)}</div>`;
+    $('#report-body').innerHTML = `<div class="req-detail">${detailHtml(record, versionKey)}</div>`;
     $('#report-dialog').showModal();
   }
-  function applyPdfReport(recordId, reportPath, reportName, { rerender = true } = {}) {
+  function applyPdfReport(recordId, reportPath, reportName, { rerender = true, versionKey = '' } = {}) {
     if (!reportPath) return false;
     const record = state.recordById.get(recordId);
     if (!record) return false;
-    record.report = { href: `/api/nw/report?path=${encodeURIComponent(reportPath)}`, name: reportName || 'отчёт.pdf', ready: true, size: record.report?.size ?? 0, live: true };
+    const report = { href: `/api/nw/report?path=${encodeURIComponent(reportPath)}`, name: reportName || 'отчёт.pdf', ready: true, size: record.report?.size ?? 0, live: true };
+    if (versionKey) {
+      const list = Array.isArray(record.results) ? record.results : (record.result ? [record.result] : []);
+      const target = list.find((item) => item.versionKey === versionKey);
+      if (target) target.report = report;
+      else record.report = report;
+    } else {
+      record.report = report;
+    }
     if (rerender) renderSelected();
     return true;
   }
@@ -2399,7 +2632,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     let changed = false;
     for (const item of list) {
       if (typeof item?.recordId !== 'string' || typeof item?.reportPath !== 'string') continue;
-      if (applyPdfReport(item.recordId, item.reportPath, item.reportName, { rerender: false })) changed = true;
+      if (applyPdfReport(item.recordId, item.reportPath, item.reportName, { rerender: false, versionKey: item.versionKey || '' })) changed = true;
     }
     if (changed) renderSelected();
   }
@@ -2421,6 +2654,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   let systemStatus = { text: '', tone: '' };
   let systemTimer = 0;
   let liveMaterials = null;
+  let liveDocuments = null;
   let reloadTimer = 0;
 
   const documentTaskOwner = (id) => state.documents.find((doc) => doc.tasks && Object.hasOwn(doc.tasks, id)) ?? null;
@@ -2430,10 +2664,46 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return tasksState.data?.tasks[id] ?? null;
   };
   const savedTaskText = (id) => taskOf(id)?.text ?? '';
+  // Старый сервер демо не отдаёт documents в /api/uploads/materials — состав берётся из дерева /api/uploads.
+  async function documentsFromUploads(house) {
+    try {
+      const response = await fetch('/api/uploads', { cache: 'no-store' });
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body?.tree?.quarters)) return null;
+      const same = (left, right) => String(left ?? '').trim().toLowerCase() === String(right ?? '').trim().toLowerCase();
+      const quarter = body.tree.quarters.find((item) => same(item?.name, house.quarter));
+      const entry = (Array.isArray(quarter?.houses) ? quarter.houses : []).find((item) => same(item?.name, house.house));
+      if (!entry) return null;
+      const documents = [];
+      for (const section of Array.isArray(entry.sections) ? entry.sections : []) {
+        const code = String(section?.code ?? '').trim();
+        if (!code) continue;
+        const domain = String(section?.domain ?? code);
+        for (const file of Array.isArray(section?.files) ? section.files : []) {
+          documents.push({
+            key: `${code}|${file?.documentId || file?.path || file?.version || documents.length}`,
+            section: code,
+            domain,
+            version: Number.isInteger(file?.version) ? file.version : 0,
+            label: typeof file?.label === 'string' ? file.label : '',
+            file: typeof file?.file === 'string' ? file.file : '',
+            sheets: Number.isFinite(file?.sheets) ? file.sheets : null,
+            status: typeof file?.status === 'string' ? file.status : 'ready',
+          });
+        }
+      }
+      return documents;
+    } catch (error) {
+      // Дерево загрузок недоступно — остаются маркеры доменов из строки материалов.
+      void error;
+      return null;
+    }
+  }
   async function refreshMaterials() {
     const house = state.selectedHouse;
     if (!house) {
       liveMaterials = null;
+      liveDocuments = null;
       renderDocMarkers();
       return;
     }
@@ -2442,24 +2712,36 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const body = await readJson(response);
       if (state.selectedHouse !== house) return;
       liveMaterials = response.ok && body?.materials && typeof body.materials === 'object' ? body.materials : null;
+      liveDocuments = response.ok && Array.isArray(body?.documents) ? body.documents : null;
+      if (response.ok && liveDocuments === null) {
+        liveDocuments = await documentsFromUploads(house);
+        if (state.selectedHouse !== house) return;
+      }
     } catch (error) {
-      if (state.selectedHouse === house) liveMaterials = null;
+      if (state.selectedHouse === house) {
+        liveMaterials = null;
+        liveDocuments = null;
+      }
       void error;
     }
     if (state.selectedHouse !== house) return;
+    normalizeDisabledDocs();
     renderDocMarkers();
+    if (!isSystemView() && state.loaded) renderSelected();
     if ($('#prompt-dialog').open) updatePromptState();
   }
-  function promptOf(record, taskText = '') {
+  function promptOf(record, taskText = '', target = null) {
     if (!record || !taskText.trim()) return '';
     const chapter = chapterOfRecord(record);
-    const docs = loadedDocs();
+    const docs = documentItems();
     const docSet = docs.length
-      ? docs.map((domain) => (state.disabledDocs.has(domain) ? `${domain} (отключена)` : domain)).join(', ')
+      ? docs.map((doc) => `${markerLabelOf(doc)}${isMarkerDisabled(doc) ? ' (отключена)' : ''}`).join(', ')
       : 'документы дома не загружены';
-    const materials = isDocDisabled(record.domain)
-      ? 'документация раздела отключена для проверки'
-      : materialsMap()[record.domain] ?? `комплекты раздела ${record.domain} не загружены`;
+    const materials = target
+      ? materialsForTarget(record.domain, target.doc)
+      : (isDocDisabled(record.domain)
+        ? 'документация раздела отключена для проверки'
+        : materialsFor(record.domain));
     const requirement = isDocumentView()
       ? `Требование документа «${state.activeDoc.name}» (п. ${record.section} · стр. ${record.page}): «${record.quote}»`
       : `Требование ТЗ (${chapter?.part.short ?? ''} · п. ${record.section} · стр. ${record.page}): «${record.quote}»`;
@@ -2467,6 +2749,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       `Задача: ${record.id} · ${record.short}`,
       `Объект: ${state.selectedHouse?.quarter ?? '?'}, дом ${state.selectedHouse?.house ?? '?'}`,
       `Документация дома: ${docSet}`,
+      ...(target ? [`Проверяемый документ: ${target.label}${target.doc.file ? ` · ${target.doc.file}` : ''}`] : []),
       requirement,
       `Правило: ${record.rule}`,
       `Материалы: ${record.domain} — ${materials}`,
@@ -2529,7 +2812,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     else if (tasksState.status === 'error') node.textContent = `недоступны: ${tasksState.message}`;
     else node.textContent = taskOf(promptKey) ? `${taskOf(promptKey).typical ? 'типовая' : 'своя'} · ${tasksState.data.file}` : 'задача не составлена';
   }
-  function taskBlockReasonFor(record, text) {
+  function taskBlockReasonFor(record, text, target = null) {
     if (!record) return 'Запись не найдена';
     if (tasksState.status === 'loading') return 'Задачи агенту загружаются';
     if (tasksState.status === 'error') return `Задачи агенту недоступны: ${tasksState.message}`;
@@ -2539,7 +2822,7 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (!text.trim()) return 'Текст задачи пуст';
     const { limits } = tasksState.data;
     if (text.trim().length > limits.task) return 'Текст задачи длиннее предела';
-    if (promptOf(record, text).length > limits.prompt) return 'Собранный промпт длиннее предела';
+    if (promptOf(record, text, target).length > limits.prompt) return 'Собранный промпт длиннее предела';
     if (settingsState.status === 'loading') return 'Настройка агента загружается';
     if (settingsState.status === 'error') return `Настройка агента недоступна: ${settingsState.message}`;
     if (!settingsState.agentId) return 'Агент проверки не выбран';
@@ -2842,31 +3125,52 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       showDocsError();
       return;
     }
+    const planned = [];
+    for (const record of list) {
+      const targets = versionTargets(record);
+      if (targets.length) {
+        for (const target of targets) planned.push({ record, target });
+      } else {
+        planned.push({ record, target: null });
+      }
+    }
     const jobsApi = isDocumentView() ? '/api/experiment-jobs' : '/api/nw/jobs';
-    const run = { total: list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false, jobsApi };
+    const run = { total: planned.length || list.length, jobs: new Map(), notStarted: 0, stopping: false, stopped: false, jobsApi };
     packageRun = run;
     packageStatus = { text: '', tone: '' };
     syncPackageBar();
-    for (const record of list) {
-      const reason = taskBlockReasonFor(record, savedTaskText(record.id));
+    for (const { record, target } of planned) {
+      const reason = taskBlockReasonFor(record, savedTaskText(record.id), target);
       if (reason) {
         run.notStarted += 1;
-        reportRow(record, reason, 'error');
+        reportRow(record, target ? `${target.label}: ${reason}` : reason, 'error');
         continue;
       }
-      reportRow(record, 'Запускаю проверку…', 'running');
+      const jobKey = `${record.id}|${target?.key ?? ''}`;
+      reportRow(record, target ? `Запускаю ${target.label}…` : 'Запускаю проверку…', 'running');
       try {
+        const payload = {
+          recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id), target),
+          quarter: state.selectedHouse.quarter, house: state.selectedHouse.house,
+        };
+        if (target) {
+          payload.versionKey = target.key;
+          payload.versionLabel = target.label;
+        }
         const response = await fetch(jobsApi, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ recordId: record.id, agentId: settingsState.agentId, task: promptOf(record, savedTaskText(record.id)), quarter: state.selectedHouse.quarter, house: state.selectedHouse.house }),
+          body: JSON.stringify(payload),
         });
         const body = await readJson(response);
         if (!response.ok || !body?.job) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
-        run.jobs.set(record.id, { id: body.job.id, recordId: record.id, phase: body.job.phase, done: false });
+        run.jobs.set(jobKey, {
+          id: body.job.id, recordId: record.id, versionKey: target?.key ?? '', versionLabel: target?.label ?? '',
+          phase: body.job.phase, done: false,
+        });
       } catch (error) {
         run.notStarted += 1;
-        reportRow(record, `Проверка не запустилась: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
+        reportRow(record, `${target ? `${target.label}: ` : ''}Проверка не запустилась: ${error instanceof TypeError ? 'сервер эксперимента не отвечает' : error.message}`, 'error');
       }
       syncPackageBar();
     }
@@ -2904,21 +3208,22 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
           continue;
         }
         entry.phase = job.phase;
+        const versionPrefix = entry.versionLabel ? `${entry.versionLabel}: ` : '';
         if (JOB_PHASE_TEXT[job.phase]) {
           active += 1;
-          reportRow(entry.recordId, JOB_PHASE_TEXT[job.phase], 'running');
+          reportRow(entry.recordId, `${versionPrefix}${JOB_PHASE_TEXT[job.phase]}`, 'running');
           continue;
         }
         entry.done = true;
         if (job.phase === 'done') {
-          applyPdfReport(entry.recordId, job.reportPath, job.reportName, { rerender: false });
-          reportRow(entry.recordId, job.recordUpdated
+          applyPdfReport(entry.recordId, job.reportPath, job.reportName, { rerender: false, versionKey: entry.versionKey });
+          reportRow(entry.recordId, `${versionPrefix}${job.recordUpdated
             ? 'Проверка завершена · результат записи обновлён'
-            : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`, job.recordUpdated ? 'ok' : 'error');
+            : `Проверка завершена · результат не обновлён${job.updateNote ? `: ${job.updateNote}` : ''}`}`, job.recordUpdated ? 'ok' : 'error');
         } else if (job.phase === 'cancelled') {
-          reportRow(entry.recordId, 'Проверка отменена');
+          reportRow(entry.recordId, `${versionPrefix}Проверка отменена`);
         } else {
-          reportRow(entry.recordId, `Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
+          reportRow(entry.recordId, `${versionPrefix}Проверка не завершилась: ${job.error || 'ошибка сайта'}`, 'error');
         }
       }
       syncPackageBar();
@@ -3266,15 +3571,17 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     else if (name === 'retry-system') void loadSystemState();
     else if (name === 'dismiss' && record) dismissRecord(record.id);
     else if (name === 'show-prompt' && record) openPrompt(record);
-    else if (name === 'show-report' && record) showReport(record);
+    else if (name === 'show-report' && record) showReport(record, action.dataset.versionKey || '');
     else if (name === 'open-report' && record) {
-      const opened = window.open(reportUrl(record), '_blank');
+      const versionKey = action.dataset.versionKey || '';
+      const opened = window.open(reportUrl(record, versionKey), '_blank');
       if (opened) opened.opener = null;
-      else showReport(record);
+      else showReport(record, versionKey);
     } else if (name === 'download-report' && record) {
+      const versionKey = action.dataset.versionKey || '';
       const link = document.createElement('a');
-      link.href = reportUrl(record);
-      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}_отчёт-проверки.html`;
+      link.href = reportUrl(record, versionKey);
+      link.download = `${record.id.replace(/[<>:"/\\|?*]/g, '_')}${versionKey ? `_${versionKey.replace(/[<>:"/\\|?*]/g, '_')}` : ''}_отчёт-проверки.html`;
       document.body.append(link);
       link.click();
       link.remove();
@@ -3340,16 +3647,44 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   $('#system-run').addEventListener('click', () => { void startSystemCheck(); });
   $('#clear-list').addEventListener('click', clearSelection);
   $('#doc-markers').addEventListener('click', (event) => {
+    const arrow = event.target.closest('.doc-markers-arrow');
+    if (arrow) {
+      const track = $('#doc-markers-track');
+      if (track) {
+        const step = Math.max(120, Math.round(track.clientWidth * 0.75));
+        track.scrollLeft += Number(arrow.dataset.markerScroll || 0) * step;
+        updateDocMarkerArrows();
+      }
+      return;
+    }
     const marker = event.target.closest('.doc-marker');
     if (!marker) return;
-    const domain = marker.dataset.domain;
-    if (!domain || !loadedDocs().includes(domain)) return;
-    if (state.disabledDocs.has(domain)) state.disabledDocs.delete(domain);
-    else state.disabledDocs.add(domain);
+    const key = marker.dataset.docKey;
+    const doc = documentItems().find((item) => markerKeyOf(item) === key);
+    if (!doc) return;
+    if (isMarkerDisabled(doc)) {
+      if (state.disabledDocs.has(doc.domain) && !state.disabledDocs.has(key)) {
+        state.disabledDocs.delete(doc.domain);
+        for (const other of documentItems().filter((item) => item.domain === doc.domain && markerKeyOf(item) !== key)) {
+          state.disabledDocs.add(markerKeyOf(other));
+        }
+      } else {
+        state.disabledDocs.delete(key);
+      }
+    } else {
+      state.disabledDocs.add(key);
+    }
     saveDisabledDocs();
     renderDocMarkers();
+    if (!isSystemView() && state.loaded) renderSelected();
     if ($('#prompt-dialog').open) updatePromptState();
   });
+  const docMarkersTrack = $('#doc-markers-track');
+  if (docMarkersTrack) {
+    docMarkersTrack.addEventListener('scroll', updateDocMarkerArrows);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(updateDocMarkerArrows).observe(docMarkersTrack);
+  }
+  window.addEventListener('resize', updateDocMarkerArrows);
   $('#quarter-select').addEventListener('change', (event) => {
     const quarter = state.quarters.find((item) => item.quarter === event.target.value);
     if (quarter?.houses[0]) selectHouse(quarter.houses[0]);

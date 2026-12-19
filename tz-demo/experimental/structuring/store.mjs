@@ -152,7 +152,7 @@ export function saveRequirementDocumentResult({ dir = DOCUMENTS_DIR, resultsDir 
   const checked = validateResult(result, { knownIds, documentId });
   const path = resolve(resultsDir, `${documentId}.json`);
   const list = readResultsFile(resultsDir, documentId, knownIds);
-  const index = list.findIndex((item) => item.id === checked.id);
+  const index = list.findIndex((item) => item.id === checked.id && (item.versionKey ?? '') === (checked.versionKey ?? ''));
   if (index >= 0) list[index] = checked;
   else list.push(checked);
   if (list.length > LIMITS.resultsPerDocument) {

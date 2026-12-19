@@ -248,7 +248,7 @@ export function createExperimentServer({
   });
   const doc6 = createDoc6Client({ baseUrl: doc6Url, apiKey: doc6Key, timeoutMs: assistantTimeoutMs });
   const consultant = createConsultantClient({ nwUrl, agentId: docAgentId, timeoutMs: assistantTimeoutMs });
-  const assistantRoute = createAssistantRoutes({ doc6, consultant, pollMs: assistantPollMs, runTimeoutMs: assistantRunTimeoutMs });
+  const assistantRoute = createAssistantRoutes({ doc6, consultant, contextOf: consultantContext, pollMs: assistantPollMs, runTimeoutMs: assistantRunTimeoutMs });
   const root = resolve(siteDir);
   const requestBackend = backendUrl.protocol === 'https:' ? httpsRequest : httpRequest;
   let cache = null;
@@ -262,8 +262,96 @@ export function createExperimentServer({
   let jobSeq = 0;
 
   const documentOptions = () => ({ dir: documentsDir, resultsDir });
+
+  // Контекст консультанта: состав загруженных документов выбранного объекта
+  // (чертежи по разделам и версиям, ТЗ компании) и активный документ требований,
+  // чтобы агент видел то же, что интерфейс, и не искал объект с нуля.
+  const sameName = (left, right) => typeof left === 'string' && typeof right === 'string'
+    && left.trim().toLowerCase() === right.trim().toLowerCase();
+
+  async function fetchUploadsTree() {
+    let response;
+    try {
+      response = await fetch(new URL('/api/uploads', backendUrl), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(DATA_TIMEOUT_MS) });
+    } catch (error) {
+      throw new Error(`живой сервер демо ${backendUrl.origin} не отвечает: ${error.message}`);
+    }
+    if (!response.ok) throw new Error(`живой сервер демо ${backendUrl.origin} ответил ${response.status}`);
+    const payload = await response.json().catch(() => null);
+    const tree = payload?.tree;
+    if (!tree || typeof tree !== 'object') throw new Error('живой сервер демо вернул пустой список загрузок');
+    return tree;
+  }
+
+  const uploadFileText = (file) => {
+    const parts = [];
+    const label = file.label ?? file.version ?? '';
+    if (label !== '') parts.push(`версия ${label}`);
+    if (file.file) parts.push(`файл «${file.file}»`);
+    if (Number.isFinite(file.sheets)) parts.push(`${file.sheets} л.`);
+    else if (Number.isFinite(file.pages)) parts.push(`${file.pages} стр.`);
+    if (file.documentId) parts.push(`documentId ${file.documentId}`);
+    if (file.status && file.status !== 'ready') parts.push(`статус ${file.status}`);
+    return parts.join(', ');
+  };
+
+  function uploadsContextText(tree, { quarter, house }) {
+    const lines = [];
+    const quarters = Array.isArray(tree.quarters) ? tree.quarters : [];
+    const development = quarters.find((item) => sameName(item.name, quarter));
+    const houseEntry = development && Array.isArray(development.houses)
+      ? development.houses.find((item) => sameName(item.name, house))
+      : null;
+    if (houseEntry) {
+      lines.push(`Объект: квартал «${development.name}», дом «${houseEntry.name}» (developmentId ${development.developmentId ?? houseEntry.developmentId ?? '—'}, houseId ${houseEntry.houseId ?? '—'}).`);
+      lines.push('Загруженная проектная документация (разделы и версии):');
+      const sections = Array.isArray(houseEntry.sections) ? houseEntry.sections : [];
+      const sectionLines = [];
+      for (const section of sections) {
+        const files = (Array.isArray(section.files) ? section.files : []).map(uploadFileText).filter(Boolean);
+        if (files.length) sectionLines.push(`- ${section.code ?? section.name ?? 'раздел'}: ${files.join('; ')}`);
+      }
+      lines.push(...(sectionLines.length ? sectionLines : ['- (разделы не загружены)']));
+    } else {
+      lines.push(`Объект: квартал «${quarter}», дом «${house}». В списке загрузок такой объект не найден.`);
+    }
+    const tzVersions = Array.isArray(tree.tz?.versions) ? tree.tz.versions : [];
+    lines.push('Документы ТЗ и брифов компании (загружены в «Чертежи NW»):');
+    if (!tzVersions.length) lines.push('- (документы ТЗ не загружены)');
+    for (const tz of tzVersions) {
+      const text = uploadFileText(tz);
+      lines.push(`- ${text || 'документ'}`);
+    }
+    return lines.join('\n');
+  }
+
+  async function consultantContext({ quarter, house, document }) {
+    const lines = [];
+    try {
+      lines.push(uploadsContextText(await fetchUploadsTree(), { quarter, house }));
+    } catch (error) {
+      lines.push(`Список загруженных документов недоступен: ${error?.message || String(error)}. Используйте инструменты drawing5 и tz, чтобы проверить загруженную документацию.`);
+    }
+    if (document) {
+      try {
+        const documents = loadRequirementDocuments(documentOptions());
+        const found = documents.find((item) => sameName(item.documentId, document) || sameName(item.id, document));
+        if (found) {
+          const checks = (Array.isArray(found.chapters) ? found.chapters : [])
+            .reduce((sum, chapter) => sum + (Array.isArray(chapter.records) ? chapter.records.length : 0), 0);
+          lines.push(`Активный документ требований в интерфейсе: «${found.name ?? found.title ?? found.documentId}» (documentId ${found.documentId}), проверок: ${checks}. Если вопрос относится к нему, учитывай его требования и проверки.`);
+        } else {
+          lines.push(`Активный документ требований в интерфейсе: documentId ${document} (описание в файлах эксперимента не найдено).`);
+        }
+      } catch (error) {
+        lines.push(`Сведения об активном документе требований недоступны: ${error?.message || String(error)}.`);
+      }
+    }
+    return lines.join('\n');
+  }
   const jobView = (job) => ({
-    id: job.id, recordId: job.recordId, agentId: job.agentId, agentName: job.agentName, phase: job.phase,
+    id: job.id, recordId: job.recordId, versionKey: job.versionKey ?? '', versionLabel: job.versionLabel ?? '',
+    agentId: job.agentId, agentName: job.agentName, phase: job.phase,
     runId: job.runId, answer: job.answer, reportPath: job.reportPath, reportName: job.reportName,
     error: job.error, recordUpdated: job.recordUpdated, updateNote: job.updateNote,
     at: job.at, startedAt: job.startedAt, doneAt: job.doneAt, quarter: job.quarter, house: job.house,
@@ -374,9 +462,13 @@ export function createExperimentServer({
             note: parsed.note, jobId: job.runId || job.id, checkedAt: new Date(job.doneAt).toISOString(),
             answer: parsed.answer, crops: [], house: job.house,
           };
+          if (job.versionKey) {
+            result.versionKey = job.versionKey;
+            if (job.versionLabel) result.versionLabel = job.versionLabel;
+          }
           if (job.reportPath) {
             result.reportPath = job.reportPath;
-            result.reportName = job.reportName;
+            result.reportName = job.reportName || 'отчёт.pdf';
           }
           saveRequirementDocumentResult({ dir: documentsDir, resultsDir, documentId: found.document.documentId, result });
           job.recordUpdated = true;
@@ -516,16 +608,22 @@ export function createExperimentServer({
           }
           return body[name];
         };
+        const optionalField = (name, limit) => {
+          if (body[name] === undefined || body[name] === null || body[name] === '') return '';
+          return field(name, limit);
+        };
         const recordId = field('recordId', 64);
+        const versionKey = optionalField('versionKey', 128);
+        const versionLabel = optionalField('versionLabel', 64);
         const found = findRequirementRecord(recordId, documentOptions());
         if (!found) throw new RequestError(404, `проверки ${recordId} нет в документах требований`);
         for (const job of jobs.values()) {
-          if (job.recordId === recordId && JOB_ACTIVE_PHASES.has(job.phase)) {
-            throw new RequestError(409, `запись ${recordId} уже проверяется — дождитесь ответа`);
+          if (job.recordId === recordId && (job.versionKey ?? '') === versionKey && JOB_ACTIVE_PHASES.has(job.phase)) {
+            throw new RequestError(409, `запись ${recordId}${versionKey ? ` версии ${versionKey}` : ''} уже проверяется — дождитесь ответа`);
           }
         }
         const job = {
-          id: `job-${jobSeq += 1}`, recordId, custom: false, agentId: field('agentId', 128), agentName: '',
+          id: `job-${jobSeq += 1}`, recordId, versionKey, versionLabel, custom: false, agentId: field('agentId', 128), agentName: '',
           task: field('task', 8192), quarter: field('quarter', 128), house: field('house', 128),
           phase: 'queued', runId: '', answer: '', reportPath: '', reportName: '', error: '',
           recordUpdated: false, updateNote: '', at: Date.now(), startedAt: 0, doneAt: 0,
