@@ -557,7 +557,7 @@ export function createStandardsChecks({
       return;
     }
     job.taskId = taskId;
-    void pollJob(job);
+    void pollJob(job).catch((error) => finishJob(job, 'failed', { error: error?.message ?? String(error) }));
   }
 
   async function pollJob(job) {

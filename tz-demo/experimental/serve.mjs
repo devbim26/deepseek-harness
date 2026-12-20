@@ -22,6 +22,7 @@ import { createStandardsChecks } from './standards.mjs';
 import { createDoc6Client } from './assistant-doc6.mjs';
 import { createConsultantClient } from './assistant-consultant.mjs';
 import { createAssistantRoutes } from './assistant.mjs';
+import { createAnnotatedPdf } from './annotated.mjs';
 import { typicalTask } from '../tools/agent-tasks.mjs';
 import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer } from '../tools/structured-update.mjs';
 
@@ -64,6 +65,12 @@ const EXPERIMENT_CANCEL_API = `${EXPERIMENT_JOBS_API}/cancel`;
 // Пути, которые эксперимент проксирует живому демо: API заданий, задач, загрузок и отчётов плюс PDF прогонов.
 const PROXY_API_PREFIX = '/api/';
 const PROXY_RUNS_PREFIX = '/runs/';
+// Размеченный PDF проверки: исходные PDF документации в корне чекаута и прогоны tz-demo/runs.
+const REPO_ROOT = resolve(SITE_DIR, '..', '..');
+const RUNS_DIR = resolve(SITE_DIR, '..', 'runs');
+const ANNOTATED_SCRIPT = resolve(SITE_DIR, '..', 'tools', 'annotated-pdf.py');
+const ANNOTATED_API = '/api/annotated-pdf';
+const ANNOTATED_PYTHON = process.env.TZ_ANNOTATED_PYTHON ?? process.env.TZ_PYTHON ?? 'python';
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.pdf': 'application/pdf',
@@ -207,6 +214,10 @@ export function extractStructuredData(html) {
  * @param {number} [options.assistantTimeoutMs] Таймаут запроса ассистента к DOC6/NW.
  * @param {number} [options.assistantPollMs] Интервал опроса дип-ресерча и прогона консультанта.
  * @param {number} [options.assistantRunTimeoutMs] Предел ожидания прогона консультанта.
+ * @param {string} [options.annotatedRunsDir] Каталог прогонов для размеченного PDF.
+ * @param {string} [options.annotatedScript] Скрипт сборки размеченного PDF.
+ * @param {string} [options.annotatedPython] Команда Python с PyMuPDF.
+ * @param {string} [options.annotatedRepoRoot] Корень чекаута с исходными PDF документации.
  * @returns {import('node:http').Server} HTTP-сервер, готовый к listen.
  */
 export function createExperimentServer({
@@ -235,6 +246,10 @@ export function createExperimentServer({
   assistantTimeoutMs = Number.parseInt(process.env.TZ_ASSISTANT_REQUEST_TIMEOUT_MS ?? '', 10) || 120_000,
   assistantPollMs = Number.parseInt(process.env.TZ_ASSISTANT_POLL_MS ?? '', 10) || 2000,
   assistantRunTimeoutMs = Number.parseInt(process.env.TZ_ASSISTANT_RUN_TIMEOUT_MS ?? '', 10) || 900_000,
+  annotatedRunsDir = RUNS_DIR,
+  annotatedScript = ANNOTATED_SCRIPT,
+  annotatedPython = ANNOTATED_PYTHON,
+  annotatedRepoRoot = REPO_ROOT,
 } = {}) {
   const backendUrl = new URL(backend);
   if (!/^https?:$/.test(backendUrl.protocol)) throw new Error(`адрес живого демо должен быть http(s): ${backend}`);
@@ -249,6 +264,7 @@ export function createExperimentServer({
   const doc6 = createDoc6Client({ baseUrl: doc6Url, apiKey: doc6Key, timeoutMs: assistantTimeoutMs });
   const consultant = createConsultantClient({ nwUrl, agentId: docAgentId, timeoutMs: assistantTimeoutMs });
   const assistantRoute = createAssistantRoutes({ doc6, consultant, contextOf: consultantContext, pollMs: assistantPollMs, runTimeoutMs: assistantRunTimeoutMs });
+  const annotatedPdf = createAnnotatedPdf({ runsDir: annotatedRunsDir, repoRoot: annotatedRepoRoot, scriptPath: annotatedScript, python: annotatedPython });
   const root = resolve(siteDir);
   const requestBackend = backendUrl.protocol === 'https:' ? httpsRequest : httpRequest;
   let cache = null;
@@ -417,7 +433,7 @@ export function createExperimentServer({
   function pumpJobs() {
     while (jobActive.size < jobSlots && jobQueue.length) {
       const job = jobs.get(jobQueue.shift());
-      if (job && job.phase === 'queued') void startJob(job);
+      if (job && job.phase === 'queued') void startJob(job).catch((error) => finishJob(job, 'failed', { error: error?.message ?? String(error) }));
     }
   }
 
@@ -507,7 +523,7 @@ export function createExperimentServer({
       return;
     }
     job.runId = runId;
-    void pollJob(job);
+    void pollJob(job).catch((error) => finishJob(job, 'failed', { error: error?.message ?? String(error) }));
   }
 
   // Опрос прогона до терминальной фазы шага; сбой чтения фазу не меняет, следующий такт повторит.
@@ -714,6 +730,63 @@ export function createExperimentServer({
     req.pipe(upstream);
   }
 
+  // Размеченный PDF: оригинал документации с выделениями и комментариями всех проверок пакета
+  // (?package=<номер>, проверки — сохранённые результаты живого демо) или одной проверки
+  // (?record=<ID записи> либо ?run=<прогон>&check=<ID проверки>). ?inline=1 отдаёт файл для просмотра в окне.
+  const resultRecordIds = (data) => {
+    const ids = [];
+    for (const chapter of Array.isArray(data?.chapters) ? data.chapters : []) {
+      for (const record of Array.isArray(chapter.records) ? chapter.records : []) {
+        if (typeof record?.id !== 'string') continue;
+        const results = Array.isArray(record.results) ? record.results : (record.result ? [record.result] : []);
+        if (results.length) ids.push(record.id);
+      }
+    }
+    return [...new Set(ids)];
+  };
+  async function annotatedPdfRoute(req, res, pathname, search) {
+    if (pathname !== ANNOTATED_API) return false;
+    try {
+      const method = req.method ?? 'GET';
+      if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, `метод ${method} не поддерживается`);
+      const params = new URLSearchParams(search);
+      const recordId = (params.get('record') ?? '').trim();
+      const run = (params.get('run') ?? '').trim();
+      const checkId = (params.get('check') ?? '').trim();
+      const packageNumber = (params.get('package') ?? '').trim();
+      const inline = params.get('inline') === '1';
+      if (!packageNumber && !recordId && !(run && checkId)) {
+        throw new RequestError(400, 'нужен параметр package, record или пара run и check');
+      }
+      let pdf;
+      if (packageNumber) {
+        if (!/^\d+$/.test(packageNumber)) throw new RequestError(400, 'параметр package — номер пакета');
+        let snapshot;
+        try {
+          snapshot = await loadStructured();
+        } catch (error) {
+          throw new RequestError(502, error.message);
+        }
+        const recordIds = resultRecordIds(snapshot.data);
+        if (!recordIds.length) throw new RequestError(404, 'в живом демо нет сохранённых результатов проверок');
+        pdf = await annotatedPdf({ recordIds, packageNumber });
+      } else {
+        pdf = await annotatedPdf({ recordId, run, checkId });
+      }
+      res.writeHead(200, {
+        'content-type': 'application/pdf',
+        'content-length': pdf.body.length,
+        'content-disposition': `${inline ? 'inline' : 'attachment'}; filename="annotated.pdf"; filename*=UTF-8''${encodeURIComponent(pdf.filename)}`,
+        'cache-control': 'no-store',
+      });
+      res.end(method === 'HEAD' ? undefined : pdf.body);
+    } catch (error) {
+      if (statusOfError(error) === 500) console.error('[сервер] размеченный PDF:', error);
+      sendJson(res, statusOfError(error), { error: error.message });
+    }
+    return true;
+  }
+
   async function staticRoute(req, res, pathname) {
     if (!['GET', 'HEAD'].includes(req.method ?? 'GET')) {
       sendText(res, 405, 'метод не поддерживается');
@@ -754,24 +827,32 @@ export function createExperimentServer({
       sendText(res, 400, `путь запроса не разбирается: ${error.message}`);
       return;
     }
-    if (await experimentDataRoute(req, res, pathname)) return;
-    if (await documentTasksRoute(req, res, pathname)) return;
-    if (await experimentJobsRoute(req, res, pathname)) return;
-    if (await standardsRoute(req, res, pathname, search)) return;
-    if (await assistantRoute(req, res, pathname, search)) return;
-    if (pathname.startsWith(PROXY_API_PREFIX)) {
-      proxyToBackend(req, res);
-      return;
-    }
-    if (pathname.startsWith(PROXY_RUNS_PREFIX)) {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        sendText(res, 405, 'метод не поддерживается');
+    try {
+      if (await experimentDataRoute(req, res, pathname)) return;
+      if (await documentTasksRoute(req, res, pathname)) return;
+      if (await experimentJobsRoute(req, res, pathname)) return;
+      if (await standardsRoute(req, res, pathname, search)) return;
+      if (await assistantRoute(req, res, pathname, search)) return;
+      if (await annotatedPdfRoute(req, res, pathname, search)) return;
+      if (pathname.startsWith(PROXY_API_PREFIX)) {
+        proxyToBackend(req, res);
         return;
       }
-      proxyToBackend(req, res);
-      return;
+      if (pathname.startsWith(PROXY_RUNS_PREFIX)) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          sendText(res, 405, 'метод не поддерживается');
+          return;
+        }
+        proxyToBackend(req, res);
+        return;
+      }
+      await staticRoute(req, res, pathname);
+    } catch (error) {
+      // Ошибка одного запроса не должна ронять сервер: отвечаем 500 и пишем причину в лог.
+      console.error(`[сервер] ошибка обработки ${req.method ?? 'GET'} ${req.url ?? ''}:`, error);
+      if (!res.headersSent) sendJson(res, 500, { error: `внутренняя ошибка сервера: ${error?.message ?? String(error)}` });
+      else res.destroy();
     }
-    await staticRoute(req, res, pathname);
   });
 }
 
@@ -784,6 +865,9 @@ if (isMain) {
     // .env необязателен — настройки читаются из окружения.
     void error;
   }
+  process.on('unhandledRejection', (reason) => {
+    console.error('[сервер] необработанный отказ промиса:', reason);
+  });
   const port = Number(process.env.TZ_EXPERIMENT_PORT ?? process.env.EXPERIMENT_PORT ?? DEFAULT_PORT);
   const backend = process.env.TZ_DEMO_BACKEND ?? DEFAULT_BACKEND;
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {

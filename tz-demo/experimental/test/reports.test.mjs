@@ -9,21 +9,74 @@ import { JSDOM } from 'jsdom';
 
 const PAGE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'reports.html'), 'utf8');
 
-function openPage(t) {
+function openPage(t, { fetch: fetchImpl } = {}) {
   const dom = new JSDOM(PAGE, {
     url: 'http://127.0.0.1:8770/reports.html',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse(window) {
+      window.fetch = fetchImpl ?? (async () => { throw new Error('сеть в тесте отключена'); });
       if (window.HTMLDialogElement && !window.HTMLDialogElement.prototype.showModal) {
         window.HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-        window.HTMLDialogElement.prototype.close = function close() { this.open = false; };
+        window.HTMLDialogElement.prototype.close = function close() {
+          const wasOpen = this.open;
+          this.open = false;
+          if (wasOpen) this.dispatchEvent(new window.Event('close'));
+        };
       }
     },
   });
   t.after(() => dom.window.close());
   return dom;
 }
+
+const waitFor = async (predicate) => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('условие не выполнилось');
+};
+
+const checksPayload = () => ({
+  data: {
+    chapters: [{
+      records: [
+        {
+          id: 'ТЗ5-0133', section: '1.1', page: 12, domain: 'АР', approval: true,
+          short: 'Высота потолков, проёмов и балок в МОП с учётом отделки — не ниже 2,5 м',
+          rule: 'МОП.h_потолка >= 2,5 [м]',
+          quote: 'Предусмотреть высоту потолков не ниже 2.5м с учетом отделки',
+          result: {
+            verdict: 'fail',
+            fact: 'В подземных МОП четырёх секций показан подвесной потолок 2,200 м вместо требуемых 2,500 м.',
+            evidence: '05.05_2026-7.3-АИ изм.1.pdf, лист 120',
+            note: 'Запросить изменения АР 1–5.',
+            checkedAt: '2026-12-07T08:38:05.330Z',
+            jobId: 'run-1',
+            answer: '**Вердикт: не соответствует.**',
+          },
+          report: { href: '/api/nw/report?path=NW%2Freport.pdf', name: 'ТЗ5-0133.pdf', ready: true, size: 1024 },
+        },
+        {
+          id: 'ТЗ5-0144', section: '1.1.1', page: 13, domain: 'АР', approval: false,
+          short: 'Квартиры на этаже пронумерованы слева направо спиной к двери лифта',
+          rule: 'Квартиры.нумерация = возрастание',
+          quote: 'Нумерация квартир слева направо',
+          result: {
+            verdict: 'pass',
+            fact: 'Соответствует',
+            evidence: '7.3-АР · листы 7–15',
+            checkedAt: '2026-12-05T12:15:38.242Z',
+            jobId: 'run-2',
+            answer: 'Соответствует.',
+          },
+          report: { href: '/api/nw/report?path=NW%2Freport2.pdf', name: 'ТЗ5-0144.pdf', ready: true, size: 2048 },
+        },
+      ],
+    }],
+  },
+});
 
 const rows = (document) => [...document.querySelectorAll('.run-row')].map((node) => node.dataset.package);
 const change = (window, element, value, type = 'change') => {
@@ -169,34 +222,139 @@ test('кнопка «Отчеты» в строке пакета открыва�
   assert.equal(firstButton.closest('.run-cell-action'), document.querySelector('.run-row[data-package="28"] .run-cell-action'), 'кнопка стоит справа в строке пакета');
   click(window, firstButton);
   assert.equal(dialog.open, true, 'клик открывает модальное окно');
+  assert.equal(dialog.getAttribute('aria-describedby'), 'reports-note', 'окно ссылается на пояснение о демо-данных');
   assert.equal(document.getElementById('reports-title').textContent, 'Отчеты пакета № 28');
-  assert.equal(document.getElementById('reports-meta').textContent, '18.12.2026 · 16:42 · Квартал 7 · дом 7.3 · 2 файла');
-  assert.match(dialog.querySelector('.reports-note').textContent, /демо-данных/i, 'демо-статус PDF явно указан');
-  const cards = [...dialog.querySelectorAll('.report-card')];
+  assert.equal(document.getElementById('reports-verdict').textContent, 'С замечаниями');
+  assert.equal(document.getElementById('reports-verdict').className, 'verdict is-warn');
+  assert.equal(document.getElementById('reports-meta').textContent, '18.12.2026 · 16:42 · Квартал 7 · дом 7.3');
+  assert.match(dialog.querySelector('.reports-note').textContent, /демо-данные/i, 'демо-статус PDF явно указан');
+  const summaryItems = [...dialog.querySelectorAll('.reports-summary-item')];
+  assert.deepEqual(summaryItems.map((node) => node.querySelector('dt').textContent), ['Документ требований', 'Разделы', 'Проверки']);
+  assert.equal(summaryItems[0].querySelector('dd').textContent, 'ТЗ, ревизия 5');
+  assert.deepEqual([...summaryItems[1].querySelectorAll('.section-chip')].map((node) => node.textContent), ['АР', 'КР', 'ОВ', 'ВК']);
+  assert.equal(summaryItems[2].querySelector('dd').textContent, '110 проверок · 62% ок');
+  const cards = [...dialog.querySelectorAll('#reports-list .report-card')];
   assert.equal(cards.length, 1, 'окно показывает отчёты только выбранного пакета');
   assert.equal(cards[0].dataset.package, '28');
-  assert.equal(cards[0].querySelector('.report-card-title').textContent, 'ТЗ, ревизия 5');
-  assert.equal(cards[0].querySelector('.report-card-meta').textContent, 'Разделы: АР, КР, ОВ, ВК');
-  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-type')].map((node) => node.textContent), ['Протокол прогона', 'Приложение к протоколу']);
-  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-file')].map((node) => node.textContent), ['01_Протокол_прогона_Пакет-28.pdf', '02_Приложение_к_протоколу_Пакет-28.pdf']);
-  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-state')].map((node) => node.textContent), ['PDF готов', 'PDF готов']);
-  assert.equal(cards[0].querySelectorAll('button.btn-sm:disabled').length, 4, 'демо-кнопки открытия и скачивания недоступны');
+  assert.equal(cards[0].querySelector('.report-card-title').textContent, 'Документы пакета');
+  assert.equal(cards[0].querySelector('.report-card-meta').textContent, 'Готово 3 из 3');
+  assert.equal(cards[0].querySelectorAll('.report-doc-icon').length, 3, 'у каждого документа своя иконка PDF');
+  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-type')].map((node) => node.textContent), ['Протокол прогона', 'Приложение к протоколу', 'Размеченный PDF']);
+  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-file')].map((node) => node.textContent), ['01_Протокол_прогона_Пакет-28.pdf', '02_Приложение_к_протоколу_Пакет-28.pdf', 'Размеченный_Пакет-28.pdf']);
+  assert.deepEqual([...cards[0].querySelectorAll('.report-doc-state')].map((node) => node.textContent), ['PDF готов', 'PDF готов', 'PDF готов']);
+  assert.equal(cards[0].querySelectorAll('button.btn-sm:disabled').length, 4, 'кнопки протокола и приложения пока недоступны');
+  const annotatedRow = cards[0].querySelectorAll('.report-doc')[2];
+  const annotatedLinks = [...annotatedRow.querySelectorAll('a.btn')];
+  assert.equal(annotatedLinks.length, 2, 'размеченный PDF пакета открывается и скачивается');
+  assert.equal(annotatedLinks[0].getAttribute('href'), '/api/annotated-pdf?package=28&inline=1');
+  assert.equal(annotatedLinks[0].getAttribute('target'), '_blank');
+  assert.equal(annotatedLinks[0].textContent.trim(), 'Открыть');
+  assert.equal(annotatedLinks[1].getAttribute('href'), '/api/annotated-pdf?package=28');
+  assert.equal(annotatedLinks[1].getAttribute('download'), 'Размеченный_Пакет-28.pdf');
+  assert.equal(annotatedLinks[1].textContent.trim(), 'Скачать');
 
   click(window, document.getElementById('reports-close'));
   assert.equal(dialog.open, false, 'кнопка «Закрыть» закрывает окно');
 
+  document.getElementById('reports-body').scrollTop = 160;
   click(window, document.querySelector('.run-row[data-package="20"] .run-report-btn'));
   assert.equal(dialog.open, true);
+  assert.equal(document.getElementById('reports-body').scrollTop, 0, 'повторное открытие начинает окно с верхнего края');
   assert.equal(document.getElementById('reports-title').textContent, 'Отчеты пакета № 20');
-  assert.equal(document.getElementById('reports-meta').textContent, '08.12.2026 · 14:22 · Квартал 7 · дом 7.3 · 1 файл');
-  assert.deepEqual([...dialog.querySelectorAll('.report-doc-state')].map((node) => node.textContent), ['PDF готов', 'PDF не создан'], 'у пакета без приложения видно его отсутствие');
+  assert.equal(document.getElementById('reports-verdict').textContent, 'С замечаниями');
+  assert.equal(document.getElementById('reports-meta').textContent, '08.12.2026 · 14:22 · Квартал 7 · дом 7.3');
+  assert.equal(dialog.querySelector('#reports-list .report-card-meta').textContent, 'Готово 2 из 3');
+  assert.deepEqual([...dialog.querySelectorAll('.report-doc-state')].map((node) => node.textContent), ['PDF готов', 'PDF не создан', 'PDF готов'], 'у пакета без приложения видно его отсутствие');
   assert.equal(dialog.querySelector('.report-doc-state.is-missing'), dialog.querySelectorAll('.report-doc-state')[1]);
+  assert.equal(dialog.querySelectorAll('.report-doc')[1].classList.contains('is-missing'), true, 'отсутствующий документ помечен в строке');
+  assert.equal(dialog.querySelectorAll('.report-doc')[2].querySelector('a.btn-primary').getAttribute('href'), '/api/annotated-pdf?package=20', 'размеченный PDF пакета доступен и без приложения');
   click(window, dialog);
   assert.equal(dialog.open, false, 'клик по фону закрывает окно');
 
   change(window, document.getElementById('filter-period'), '24h');
   click(window, document.querySelector('.run-row[data-package="27"] .run-report-btn'));
   assert.equal(document.getElementById('reports-title').textContent, 'Отчеты пакета № 27', 'кнопки работают после перерисовки списка фильтрами');
+});
+
+test('окно показывает документы проверок с коротким отчетом и кнопками PDF', async (t) => {
+  const payload = checksPayload();
+  const { window } = openPage(t, {
+    fetch: async () => ({ ok: true, status: 200, json: async () => payload }),
+  });
+  const { document } = window;
+  click(window, document.querySelector('.run-row[data-package="28"] .run-report-btn'));
+  await waitFor(() => document.querySelectorAll('#check-docs .check-doc').length === 2);
+  assert.equal(window.__demoErrors, undefined, 'загрузка документов проверок отрабатывает без ошибок');
+
+  const section = document.querySelector('#check-docs .report-card');
+  assert.equal(section.querySelector('.report-card-title').textContent, 'Документы проверок');
+  assert.equal(section.querySelector('.report-card-meta').textContent, '2 проверки с отчётами');
+  const cards = [...section.querySelectorAll('.check-doc')];
+  assert.deepEqual(cards.map((node) => node.dataset.checkId), ['ТЗ5-0133', 'ТЗ5-0144'], 'сначала проверки с замечаниями');
+
+  const first = cards[0];
+  assert.equal(first.querySelector('.check-doc-id').textContent, 'ТЗ5-0133');
+  assert.equal(first.querySelector('.check-doc-title').textContent, 'Высота потолков, проёмов и балок в МОП с учётом отделки — не ниже 2,5 м');
+  assert.equal(first.querySelector('.check-doc-fact').textContent, 'В подземных МОП четырёх секций показан подвесной потолок 2,200 м вместо требуемых 2,500 м.');
+  assert.equal(first.querySelector('.verdict').textContent, 'Не соответствует');
+  assert.equal(first.querySelector('.verdict').className, 'verdict is-fail');
+  assert.equal(first.querySelector('.tag.approval').textContent, 'Требует согласования');
+  assert.match(first.querySelector('.check-doc-time').textContent, /^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/);
+
+  const links = [...first.querySelectorAll('.check-doc-actions a')];
+  assert.equal(links.length, 1, 'у проверки остался один PDF — отчёт по проверке');
+  assert.equal(links[0].getAttribute('href'), '/api/nw/report?path=NW%2Freport.pdf');
+  assert.equal(links[0].getAttribute('download'), 'ТЗ5-0133.pdf');
+  assert.equal(links[0].textContent.trim(), 'Отчет по проверке');
+  assert.doesNotMatch(first.querySelector('.check-doc-actions').textContent, /Размеченный/, 'размеченный PDF вынесен в документы пакета');
+
+  assert.equal(cards[1].querySelector('.tag.approval'), null, 'без согласования тег не выводится');
+  assert.equal(cards[1].querySelector('.verdict').textContent, 'Соответствует');
+
+  click(window, first.querySelector('[data-action="open-check"]'));
+  const checkDialog = document.getElementById('check-dialog');
+  assert.equal(checkDialog.open, true, 'кнопка «Отчет» открывает окно проверки');
+  assert.equal(document.getElementById('check-dialog-title').textContent, 'Отчет проверки · ТЗ5-0133');
+  assert.equal(document.getElementById('check-dialog-verdict').textContent, 'Не соответствует');
+  assert.match(document.getElementById('check-dialog-meta').textContent, /АР · п\. 1\.1$/);
+  const body = document.getElementById('check-dialog-body');
+  assert.match(body.textContent, /В подземных МОП/);
+  assert.match(body.textContent, /Запросить изменения АР 1–5\./);
+  assert.equal(body.querySelector('.check-answer').textContent, '**Вердикт: не соответствует.**');
+  assert.ok([...body.querySelectorAll('dt')].some((node) => node.textContent === 'Дословно в ТЗ'));
+  click(window, document.getElementById('check-dialog-close'));
+  assert.equal(checkDialog.open, false, 'окно проверки закрывается кнопкой');
+  click(window, first.querySelector('[data-action="open-check"]'));
+  click(window, checkDialog);
+  assert.equal(checkDialog.open, false, 'окно проверки закрывается кликом по фону');
+
+  click(window, first.querySelector('[data-action="open-check"]'));
+  assert.equal(checkDialog.open, true);
+  click(window, document.getElementById('reports-close'));
+  assert.equal(document.getElementById('reports-dialog').open, false);
+  assert.equal(checkDialog.open, false, 'вместе с окном пакета закрывается и окно проверки');
+});
+
+test('документы проверок: ошибка загрузки показывает причину и повторяет запрос', async (t) => {
+  const payload = checksPayload();
+  let broken = true;
+  const { window } = openPage(t, {
+    fetch: async () => {
+      if (broken) throw new Error('живой сервер недоступен');
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  });
+  const { document } = window;
+  click(window, document.querySelector('.run-row[data-package="28"] .run-report-btn'));
+  await waitFor(() => document.querySelector('#check-docs .check-state')?.textContent.includes('недоступны'));
+  const state = document.querySelector('#check-docs .check-state');
+  assert.match(state.textContent, /Отчёты проверок недоступны: живой сервер недоступен/);
+  assert.equal(document.querySelectorAll('#check-docs .check-doc').length, 0);
+  assert.equal(window.__demoErrors, undefined);
+  broken = false;
+  click(window, state.querySelector('[data-action="retry-checks"]'));
+  await waitFor(() => document.querySelectorAll('#check-docs .check-doc').length === 2);
+  assert.equal(document.querySelector('#check-docs .report-card-meta').textContent, '2 проверки с отчётами');
 });
 
 test('пустой результат показывает сообщение и сбрасывает фильтры', (t) => {

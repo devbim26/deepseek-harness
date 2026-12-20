@@ -3,6 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createExperimentServer, extractStructuredData } from '../serve.mjs';
 
 const DATA = {
@@ -248,4 +251,36 @@ test('сервер: статика ассистента, маршрут /api/ass
     assert.match(html, /<script src="\/assistant-render\.js"><\/script>/, `${page}: рендерер ассистента`);
     assert.match(html, /<script src="\/assistant\.js"><\/script>/, `${page}: скрипт ассистента`);
   }
+});
+
+test('сервер: маршрут размеченного PDF проверяет параметры и не уходит в прокси', async (t) => {
+  const runsDir = await mkdtemp(join(tmpdir(), 'tz-annotated-test-'));
+  t.after(() => rm(runsDir, { recursive: true, force: true }));
+  const backendSeen = [];
+  const backend = createServer((req, res) => {
+    backendSeen.push(req.url);
+    res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет маршрута"}');
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => new Promise((resolvePromise) => backend.close(resolvePromise)));
+
+  const server = createExperimentServer({ backend: backendUrl, annotatedRunsDir: runsDir });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const missing = await fetch(`${base}/api/annotated-pdf`);
+  assert.equal(missing.status, 400);
+  assert.match((await missing.json()).error, /record или пара run и check/);
+  const unknownRecord = await fetch(`${base}/api/annotated-pdf?record=%D0%A2%D0%975-9999`);
+  assert.equal(unknownRecord.status, 404);
+  assert.match((await unknownRecord.json()).error, /не найден прогон с проверкой/);
+  const unknownRun = await fetch(`${base}/api/annotated-pdf?run=missing&check=%D0%9F-01`);
+  assert.equal(unknownRun.status, 404);
+  const badPackage = await fetch(`${base}/api/annotated-pdf?package=abc`);
+  assert.equal(badPackage.status, 400);
+  const noDemo = await fetch(`${base}/api/annotated-pdf?package=28`);
+  assert.equal(noDemo.status, 502, 'без живого демо пакетный размеченный PDF отвечает 502');
+  assert.match((await noDemo.json()).error, /живой сервер демо/);
+  assert.equal((await fetch(`${base}/api/annotated-pdf?record=X`, { method: 'POST' })).status, 405);
+  assert.equal(backendSeen.some((url) => url.startsWith('/api/annotated-pdf')), false, 'маршрут обрабатывается экспериментом, а не прокси');
 });
