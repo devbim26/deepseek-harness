@@ -340,3 +340,64 @@ test('сервер: публичный хост закрыт паролем, с�
   assert.equal(localLegacy.status, 303, 'локальная петля проходит без пароля');
   assert.equal(localLegacy.headers.location, `/${query}`);
 });
+
+test('сервер: стоп парсинга документа идёт REST-вызовом в drawing5 с токеном', async (t) => {
+  const calls = [];
+  const drawing5 = createServer((req, res) => {
+    calls.push({ method: req.method, url: req.url, authorization: req.headers.authorization });
+    if (req.url === '/documents/doc_1/cancel') {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ document_id: 'doc_1', status: 'processing', cancelled: true, stopping: true }));
+    } else if (req.url === '/documents/doc_1/start') {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ document_id: 'doc_1', status: 'processing', started: true }));
+    } else if (req.url === '/tz/documents/tz_1/versions/v2/cancel') {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ document_id: 'tz_1', version: 'v2', status: 'cancelled', cancelled: true, stopping: false }));
+    } else if (req.url === '/tz/documents/tz_1/versions/v2/start') {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ document_id: 'tz_1', version: 'v2', status: 'processing', started: true }));
+    } else if (req.url === '/documents/doc_busy/cancel') {
+      res.writeHead(409, { 'content-type': 'application/json; charset=utf-8' })
+        .end(JSON.stringify({ error: 'документ уже готов' }));
+    } else {
+      res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет"}');
+    }
+  });
+  const drawing5Url = await listen(drawing5);
+  t.after(() => new Promise((resolvePromise) => drawing5.close(resolvePromise)));
+
+  const server = createExperimentServer({ backend: 'http://127.0.0.1:1', drawing5Url, drawing5Token: 'tok' });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const stopped = await fetch(`${base}/api/uploads/documents/doc_1/stop`, { method: 'POST' });
+  assert.equal(stopped.status, 200);
+  assert.deepEqual(await stopped.json(), { document_id: 'doc_1', status: 'processing', cancelled: true, stopping: true });
+  assert.deepEqual(calls[0], { method: 'POST', url: '/documents/doc_1/cancel', authorization: 'Bearer tok' });
+  const tzStopped = await fetch(`${base}/api/uploads/tz/documents/tz_1/versions/v2/stop`, { method: 'POST' });
+  assert.equal(tzStopped.status, 200);
+  assert.deepEqual(await tzStopped.json(), { document_id: 'tz_1', version: 'v2', status: 'cancelled', cancelled: true, stopping: false });
+  assert.deepEqual(calls[1], { method: 'POST', url: '/tz/documents/tz_1/versions/v2/cancel', authorization: 'Bearer tok' });
+  const started = await fetch(`${base}/api/uploads/documents/doc_1/start`, { method: 'POST' });
+  assert.equal(started.status, 200);
+  assert.deepEqual(await started.json(), { document_id: 'doc_1', status: 'processing', started: true });
+  assert.deepEqual(calls[2], { method: 'POST', url: '/documents/doc_1/start', authorization: 'Bearer tok' });
+  const tzStarted = await fetch(`${base}/api/uploads/tz/documents/tz_1/versions/v2/start`, { method: 'POST' });
+  assert.equal(tzStarted.status, 200);
+  assert.deepEqual(await tzStarted.json(), { document_id: 'tz_1', version: 'v2', status: 'processing', started: true });
+  assert.deepEqual(calls[3], { method: 'POST', url: '/tz/documents/tz_1/versions/v2/start', authorization: 'Bearer tok' });
+  assert.equal((await fetch(`${base}/api/uploads/tz/documents/tz_1/versions/bad/stop`, { method: 'POST' })).status, 400);
+  assert.equal((await fetch(`${base}/api/uploads/documents/doc_1/stop`)).status, 405);
+  assert.equal((await fetch(`${base}/api/uploads/documents/bad%20id/stop`, { method: 'POST' })).status, 400);
+  const conflict = await fetch(`${base}/api/uploads/documents/doc_busy/stop`, { method: 'POST' });
+  assert.equal(conflict.status, 409);
+  assert.match((await conflict.json()).error, /уже готов/);
+
+  const noTokenServer = createExperimentServer({ backend: 'http://127.0.0.1:1', drawing5Url, drawing5Token: '' });
+  const noTokenBase = await listen(noTokenServer);
+  t.after(() => new Promise((resolvePromise) => noTokenServer.close(resolvePromise)));
+  const noToken = await fetch(`${noTokenBase}/api/uploads/documents/doc_1/stop`, { method: 'POST' });
+  assert.equal(noToken.status, 503);
+  assert.match((await noToken.json()).error, /DRAWING5_API_KEY/);
+});

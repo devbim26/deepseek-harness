@@ -273,6 +273,9 @@ export function createExperimentServer({
   annotatedScript = ANNOTATED_SCRIPT,
   annotatedPython = ANNOTATED_PYTHON,
   annotatedRepoRoot = REPO_ROOT,
+  drawing5Url = process.env.TZ_DRAWING5_URL ?? process.env.DRAWING5_SERVER_URL ?? 'http://127.0.0.1:8808',
+  drawing5Token = process.env.DRAWING5_API_KEY ?? process.env.DRAWING5_KEY ?? '',
+  drawing5Fetch = fetch,
 } = {}) {
   const backendUrl = new URL(backend);
   if (!/^https?:$/.test(backendUrl.protocol)) throw new Error(`адрес живого демо должен быть http(s): ${backend}`);
@@ -570,6 +573,54 @@ button:hover { background: #1976d2; }
     const stamp = /<meta name="page-built-at" content="([^"]+)">/.exec(html)?.[1] ?? '';
     cache = { data, builtAt: Date.parse(stamp) || 0, fetchedAt: Date.now() };
     return cache;
+  }
+
+  // Остановка парсинга одного документа: прямой REST drawing5, чтобы не ждать
+  // обновления плагина сайта NW и не трогать остальные загрузки.
+  async function uploadParseActionRoute(req, res, pathname) {
+    const docMatch = /^\/api\/uploads\/documents\/([^/]+)\/(stop|start)$/.exec(pathname);
+    const tzMatch = /^\/api\/uploads\/tz\/documents\/([^/]+)\/versions\/([^/]+)\/(stop|start)$/.exec(pathname);
+    if (!docMatch && !tzMatch) return false;
+    try {
+      if (req.method !== 'POST') throw new RequestError(405, `метод ${req.method} не поддерживается`);
+      const id = docMatch ? docMatch[1] : tzMatch[1];
+      const tzVersion = tzMatch ? tzMatch[2] : '';
+      const action = docMatch ? docMatch[2] : tzMatch[3];
+      if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new RequestError(400, 'идентификатор документа не распознан');
+      if (tzMatch && !/^v\d+$/i.test(tzVersion)) throw new RequestError(400, 'метка версии — вида v1, v2, …');
+      if (!drawing5Token) throw new RequestError(503, 'не задан DRAWING5_API_KEY или DRAWING5_KEY для управления парсингом');
+      const root = drawing5Url.replace(/\/+$/, '');
+      const suffix = action === 'stop' ? 'cancel' : 'start';
+      const target = tzMatch
+        ? `${root}/tz/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(tzVersion)}/${suffix}`
+        : `${root}/documents/${encodeURIComponent(id)}/${suffix}`;
+      let response;
+      try {
+        response = await drawing5Fetch(target, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${drawing5Token}` },
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch (error) {
+        throw new RequestError(502, `drawing5 недоступен: ${error.message}`);
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new RequestError(response.status >= 400 && response.status < 500 ? response.status : 502,
+          body?.error ?? `drawing5 ответил ${response.status}`);
+      }
+      sendJson(res, 200, {
+        document_id: body?.document_id ?? id,
+        ...(tzMatch ? { version: body?.version ?? tzVersion } : {}),
+        status: body?.status ?? '',
+        ...(action === 'stop'
+          ? { cancelled: Boolean(body?.cancelled), stopping: Boolean(body?.stopping) }
+          : { started: Boolean(body?.started) }),
+      });
+    } catch (error) {
+      sendJson(res, statusOfError(error), { error: error.message });
+    }
+    return true;
   }
 
   async function experimentDataRoute(req, res, pathname) {
@@ -1019,6 +1070,7 @@ button:hover { background: #1976d2; }
         return;
       }
       if (await gate(req, res, pathname)) return;
+      if (await uploadParseActionRoute(req, res, pathname)) return;
       if (await experimentDataRoute(req, res, pathname)) return;
       if (await documentTasksRoute(req, res, pathname)) return;
       if (await experimentJobsRoute(req, res, pathname)) return;

@@ -171,6 +171,11 @@ dialog h3 { font-size: 18px; }
 .upload-line-status.is-cancelled, .upload-line-status.is-queued { color: var(--ink-3); }
 .upload-line-time { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .upload-line-reason { flex-basis: 100%; color: var(--fail); font-size: 12px; overflow-wrap: anywhere; }
+.upload-stop, .upload-start { flex: none; min-height: 22px; padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.upload-stop:hover:not(:disabled) { border-color: var(--fail); background: var(--fail-tint); color: var(--fail); }
+.upload-start { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.upload-start:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: #fff; }
+.upload-stop:disabled, .upload-start:disabled { border-color: var(--line); background: var(--bg); color: var(--ink-3); cursor: wait; }
 @keyframes upload-wave { from { background-position-x: 0; } to { background-position-x: 20px; } }
 @media (prefers-reduced-motion: reduce) {
   .upload-line-fill::after { animation: none; }
@@ -558,7 +563,7 @@ function renderObject() {
 // Метка состояния версии в списке: разбор в «Чертежах» идёт фоном, ошибки видны сразу.
 function versionTag(file) {
   if (file.status && file.status !== 'ready') {
-    const text = file.status === 'processing' ? 'разбирается' : file.status === 'failed' ? 'ошибка' : file.status;
+    const text = file.status === 'processing' ? 'разбирается' : file.status === 'failed' ? 'ошибка' : file.status === 'cancelled' ? 'остановлено' : file.status;
     return ` <span class="tag"${file.error ? ` title="${esc(file.error)}"` : ''}>${esc(text)}</span>`;
   }
   return file.seeded ? '' : ' <span class="tag">загружен</span>';
@@ -571,6 +576,7 @@ const uploadElapsedMs = (item) => {
 };
 
 function uploadDisplayState(item) {
+  if (item.stopped) return 'stopped';
   if (item.error || item.serverFailed) return 'error';
   if (item.cancelled) return 'cancelled';
   if (item.uploading) return 'uploading';
@@ -584,6 +590,7 @@ const uploadTone = (state) => ({
   processing: 'is-active',
   done: 'is-done',
   error: 'is-error',
+  stopped: 'is-cancelled',
   cancelled: 'is-cancelled',
   queued: 'is-queued',
 })[state];
@@ -594,17 +601,28 @@ const uploadPercent = (item, state) => state === 'uploading'
 
 function uploadStatusText(item, state) {
   if (state === 'uploading') return `Загрузка · ${item.progress}%`;
-  if (state === 'processing') return 'Загрузка · разбирается';
+  if (state === 'processing') return item.stopping ? 'Остановка…' : 'Загрузка · разбирается';
   if (state === 'done') return 'Загружено';
   if (state === 'error') return 'Ошибка';
+  if (state === 'stopped') return 'Остановлено';
   if (state === 'cancelled') return 'Загрузка отменена';
   return 'Ожидает';
+}
+
+function uploadActionHtml(item, state) {
+  if (state === 'uploading' || state === 'processing') {
+    return `<button type="button" class="upload-stop" data-stop-upload-id="${item.id}"${item.stopping ? ' disabled' : ''}>${item.stopping ? 'Остановка…' : 'Стоп'}</button>`;
+  }
+  if (state === 'stopped' || state === 'error' || state === 'cancelled') {
+    return `<button type="button" class="upload-start" data-start-upload-id="${item.id}"${item.starting ? ' disabled' : ''}>${item.starting ? 'Запуск…' : 'Запустить'}</button>`;
+  }
+  return '';
 }
 
 function uploadLineHtml(item) {
   const state = uploadDisplayState(item);
   const tone = uploadTone(state);
-  const reason = state === 'error' ? (item.error || item.serverError || '') : '';
+  const reason = state === 'error' ? (item.error || item.serverError || item.startError || '') : (item.stopError || item.startError || '');
   const waveAttrs = state === 'uploading'
     ? ` role="progressbar" aria-label="Загрузка файла ${esc(item.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${item.progress}"`
     : ' aria-hidden="true"';
@@ -612,6 +630,7 @@ function uploadLineHtml(item) {
     <span class="upload-line-wave"${waveAttrs}><span class="upload-line-fill" style="width:${uploadPercent(item, state)}%"></span></span>
     <span class="upload-line-status ${tone}">${esc(uploadStatusText(item, state))}</span>
     <span class="upload-line-time">Время: ${fmtElapsed(uploadElapsedMs(item))}</span>
+    ${uploadActionHtml(item, state)}
     ${reason ? `<span class="upload-line-reason">${esc(reason)}</span>` : ''}
   </span>`;
 }
@@ -637,6 +656,26 @@ function updateUploadLineNodes() {
     if (fill) fill.style.width = `${uploadPercent(item, state)}%`;
     const wave = node.querySelector('.upload-line-wave');
     if (wave?.getAttribute('role') === 'progressbar') wave.setAttribute('aria-valuenow', String(item.progress));
+    const action = node.querySelector('.upload-stop, .upload-start');
+    if (action) {
+      if (state === 'uploading' || state === 'processing') {
+        action.className = 'upload-stop';
+        action.dataset.stopUploadId = String(item.id);
+        delete action.dataset.startUploadId;
+        action.hidden = false;
+        action.disabled = Boolean(item.stopping);
+        action.textContent = item.stopping ? 'Остановка…' : 'Стоп';
+      } else if (state === 'stopped' || state === 'error' || state === 'cancelled') {
+        action.className = 'upload-start';
+        action.dataset.startUploadId = String(item.id);
+        delete action.dataset.stopUploadId;
+        action.hidden = false;
+        action.disabled = Boolean(item.starting);
+        action.textContent = item.starting ? 'Запуск…' : 'Запустить';
+      } else {
+        action.hidden = true;
+      }
+    }
   }
 }
 
@@ -651,9 +690,35 @@ function uploadTreeFile(item) {
   return files.findLast((file) => file.file === item.name && file.version === item.choice.version) ?? null;
 }
 
+// Идентификаторы документов (и версий ТЗ), для которых остановка/запуск разбора уже запрошены.
+const stoppingDocs = new Set();
+const startingDocs = new Set();
+const tzStopKey = (documentId, version) => `tz:${documentId}:${version}`;
+
 const currentUploadItems = () => uploadRun && uploadRun.quarter === state.quarter && uploadRun.house === state.house
   ? uploadRun.items
   : [];
+
+function pruneStoppingDocs() {
+  const processing = new Set();
+  for (const quarter of tree.quarters) {
+    for (const house of quarter.houses) {
+      for (const section of house.sections) {
+        for (const file of section.files) {
+          if (file.status === 'processing' && file.documentId) processing.add(String(file.documentId));
+        }
+      }
+    }
+  }
+  for (const version of tree.tz?.versions ?? []) {
+    if (version?.status === 'processing' && version?.documentId) {
+      processing.add(tzStopKey(String(version.documentId), requirementVersionLabel(version)));
+    }
+  }
+  for (const id of [...stoppingDocs]) {
+    if (!processing.has(id)) stoppingDocs.delete(id);
+  }
+}
 
 function uploadMatchesFile(item, sectionCode, file) {
   if (item.choice.section !== sectionCode) return false;
@@ -722,6 +787,8 @@ function renderSections() {
             <span class="version-sheets">${file.sheets ? `${file.sheets} л.` : '—'}</span>
             <span class="version-date">${esc(file.uploadedAt)}</span>
             <span class="version-actions">
+              ${file.status === 'processing' && file.documentId && !tracked ? `<button type="button" class="btn btn-sm document-stop" data-stop-document-id="${esc(file.documentId)}"${stoppingDocs.has(String(file.documentId)) ? ' disabled' : ''} title="Остановить парсинг «${esc(file.file)}»">${stoppingDocs.has(String(file.documentId)) ? 'Остановка…' : 'Стоп'}</button>` : ''}
+              ${(file.status === 'cancelled' || file.status === 'failed') && file.documentId && !tracked ? `<button type="button" class="btn btn-sm document-start" data-start-document-id="${esc(file.documentId)}"${startingDocs.has(String(file.documentId)) ? ' disabled' : ''} title="Запустить парсинг «${esc(file.file)}»">${startingDocs.has(String(file.documentId)) ? 'Запуск…' : 'Запустить'}</button>` : ''}
               ${file.href ? `<a class="btn btn-sm" href="${esc(file.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
               ${live && file.documentId ? `<button type="button" class="version-delete" data-document-id="${esc(file.documentId)}" data-file="${esc(file.file)}" title="Удалить документ «${esc(file.file)}»" aria-label="Удалить документ «${esc(file.file)}»">✕</button>` : ''}
             </span>
@@ -774,7 +841,9 @@ function renderRequirements() {
     const expanded = openRequirements.has(doc.key);
     const bodyId = `requirement-body-${index}`;
     const meta = `${doc.versions.length} ${plural(doc.versions.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current?.uploadedAt ?? '—')}`;
-    const versionsHtml = doc.versions.slice().reverse().map((version) => `
+    const versionsHtml = doc.versions.slice().reverse().map((version) => {
+      const stopKey = tzStopKey(String(doc.documentId ?? ''), requirementVersionLabel(version));
+      return `
         <div class="version-row">
           <span class="version-label">${esc(requirementVersionLabel(version))}</span>
           <span class="version-file" title="${esc(version.file)}">${esc(version.file)}${versionTag(version)}</span>
@@ -782,10 +851,13 @@ function renderRequirements() {
           <span class="version-sheets">${version.pages ? `${version.pages} стр.` : '—'}</span>
           <span class="version-date">${esc(version.uploadedAt ?? '—')}</span>
           <span class="version-actions">
+            ${live && version.status === 'processing' && doc.documentId ? `<button type="button" class="btn btn-sm document-stop" data-stop-tz-document-id="${esc(doc.documentId)}" data-stop-tz-version="${esc(requirementVersionLabel(version))}"${stoppingDocs.has(stopKey) ? ' disabled' : ''} title="Остановить парсинг версии ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">${stoppingDocs.has(stopKey) ? 'Остановка…' : 'Стоп'}</button>` : ''}
+            ${live && (version.status === 'cancelled' || version.status === 'error') && doc.documentId ? `<button type="button" class="btn btn-sm document-start" data-start-tz-document-id="${esc(doc.documentId)}" data-start-tz-version="${esc(requirementVersionLabel(version))}"${startingDocs.has(stopKey) ? ' disabled' : ''} title="Запустить парсинг версии ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">${startingDocs.has(stopKey) ? 'Запуск…' : 'Запустить'}</button>` : ''}
             ${version.href ? `<a class="btn btn-sm" href="${esc(version.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
             ${live && doc.documentId ? `<button type="button" class="version-delete requirement-version-delete" data-document-id="${esc(doc.documentId)}" data-key="${esc(doc.key)}" data-version="${esc(requirementVersionLabel(version))}" data-file="${esc(doc.name)}" title="Удалить версию ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»" aria-label="Удалить версию ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">✕</button>` : ''}
           </span>
-        </div>`).join('');
+        </div>`;
+    }).join('');
     return `<div class="section requirement" data-key="${esc(doc.key)}">
       <div class="section-row">
         <button type="button" class="section-toggle" aria-expanded="${expanded}" aria-controls="${bodyId}">
@@ -817,6 +889,15 @@ function syncUploadRun() {
     const file = uploadTreeFile(item);
     if (!file) continue;
     if (file.documentId) item.documentId = String(file.documentId);
+    if (file.status === 'cancelled') {
+      item.stopped = true;
+      item.processing = false;
+      item.stopping = false;
+      item.serverFailed = false;
+      item.serverError = '';
+      if (!item.endedAt) item.endedAt = Date.now();
+      continue;
+    }
     if (file.status === 'processing') {
       item.processing = true;
       item.serverFailed = false;
@@ -825,6 +906,8 @@ function syncUploadRun() {
       continue;
     }
     item.processing = false;
+    item.stopping = false;
+    item.stopped = false;
     if (file.status === 'failed') {
       item.serverFailed = true;
       item.serverError = file.error || 'файл не разобран';
@@ -853,6 +936,7 @@ async function refresh() {
   const body = await api('/api/uploads');
   tree = body.tree;
   serverError = '';
+  pruneStoppingDocs();
   applySelection(state.quarter, state.house);
   syncUploadRun();
   renderAll();
@@ -1013,7 +1097,8 @@ async function planSelection(fileList) {
       });
       items.push(...body.items.map((item, index) => ({
         ...item, id: ++uploadSeq, file: chunk[index], touched: false, progress: 0, loaded: 0, uploading: false, done: false,
-        cancelled: false, cancelRequested: false, error: '', serverError: '', serverFailed: false, processing: false,
+        cancelled: false, cancelRequested: false, stopping: false, stopped: false, stopError: '', startError: '', starting: false,
+        error: '', serverError: '', serverFailed: false, processing: false,
         startedAt: 0, endedAt: 0, documentId: '', quarter: state.quarter, house: state.house,
         choice: presetSection
           ? { section: presetSection, version: presetBase + presetCount++ }
@@ -1072,6 +1157,205 @@ function uploadFile(item, onProgress) {
     xhr.addEventListener('abort', () => reject(new Error('загрузка отменена')));
     xhr.send(form);
   });
+}
+
+const stopParsingDocument = (documentId) => api(`/api/uploads/documents/${encodeURIComponent(documentId)}/stop`, { method: 'POST' });
+const startParsingDocument = (documentId) => api(`/api/uploads/documents/${encodeURIComponent(documentId)}/start`, { method: 'POST' });
+
+function refreshUploadItemViews(item) {
+  updateRow(item);
+  renderSections();
+  syncUploadTimer();
+}
+
+function findTreeFileRow(documentId) {
+  const id = String(documentId ?? '');
+  if (!id) return null;
+  for (const quarter of tree.quarters) {
+    for (const house of quarter.houses) {
+      for (const section of house.sections) {
+        const file = section.files.find((entry) => String(entry.documentId ?? '') === id);
+        if (file) return { quarter: quarter.name, house: house.name, section: section.code, file };
+      }
+    }
+  }
+  return null;
+}
+
+// После «Запустить» у остановленного документа появляется своя строка загрузки с волной и временем.
+function trackRestartedFile(documentId) {
+  const found = findTreeFileRow(documentId);
+  if (!found) return;
+  if (currentUploadItems().some((item) => String(item.documentId) === String(documentId))) return;
+  if (!uploadRun || uploadRun.quarter !== state.quarter || uploadRun.house !== state.house) {
+    if (uploadRun?.timer) clearInterval(uploadRun.timer);
+    uploadRun = { quarter: state.quarter, house: state.house, items: [], timer: null };
+  }
+  uploadRun.items.push({
+    id: ++uploadSeq, name: found.file.file, size: found.file.size, progress: 100, loaded: found.file.size ?? 0,
+    uploading: false, done: true, cancelled: false, cancelRequested: false, stopping: false, stopped: false,
+    stopError: '', startError: '', starting: false, error: '', serverError: '', serverFailed: false, processing: true,
+    startedAt: Date.now(), endedAt: 0, documentId: String(found.file.documentId),
+    quarter: state.quarter, house: state.house,
+    choice: { section: found.section, version: found.file.version },
+  });
+  openSections.add(found.section);
+  syncUploadTimer();
+  renderSections();
+}
+
+// «Запустить» рядом со «Стоп»: перезапускает разбор остановленного/упавшего документа,
+// а если загрузка не дошла до сервера — повторяет отправку этого файла.
+async function startUploadItem(item) {
+  if (!item || item.starting) return;
+  const state = uploadDisplayState(item);
+  if (state !== 'stopped' && state !== 'error' && state !== 'cancelled') return;
+  const documentId = item.done ? (item.documentId || uploadTreeFile(item)?.documentId || '') : '';
+  if (documentId) {
+    item.starting = true;
+    item.stopError = '';
+    item.startError = '';
+    refreshUploadItemViews(item);
+    try {
+      const body = await startParsingDocument(documentId);
+      item.starting = false;
+      if (body?.started || body?.status === 'processing') {
+        item.stopped = false;
+        item.serverFailed = false;
+        item.serverError = '';
+        item.error = '';
+        item.cancelled = false;
+        item.done = true;
+        item.processing = true;
+        item.uploading = false;
+        item.progress = 100;
+        item.loaded = item.size || 0;
+        item.startedAt = Date.now();
+        item.endedAt = 0;
+        openSections.add(item.choice.section);
+      } else if (body?.status === 'ready') {
+        item.stopped = false;
+        item.serverFailed = false;
+        item.error = '';
+        item.endedAt = item.endedAt || Date.now();
+      }
+      refreshUploadItemViews(item);
+      refresh().catch(() => {});
+    } catch (error) {
+      item.starting = false;
+      item.startError = error.message || String(error);
+      refreshUploadItemViews(item);
+    }
+    return;
+  }
+  if (busy) return;
+  await startUploadQueue([item]);
+}
+
+// «Стоп» в индивидуальной строке: обрывает отправку файла или останавливает
+// серверный разбор только этого документа — остальные загрузки продолжаются.
+async function stopUploadItem(item) {
+  if (!item || item.stopping) return;
+  const state = uploadDisplayState(item);
+  if (state === 'uploading') {
+    item.cancelRequested = true;
+    item.xhr?.abort();
+    return;
+  }
+  if (state !== 'processing') return;
+  const documentId = item.documentId || uploadTreeFile(item)?.documentId || '';
+  if (!documentId) {
+    item.stopError = 'документ ещё не зарегистрирован на сервере';
+    refreshUploadItemViews(item);
+    return;
+  }
+  item.stopping = true;
+  item.stopError = '';
+  refreshUploadItemViews(item);
+  try {
+    const body = await stopParsingDocument(documentId);
+    item.stopping = Boolean(body?.stopping);
+    if (body?.status === 'cancelled') {
+      item.stopped = true;
+      item.processing = false;
+      item.stopping = false;
+      if (!item.endedAt) item.endedAt = Date.now();
+    }
+    refreshUploadItemViews(item);
+    refresh().catch(() => {});
+  } catch (error) {
+    item.stopping = false;
+    item.stopError = error.message || String(error);
+    refreshUploadItemViews(item);
+  }
+}
+
+async function startRequirementDocument(documentId, version) {
+  const key = tzStopKey(String(documentId || ''), String(version || ''));
+  if (!documentId || !version || startingDocs.has(key)) return;
+  startingDocs.add(key);
+  renderRequirements();
+  try {
+    const body = await api(`/api/uploads/tz/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}/start`, { method: 'POST' });
+    await refresh().catch(() => {});
+    if (!body?.started && body?.status !== 'processing') renderRequirements();
+  } catch (error) {
+    announce(`Не удалось запустить парсинг: ${error.message || error}`);
+  } finally {
+    startingDocs.delete(key);
+    renderRequirements();
+  }
+}
+
+async function stopRequirementDocument(documentId, version) {
+  const key = tzStopKey(String(documentId || ''), String(version || ''));
+  if (!documentId || !version || stoppingDocs.has(key)) return;
+  stoppingDocs.add(key);
+  renderRequirements();
+  try {
+    const body = await api(`/api/uploads/tz/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}/stop`, { method: 'POST' });
+    if (!body?.stopping) stoppingDocs.delete(key);
+    await refresh().catch(() => {});
+    if (body?.stopping) renderRequirements();
+  } catch (error) {
+    stoppingDocs.delete(key);
+    renderRequirements();
+    announce(`Не удалось остановить парсинг: ${error.message || error}`);
+  }
+}
+
+async function stopDocumentById(documentId) {
+  const id = String(documentId || '');
+  if (!id || stoppingDocs.has(id)) return;
+  stoppingDocs.add(id);
+  renderSections();
+  try {
+    const body = await stopParsingDocument(id);
+    if (!body?.stopping) stoppingDocs.delete(id);
+    await refresh().catch(() => {});
+    if (body?.stopping) renderSections();
+  } catch (error) {
+    stoppingDocs.delete(id);
+    renderSections();
+    announce(`Не удалось остановить парсинг: ${error.message || error}`);
+  }
+}
+
+async function startDocumentById(documentId) {
+  const id = String(documentId || '');
+  if (!id || startingDocs.has(id)) return;
+  startingDocs.add(id);
+  renderSections();
+  try {
+    const body = await startParsingDocument(id);
+    await refresh().catch(() => {});
+    if (body?.started || body?.status === 'processing') trackRestartedFile(id);
+  } catch (error) {
+    announce(`Не удалось запустить парсинг: ${error.message || error}`);
+  } finally {
+    startingDocs.delete(id);
+    renderSections();
+  }
 }
 
 // «Отменить загрузку»: прерывает активные запросы и не отправляет оставшуюся очередь;
@@ -1152,6 +1436,19 @@ dropzone.addEventListener('drop', async (event) => {
 
 // Мусорка в строке: отменяет загрузку файла на лету или убирает его из очереди до отправки.
 $('plan-rows').addEventListener('click', (event) => {
+  const stopBtn = event.target.closest('.upload-stop');
+  if (stopBtn) {
+    const item = (uploadRun?.items ?? []).find((entry) => String(entry.id) === stopBtn.dataset.stopUploadId);
+    if (item) stopUploadItem(item);
+    return;
+  }
+  const startBtn = event.target.closest('.upload-start');
+  if (startBtn) {
+    const item = (uploadRun?.items ?? []).find((entry) => String(entry.id) === startBtn.dataset.startUploadId)
+      ?? plan.find((entry) => String(entry.id) === startBtn.dataset.startUploadId);
+    if (item) startUploadItem(item);
+    return;
+  }
   const button = event.target.closest('.trash-btn');
   if (!button) return;
   const row = button.closest('tr');
@@ -1207,8 +1504,8 @@ $('plan-rows').addEventListener('change', (event) => {
   syncStartButton();
 });
 
-$('upload-start').addEventListener('click', async () => {
-  const queue = readyItems();
+// Движок загрузки очереди: используется кнопкой «Загрузить N файлов» и повтором отдельного файла.
+async function startUploadQueue(queue) {
   if (!queue.length || busy) return;
   cancelAllRequested = false;
   for (const item of queue) {
@@ -1218,6 +1515,13 @@ $('upload-start').addEventListener('click', async () => {
     item.processing = false;
     item.cancelled = false;
     item.cancelRequested = false;
+    item.stopping = false;
+    item.stopped = false;
+    item.stopError = '';
+    item.startError = '';
+    item.starting = false;
+    item.done = false;
+    item.uploading = false;
     item.progress = 0;
     item.loaded = 0;
     item.startedAt = 0;
@@ -1304,6 +1608,12 @@ $('upload-start').addEventListener('click', async () => {
     if (uploadDialog.open) uploadDialog.close();
     announce(`Загружено файлов: ${done.length} — ${done.map((item) => `${item.choice.section} ${versionLabel(item.choice.version)}`).join(', ')}`);
   }
+}
+
+$('upload-start').addEventListener('click', async () => {
+  const queue = readyItems();
+  if (!queue.length || busy) return;
+  await startUploadQueue(queue);
 });
 
 // ─── Выпадающие меню «Новый» и «Удалить» ─────────────────────────────────────
@@ -1712,6 +2022,16 @@ $('requirement-start').addEventListener('click', async () => {
 });
 
 $('requirements').addEventListener('click', (event) => {
+  const stopBtn = event.target.closest('.document-stop');
+  if (stopBtn?.dataset.stopTzDocumentId) {
+    stopRequirementDocument(stopBtn.dataset.stopTzDocumentId, stopBtn.dataset.stopTzVersion);
+    return;
+  }
+  const startBtn = event.target.closest('.document-start');
+  if (startBtn?.dataset.startTzDocumentId) {
+    startRequirementDocument(startBtn.dataset.startTzDocumentId, startBtn.dataset.startTzVersion);
+    return;
+  }
   const deleteBtn = event.target.closest('.requirement-version-delete');
   if (deleteBtn) {
     const documentId = deleteBtn.dataset.documentId;
@@ -1765,6 +2085,28 @@ $('house-select').addEventListener('change', (event) => {
   renderAll();
 });
 $('sections').addEventListener('click', (event) => {
+  const documentStop = event.target.closest('.document-stop');
+  if (documentStop) {
+    stopDocumentById(documentStop.dataset.stopDocumentId);
+    return;
+  }
+  const documentStart = event.target.closest('.document-start');
+  if (documentStart) {
+    startDocumentById(documentStart.dataset.startDocumentId);
+    return;
+  }
+  const uploadStop = event.target.closest('.upload-stop');
+  if (uploadStop) {
+    const item = (uploadRun?.items ?? []).find((entry) => String(entry.id) === uploadStop.dataset.stopUploadId);
+    if (item) stopUploadItem(item);
+    return;
+  }
+  const uploadStart = event.target.closest('.upload-start');
+  if (uploadStart) {
+    const item = (uploadRun?.items ?? []).find((entry) => String(entry.id) === uploadStart.dataset.startUploadId);
+    if (item) startUploadItem(item);
+    return;
+  }
   const deleteBtn = event.target.closest('.version-delete');
   if (deleteBtn) {
     const documentId = deleteBtn.dataset.documentId;

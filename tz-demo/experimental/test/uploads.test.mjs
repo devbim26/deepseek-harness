@@ -86,7 +86,7 @@ function xhrClass(requests) {
     open(method, url) { this.method = method; this.url = url; }
     addEventListener(type, listener) { this.listeners[type] = listener; }
     send(form) { this.form = form; this.sent = true; }
-    abort() { this.aborted = true; }
+    abort() { this.aborted = true; this.listeners.abort?.(); }
     respond(status, payload) {
       this.status = status;
       this.responseText = JSON.stringify(payload);
@@ -476,6 +476,447 @@ test('у каждого файла своя строка загрузки с в�
   assert.equal(errorRow.querySelector('.upload-line-status').textContent, 'Ошибка');
   assert.match(errorRow.querySelector('.upload-line-reason').textContent, /сервер отклонил файл/);
   assert.match(document.getElementById('upload-error').textContent, /Не загружено файлов: 1/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('стоп в строке загрузки отменяет только один файл, остальные продолжают загружаться', async (t) => {
+  const requests = [];
+  let uploaded = false;
+  const treeState = structuredClone(TREE);
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/plan' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        return responseOf(200, {
+          items: body.files.map((file, index) => ({
+            ...file,
+            section: 'АР',
+            known: ['АР'],
+            candidates: ['АР'],
+            houseMark: '',
+            date: '21.12.2026',
+            sheets: null,
+            target: { section: 'АР', version: index + 2 },
+          })),
+        });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && uploaded) return responseOf(200, { tree: treeState });
+      return null;
+    },
+  });
+  const { window } = dom;
+  window.XMLHttpRequest = xhrClass(requests);
+  await settle();
+  const document = window.document;
+  click(window, document.getElementById('sections-upload'));
+  const input = document.getElementById('upload-file');
+  const files = [
+    new window.File(['%PDF-1.4 one'], '19.24-03-АР_One.pdf', { type: 'application/pdf' }),
+    new window.File(['%PDF-1.4 two'], '19.24-03-АР_Two.pdf', { type: 'application/pdf' }),
+  ];
+  Object.defineProperty(input, 'files', { configurable: true, value: files });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(40);
+  click(window, document.getElementById('upload-start'));
+  await settle(30);
+  assert.equal(requests.length, 2);
+  const firstStop = document.querySelector('#plan-rows tr[data-index="0"] .upload-stop');
+  assert.ok(firstStop, 'в строке активной загрузки есть кнопка «Стоп»');
+  assert.equal(firstStop.textContent, 'Стоп');
+  click(window, firstStop);
+  await settle(30);
+  assert.equal(requests[0].aborted, true, 'остановлен только первый запрос');
+  assert.ok(!requests[1].aborted, 'второй файл продолжает загружаться');
+  const firstLine = document.querySelector('#plan-rows tr[data-index="0"] .upload-line');
+  const secondLine = document.querySelector('#plan-rows tr[data-index="1"] .upload-line');
+  assert.match(firstLine.className, /is-cancelled/);
+  assert.equal(firstLine.querySelector('.upload-line-status').textContent, 'Загрузка отменена');
+  assert.match(secondLine.className, /is-active/);
+
+  treeState.quarters[0].houses[0].sections[0].files.push({
+    label: 'изм. 3', version: 3, file: '19.24-03-АР_Two.pdf', path: 'drawing5/doc_two/v1',
+    size: files[1].size, date: '21.12.2026', uploadedAt: '21.12.2026 12:00', sheets: 3,
+    href: null, seeded: false, documentId: 'doc_two', status: 'ready', error: null,
+  });
+  uploaded = true;
+  requests[1].respond(201, { record: { documentId: 'doc_two', file: '19.24-03-АР_Two.pdf', version: 3, status: 'ready' } });
+  await settle(100);
+  const secondDone = document.querySelector('#plan-rows tr[data-index="1"] .upload-line');
+  assert.match(secondDone.className, /is-done/);
+  assert.equal(secondDone.querySelector('.upload-line-status').textContent, 'Загружено');
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('стоп в строке загрузки останавливает парсинг документа и показывает «Остановлено»', async (t) => {
+  const requests = [];
+  const stopCalls = [];
+  let uploaded = false;
+  const treeState = structuredClone(TREE);
+  let docRecord = null;
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/plan' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        return responseOf(200, {
+          items: body.files.map((file) => ({
+            ...file,
+            section: 'АР',
+            known: ['АР'],
+            candidates: ['АР'],
+            houseMark: '',
+            date: '21.12.2026',
+            sheets: null,
+            target: { section: 'АР', version: 2 },
+          })),
+        });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && uploaded) return responseOf(200, { tree: treeState });
+      if (url.pathname === '/api/uploads/documents/doc_stop/stop' && method === 'POST') {
+        stopCalls.push(url.pathname);
+        if (docRecord) docRecord.status = 'cancelled';
+        return responseOf(200, { document_id: 'doc_stop', status: 'processing', cancelled: true, stopping: true });
+      }
+      return null;
+    },
+  });
+  const { window } = dom;
+  window.XMLHttpRequest = xhrClass(requests);
+  await settle();
+  const document = window.document;
+  click(window, document.getElementById('sections-upload'));
+  const input = document.getElementById('upload-file');
+  const file = new window.File(['%PDF-1.4 parse'], '19.24-03-АР_Stop.pdf', { type: 'application/pdf' });
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(40);
+  click(window, document.getElementById('upload-start'));
+  await settle(30);
+  docRecord = {
+    label: 'изм. 2', version: 2, file: '19.24-03-АР_Stop.pdf', path: 'drawing5/doc_stop/v2',
+    size: file.size, date: '21.12.2026', uploadedAt: '21.12.2026 12:00', sheets: null,
+    href: null, seeded: false, documentId: 'doc_stop', status: 'processing', error: null,
+  };
+  treeState.quarters[0].houses[0].sections[0].files.push(docRecord);
+  uploaded = true;
+  requests[0].respond(201, { record: { documentId: 'doc_stop', file: '19.24-03-АР_Stop.pdf', version: 2, status: 'processing' } });
+  await settle(100);
+
+  const row = [...document.querySelectorAll('#sections .version-row')]
+    .find((node) => /19\.24-03-АР_Stop\.pdf/.test(node.textContent));
+  const stopButton = row.querySelector('.upload-stop');
+  assert.ok(stopButton, 'у разбирающегося документа есть кнопка «Стоп»');
+  assert.equal(document.querySelector('#sections .document-stop'), null, 'дублирующей кнопки в действиях строки нет');
+  click(window, stopButton);
+  await settle(100);
+  assert.deepEqual(stopCalls, ['/api/uploads/documents/doc_stop/stop']);
+  const stoppedLine = [...document.querySelectorAll('#sections .version-row .upload-line')]
+    .find((node) => node.classList.contains('is-cancelled'));
+  assert.ok(stoppedLine, 'строка загрузки перешла в остановленное состояние');
+  assert.equal(stoppedLine.querySelector('.upload-line-status').textContent, 'Остановлено');
+  assert.equal(stoppedLine.querySelector('.upload-stop'), null, 'после остановки кнопка исчезает');
+  assert.equal(stoppedLine.closest('.version-row').querySelector('.tag'), null, 'у остановленного документа нет метки «разбирается»');
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('стоп в строке документа после перезагрузки останавливает парсинг по documentId', async (t) => {
+  const tree = structuredClone(TREE);
+  const processing = {
+    ...tree.quarters[0].houses[0].sections[0].files[0],
+    label: 'изм. 2', version: 2, file: '19.24-03-АР_New.pdf', documentId: 'doc_proc',
+    status: 'processing', sheets: null,
+  };
+  tree.quarters[0].houses[0].sections[0].files.push(processing);
+  const calls = [];
+  let cancelled = false;
+  const dom = openPage(t, {
+    tree,
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/documents/doc_proc/stop' && method === 'POST') {
+        calls.push(url.pathname);
+        cancelled = true;
+        processing.status = 'cancelled';
+        return responseOf(200, { document_id: 'doc_proc', status: 'cancelled', cancelled: true, stopping: false });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && cancelled) {
+        return responseOf(200, { tree });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  click(window, document.querySelector('#sections .section-toggle'));
+  const row = document.querySelector('[data-stop-document-id="doc_proc"]').closest('.version-row');
+  assert.match(row.textContent, /разбирается/);
+  const stop = row.querySelector('.document-stop');
+  assert.ok(stop, 'у processing-документа без активной загрузки есть кнопка «Стоп»');
+  click(window, stop);
+  await settle(100);
+  assert.deepEqual(calls, ['/api/uploads/documents/doc_proc/stop']);
+  const updated = [...document.querySelectorAll('#sections .version-row')]
+    .find((node) => /19\.24-03-АР_New\.pdf/.test(node.textContent));
+  assert.match(updated.textContent, /остановлено/);
+  assert.equal(updated.querySelector('.document-stop'), null);
+  assert.equal(updated.closest('.section-body').hidden, false, 'раскрытый раздел остаётся раскрытым после остановки');
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('кнопка «Запустить» рядом со «Стоп» перезапускает разбор остановленного документа', async (t) => {
+  const requests = [];
+  const stopCalls = [];
+  const startCalls = [];
+  let uploaded = false;
+  const treeState = structuredClone(TREE);
+  let docRecord = null;
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/plan' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        return responseOf(200, {
+          items: body.files.map((file) => ({
+            ...file, section: 'АР', known: ['АР'], candidates: ['АР'], houseMark: '',
+            date: '21.12.2026', sheets: null, target: { section: 'АР', version: 2 },
+          })),
+        });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && uploaded) return responseOf(200, { tree: treeState });
+      if (url.pathname === '/api/uploads/documents/doc_restart/stop' && method === 'POST') {
+        stopCalls.push(url.pathname);
+        if (docRecord) docRecord.status = 'cancelled';
+        return responseOf(200, { document_id: 'doc_restart', status: 'cancelled', cancelled: true, stopping: false });
+      }
+      if (url.pathname === '/api/uploads/documents/doc_restart/start' && method === 'POST') {
+        startCalls.push(url.pathname);
+        if (docRecord) docRecord.status = 'processing';
+        return responseOf(200, { document_id: 'doc_restart', status: 'processing', started: true });
+      }
+      return null;
+    },
+  });
+  const { window } = dom;
+  window.XMLHttpRequest = xhrClass(requests);
+  await settle();
+  const document = window.document;
+  click(window, document.getElementById('sections-upload'));
+  const input = document.getElementById('upload-file');
+  const file = new window.File(['%PDF-1.4 restart'], '19.24-03-АР_Restart.pdf', { type: 'application/pdf' });
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(40);
+  click(window, document.getElementById('upload-start'));
+  await settle(30);
+  docRecord = {
+    label: 'изм. 2', version: 2, file: '19.24-03-АР_Restart.pdf', path: 'drawing5/doc_restart/v2',
+    size: file.size, date: '21.12.2026', uploadedAt: '21.12.2026 12:00', sheets: null,
+    href: null, seeded: false, documentId: 'doc_restart', status: 'processing', error: null,
+  };
+  treeState.quarters[0].houses[0].sections[0].files.push(docRecord);
+  uploaded = true;
+  requests[0].respond(201, { record: { documentId: 'doc_restart', file: '19.24-03-АР_Restart.pdf', version: 2, status: 'processing' } });
+  await settle(100);
+
+  const row = () => [...document.querySelectorAll('#sections .version-row')]
+    .find((node) => /19\.24-03-АР_Restart\.pdf/.test(node.textContent));
+  click(window, row().querySelector('.upload-stop'));
+  await settle(100);
+  assert.deepEqual(stopCalls, ['/api/uploads/documents/doc_restart/stop']);
+  const startButton = row().querySelector('.upload-start');
+  assert.ok(startButton, 'после остановки появляется кнопка «Запустить»');
+  assert.equal(startButton.textContent, 'Запустить');
+  assert.equal(row().querySelector('.upload-stop'), null);
+
+  click(window, startButton);
+  await settle(120);
+  assert.deepEqual(startCalls, ['/api/uploads/documents/doc_restart/start']);
+  const activeLine = row().querySelector('.upload-line');
+  assert.match(activeLine.className, /is-active/);
+  assert.match(activeLine.textContent, /Загрузка · разбирается/);
+  assert.ok(row().querySelector('.upload-stop'), 'после запуска снова доступна кнопка «Стоп»');
+  assert.equal(row().querySelector('.upload-start'), null);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('кнопка «Запустить» в строке остановленного документа запускает разбор после перезагрузки', async (t) => {
+  const tree = structuredClone(TREE);
+  const cancelled = {
+    ...tree.quarters[0].houses[0].sections[0].files[0],
+    label: 'изм. 2', version: 2, file: '19.24-03-АР_Stopped.pdf', documentId: 'doc_stopped',
+    status: 'cancelled', sheets: null, error: null,
+  };
+  tree.quarters[0].houses[0].sections[0].files.push(cancelled);
+  const calls = [];
+  const dom = openPage(t, {
+    tree,
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/documents/doc_stopped/start' && method === 'POST') {
+        calls.push(url.pathname);
+        cancelled.status = 'processing';
+        return responseOf(200, { document_id: 'doc_stopped', status: 'processing', started: true });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && calls.length) {
+        return responseOf(200, { tree });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  click(window, document.querySelector('#sections .section-toggle'));
+  const row = () => [...document.querySelectorAll('#sections .version-row')]
+    .find((node) => /19\.24-03-АР_Stopped\.pdf/.test(node.textContent));
+  assert.match(row().textContent, /остановлено/);
+  const start = row().querySelector('.document-start');
+  assert.ok(start, 'у остановленного документа есть кнопка «Запустить»');
+  click(window, start);
+  await settle(120);
+  assert.deepEqual(calls, ['/api/uploads/documents/doc_stopped/start']);
+  assert.ok(row().querySelector('.upload-line.is-active'), 'запущенный разбор показывает волну и время');
+  assert.ok(row().querySelector('.upload-stop'), 'рядом снова доступна кнопка «Стоп»');
+  assert.equal(row().querySelector('.document-start'), null);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('кнопка «Запустить» возобновляет отменённую загрузку отдельного файла', async (t) => {
+  const requests = [];
+  let uploaded = false;
+  const treeState = structuredClone(TREE);
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/plan' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        return responseOf(200, {
+          items: body.files.map((file) => ({
+            ...file, section: 'АР', known: ['АР'], candidates: ['АР'], houseMark: '',
+            date: '21.12.2026', sheets: null, target: { section: 'АР', version: 2 },
+          })),
+        });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && uploaded) return responseOf(200, { tree: treeState });
+      return null;
+    },
+  });
+  const { window } = dom;
+  window.XMLHttpRequest = xhrClass(requests);
+  await settle();
+  const document = window.document;
+  click(window, document.getElementById('sections-upload'));
+  const input = document.getElementById('upload-file');
+  const file = new window.File(['%PDF-1.4 retry'], '19.24-03-АР_Retry.pdf', { type: 'application/pdf' });
+  Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(40);
+  click(window, document.getElementById('upload-start'));
+  await settle(30);
+  assert.equal(requests.length, 1);
+  click(window, document.querySelector('#plan-rows tr[data-index="0"] .upload-stop'));
+  await settle(30);
+  assert.equal(requests[0].aborted, true);
+  const retry = document.querySelector('#plan-rows tr[data-index="0"] .upload-start');
+  assert.ok(retry, 'у отменённой загрузки есть кнопка «Запустить»');
+  click(window, retry);
+  await settle(40);
+  assert.equal(requests.length, 2, 'повторная отправка создаёт новый запрос');
+  assert.match(document.querySelector('#plan-rows tr[data-index="0"] .upload-line').className, /is-active/);
+  treeState.quarters[0].houses[0].sections[0].files.push({
+    label: 'изм. 2', version: 2, file: '19.24-03-АР_Retry.pdf', path: 'drawing5/doc_retry/v1',
+    size: file.size, date: '21.12.2026', uploadedAt: '21.12.2026 12:00', sheets: 1,
+    href: null, seeded: false, documentId: 'doc_retry', status: 'ready', error: null,
+  });
+  uploaded = true;
+  requests[1].respond(201, { record: { documentId: 'doc_retry', file: '19.24-03-АР_Retry.pdf', version: 2, status: 'ready' } });
+  await settle(100);
+  const line = document.querySelector('#plan-rows tr[data-index="0"] .upload-line');
+  assert.match(line.className, /is-done/);
+  assert.equal(line.querySelector('.upload-line-status').textContent, 'Загружено');
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('кнопка «Запустить» перезапускает разбор остановленной версии требования', async (t) => {
+  const tree = structuredClone(TREE);
+  const version = tree.tz.versions[0];
+  version.status = 'cancelled';
+  version.documentId = 'tz_restart';
+  const calls = [];
+  const dom = openPage(t, {
+    tree,
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/tz/documents/tz_restart/versions/v1/start' && method === 'POST') {
+        calls.push(url.pathname);
+        version.status = 'processing';
+        return responseOf(200, { document_id: 'tz_restart', version: 'v1', status: 'processing', started: true });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && calls.length) {
+        const current = structuredClone(tree);
+        current.tz.versions[0].status = 'processing';
+        return responseOf(200, { tree: current });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const requirement = document.querySelector('.requirement');
+  click(window, requirement.querySelector('.section-toggle'));
+  const row = requirement.querySelector('.section-body .version-row');
+  assert.match(row.textContent, /остановлено/);
+  const start = row.querySelector('.document-start');
+  assert.ok(start, 'у остановленной версии требования есть кнопка «Запустить»');
+  assert.equal(start.dataset.startTzDocumentId, 'tz_restart');
+  assert.equal(start.dataset.startTzVersion, 'v1');
+  click(window, start);
+  await settle(100);
+  assert.deepEqual(calls, ['/api/uploads/tz/documents/tz_restart/versions/v1/start']);
+  const updatedRow = document.querySelector('.requirement .section-body .version-row');
+  assert.match(updatedRow.textContent, /разбирается/);
+  assert.ok(updatedRow.querySelector('.document-stop'), 'после запуска снова доступна кнопка «Стоп»');
+  assert.equal(updatedRow.querySelector('.document-start'), null);
+  assert.equal(window.__demoErrors, undefined);
+});
+
+test('стоп в строке версии требования останавливает её парсинг', async (t) => {
+  const tree = structuredClone(TREE);
+  const version = tree.tz.versions[0];
+  version.status = 'processing';
+  version.documentId = 'tz_proc';
+  const calls = [];
+  let cancelled = false;
+  const dom = openPage(t, {
+    tree,
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/tz/documents/tz_proc/versions/v1/stop' && method === 'POST') {
+        calls.push(url.pathname);
+        cancelled = true;
+        version.status = 'cancelled';
+        return responseOf(200, { document_id: 'tz_proc', version: 'v1', status: 'processing', cancelled: true, stopping: true });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && cancelled) {
+        const current = structuredClone(tree);
+        current.tz.versions[0].status = 'cancelled';
+        return responseOf(200, { tree: current });
+      }
+      return null;
+    },
+  });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const requirement = document.querySelector('.requirement');
+  click(window, requirement.querySelector('.section-toggle'));
+  const row = requirement.querySelector('.section-body .version-row');
+  assert.match(row.textContent, /разбирается/);
+  const stop = row.querySelector('.document-stop');
+  assert.ok(stop, 'у разбирающейся версии требования есть кнопка «Стоп»');
+  assert.equal(stop.dataset.stopTzDocumentId, 'tz_proc');
+  assert.equal(stop.dataset.stopTzVersion, 'v1');
+  click(window, stop);
+  await settle(100);
+  assert.deepEqual(calls, ['/api/uploads/tz/documents/tz_proc/versions/v1/stop']);
+  const stoppedRow = document.querySelector('.requirement .section-body .version-row');
+  assert.match(stoppedRow.textContent, /остановлено/);
+  assert.equal(stoppedRow.querySelector('.document-stop'), null);
   assert.equal(window.__demoErrors, undefined);
 });
 
