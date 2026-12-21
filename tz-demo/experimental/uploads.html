@@ -130,19 +130,6 @@ dialog h3 { font-size: 18px; }
 .dropzone-link:disabled { color: var(--ink-3); cursor: not-allowed; }
 .dropzone-hint { display: block; margin-top: var(--s2); font-size: 13px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.upload-summary { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
-.upload-summary-text { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.upload-summary .progress-bar { flex: 1; min-width: 120px; }
-.upload-live { margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-tint); box-shadow: var(--shadow); }
-.upload-live.is-done { border-color: var(--ok); background: #eaf7ee; }
-.upload-live.is-error { border-color: var(--warn); background: var(--warn-tint); }
-.upload-live-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-.upload-live-text { flex: 1; min-width: 160px; color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
-.upload-live-time { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.upload-live .progress-bar { display: block; margin-top: var(--s2); height: 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .7); }
-.upload-live .progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent-strong); transition: width .15s linear; }
-.upload-live.is-done .progress-fill { background: var(--ok); }
-.upload-live.is-error .progress-fill { background: var(--warn); }
 .table-scroll { margin-top: var(--s4); overflow-x: auto; }
 .plan-table { width: 100%; min-width: 780px; border-collapse: collapse; font-size: 13px; }
 .plan-table th { padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap; }
@@ -165,10 +152,29 @@ dialog h3 { font-size: 18px; }
 .note-muted { color: var(--ink-3); }
 .note-warn { display: block; color: var(--warn); }
 .note-error { display: block; color: var(--fail); }
-.row-progress { display: flex; align-items: center; gap: var(--s2); }
-.row-progress-bar { flex: 1; min-width: 96px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
-.row-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .1s linear; }
-.row-progress-text { min-width: 38px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* Индивидуальная строка загрузки файла: волна хода, время работы и итоговый статус. */
+.upload-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px var(--s2); margin-top: var(--s1); min-width: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.upload-line-wave { flex: 1 1 96px; min-width: 96px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.upload-line-fill { position: relative; display: block; height: 100%; min-width: 12px; overflow: hidden; border-radius: inherit; background: linear-gradient(90deg, var(--accent-strong), var(--accent)); transition: width .15s linear; }
+.upload-line-fill::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(ellipse 10px 16px at 10px 50%, rgba(255, 255, 255, .55) 0 55%, transparent 60%); background-size: 20px 100%; animation: upload-wave 1s linear infinite; }
+.upload-line.is-done .upload-line-fill { background: var(--ok); }
+.upload-line.is-done .upload-line-fill::after,
+.upload-line.is-error .upload-line-fill::after,
+.upload-line.is-cancelled .upload-line-fill::after { animation: none; background: none; }
+.upload-line.is-error .upload-line-fill { background: var(--fail); }
+.upload-line.is-cancelled .upload-line-fill { background: var(--line-strong); }
+.upload-line.is-queued .upload-line-fill { width: 0; min-width: 0; }
+.upload-line-status { white-space: nowrap; }
+.upload-line-status.is-done { color: var(--ok); }
+.upload-line-status.is-error { color: var(--fail); }
+.upload-line-status.is-active { color: var(--accent-strong); }
+.upload-line-status.is-cancelled, .upload-line-status.is-queued { color: var(--ink-3); }
+.upload-line-time { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.upload-line-reason { flex-basis: 100%; color: var(--fail); font-size: 12px; overflow-wrap: anywhere; }
+@keyframes upload-wave { from { background-position-x: 0; } to { background-position-x: 20px; } }
+@media (prefers-reduced-motion: reduce) {
+  .upload-line-fill::after { animation: none; }
+}
 .dialog-error { margin-top: var(--s3); color: var(--fail); font-size: 13px; }
 .dialog-field { margin-top: var(--s4); }
 .dialog-field input { width: 100%; }
@@ -291,15 +297,6 @@ dialog h3 { font-size: 18px; }
   <p class="eyebrow">Документы проекта</p>
   <h1>Загрузка документов</h1>
   <p class="lead">Выберите квартал и дом: документация хранится в «Чертежах NW» (drawing5) — её видят сайт NW, Telegram-бот и строка «Материалы» проверки Harness. Раздел и изменение определяются из имени файла.</p>
-  <div class="upload-live" id="upload-live" role="status" aria-live="polite" hidden>
-    <div class="upload-live-head">
-      <span class="upload-live-text" id="upload-live-text"></span>
-      <span class="upload-live-time" id="upload-live-elapsed">Время: 00:00</span>
-      <button type="button" class="btn btn-sm" id="upload-live-show" hidden>Окно загрузки</button>
-    </div>
-    <div class="progress-bar"><div class="progress-fill" id="upload-live-fill"></div></div>
-  </div>
-
   <section class="panel card" aria-labelledby="object-title">
     <div class="card-head">
       <div>
@@ -378,10 +375,6 @@ dialog h3 { font-size: 18px; }
       <button type="button" class="dropzone-link" id="pick-folder">выберите папку</button>
     </span>
     <span class="dropzone-hint">Раздел и версия определяются из имени файла: «21.08_2025-7.3-АР изм.5.pdf»; 0 — версия по умолчанию</span>
-  </div>
-  <div class="upload-summary" id="upload-summary" hidden>
-    <span class="upload-summary-text" id="upload-summary-text"></span>
-    <span class="progress-bar"><span class="progress-fill" id="upload-summary-fill"></span></span>
   </div>
   <div class="table-scroll" id="plan-scroll" hidden>
     <table class="plan-table">
@@ -571,6 +564,112 @@ function versionTag(file) {
   return file.seeded ? '' : ' <span class="tag">загружен</span>';
 }
 
+// ─── Индивидуальные строки загрузки ───────────────────────────────────────────
+const uploadElapsedMs = (item) => {
+  if (!item.startedAt) return 0;
+  return Math.max(0, (item.endedAt || Date.now()) - item.startedAt);
+};
+
+function uploadDisplayState(item) {
+  if (item.error || item.serverFailed) return 'error';
+  if (item.cancelled) return 'cancelled';
+  if (item.uploading) return 'uploading';
+  if (!item.startedAt) return 'queued';
+  if (!item.endedAt) return 'processing';
+  return 'done';
+}
+
+const uploadTone = (state) => ({
+  uploading: 'is-active',
+  processing: 'is-active',
+  done: 'is-done',
+  error: 'is-error',
+  cancelled: 'is-cancelled',
+  queued: 'is-queued',
+})[state];
+
+const uploadPercent = (item, state) => state === 'uploading'
+  ? item.progress
+  : state === 'queued' ? 0 : 100;
+
+function uploadStatusText(item, state) {
+  if (state === 'uploading') return `Загрузка · ${item.progress}%`;
+  if (state === 'processing') return 'Загрузка · разбирается';
+  if (state === 'done') return 'Загружено';
+  if (state === 'error') return 'Ошибка';
+  if (state === 'cancelled') return 'Загрузка отменена';
+  return 'Ожидает';
+}
+
+function uploadLineHtml(item) {
+  const state = uploadDisplayState(item);
+  const tone = uploadTone(state);
+  const reason = state === 'error' ? (item.error || item.serverError || '') : '';
+  const waveAttrs = state === 'uploading'
+    ? ` role="progressbar" aria-label="Загрузка файла ${esc(item.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${item.progress}"`
+    : ' aria-hidden="true"';
+  return `<span class="upload-line ${tone}" data-upload-id="${item.id}">
+    <span class="upload-line-wave"${waveAttrs}><span class="upload-line-fill" style="width:${uploadPercent(item, state)}%"></span></span>
+    <span class="upload-line-status ${tone}">${esc(uploadStatusText(item, state))}</span>
+    <span class="upload-line-time">Время: ${fmtElapsed(uploadElapsedMs(item))}</span>
+    ${reason ? `<span class="upload-line-reason">${esc(reason)}</span>` : ''}
+  </span>`;
+}
+
+// Обновляет время, волну и подпись в уже показанных строках загрузки без перерисовки списков.
+function updateUploadLineNodes() {
+  if (!uploadRun) return;
+  const items = new Map(uploadRun.items.map((item) => [String(item.id), item]));
+  for (const node of document.querySelectorAll('.upload-line[data-upload-id]')) {
+    const item = items.get(node.dataset.uploadId);
+    if (!item) continue;
+    const state = uploadDisplayState(item);
+    const tone = uploadTone(state);
+    node.className = `upload-line ${tone}`;
+    const status = node.querySelector('.upload-line-status');
+    if (status) {
+      status.className = `upload-line-status ${tone}`;
+      status.textContent = uploadStatusText(item, state);
+    }
+    const time = node.querySelector('.upload-line-time');
+    if (time) time.textContent = `Время: ${fmtElapsed(uploadElapsedMs(item))}`;
+    const fill = node.querySelector('.upload-line-fill');
+    if (fill) fill.style.width = `${uploadPercent(item, state)}%`;
+    const wave = node.querySelector('.upload-line-wave');
+    if (wave?.getAttribute('role') === 'progressbar') wave.setAttribute('aria-valuenow', String(item.progress));
+  }
+}
+
+function uploadTreeFile(item) {
+  const house = tree.quarters.find((quarter) => quarter.name === item.quarter)
+    ?.houses.find((entry) => entry.name === item.house);
+  const files = house?.sections.find((section) => section.code === item.choice.section)?.files ?? [];
+  if (item.documentId) {
+    const byId = files.find((file) => file.documentId && String(file.documentId) === String(item.documentId));
+    if (byId || !item.done) return byId ?? null;
+  }
+  return files.findLast((file) => file.file === item.name && file.version === item.choice.version) ?? null;
+}
+
+const currentUploadItems = () => uploadRun && uploadRun.quarter === state.quarter && uploadRun.house === state.house
+  ? uploadRun.items
+  : [];
+
+function uploadMatchesFile(item, sectionCode, file) {
+  if (item.choice.section !== sectionCode) return false;
+  if (item.documentId && file.documentId) return String(item.documentId) === String(file.documentId);
+  return item.done && !item.error && !item.cancelled && item.name === file.file && item.choice.version === file.version;
+}
+
+const pendingUploadRowHtml = (item) => `<div class="version-row" data-upload-id="${item.id}">
+  <span class="version-label">${esc(versionLabel(item.choice.version))}</span>
+  <span class="version-file" title="${esc(item.name)}">${esc(item.name)}${uploadLineHtml(item)}</span>
+  <span class="version-size">${fmtSize(item.size)}</span>
+  <span class="version-sheets">—</span>
+  <span class="version-date">—</span>
+  <span class="version-actions"></span>
+</div>`;
+
 function renderSections() {
   const house = currentHouse();
   const box = $('sections');
@@ -583,29 +682,42 @@ function renderSections() {
   }
   const total = house.sections.reduce((sum, section) => sum + section.files.length, 0);
   $('sections-sub').textContent = `Дом ${house.name} · ${house.sections.length} ${plural(house.sections.length, 'раздел', 'раздела', 'разделов')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
-  if (!house.sections.length) {
+  const uploads = currentUploadItems().filter((item) => item.startedAt);
+  if (!house.sections.length && !uploads.length) {
     box.innerHTML = `<div class="empty"><p>В доме пока нет документации. Раздел и версия определятся из имени файла.</p>
       <button type="button" class="btn btn-primary" data-action="upload"${live ? '' : ' disabled'}>Загрузить документы</button></div>`;
     return;
   }
-  box.innerHTML = house.sections.map((section) => {
+  const matched = new Set();
+  const trackedByFile = new Map();
+  for (const section of house.sections) {
+    for (const file of section.files.slice().reverse()) {
+      const item = uploads.find((entry) => !matched.has(entry) && uploadMatchesFile(entry, section.code, file));
+      if (item) {
+        matched.add(item);
+        trackedByFile.set(file, item);
+      }
+    }
+  }
+  const pendingBySection = new Map();
+  for (const item of uploads) {
+    if (matched.has(item)) continue;
+    if (!pendingBySection.has(item.choice.section)) pendingBySection.set(item.choice.section, []);
+    pendingBySection.get(item.choice.section).push(item);
+  }
+  const sectionHtml = house.sections.map((section) => {
     const current = section.files.at(-1);
     const expanded = openSections.has(section.code);
-    return `<div class="section" data-code="${esc(section.code)}">
-      <div class="section-row">
-        <button type="button" class="section-toggle" aria-expanded="${expanded}">
-          <span class="section-code">${esc(section.code)}</span>
-          <span class="section-current">${esc(current.label ?? versionLabel(current.version))}</span>
-          <span class="section-meta">${section.files.length} ${plural(section.files.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current.uploadedAt)}${section.common ? ' · раздел не выбран' : ''}</span>
-          ${CHEVRON}
-        </button>
-        <button type="button" class="btn btn-sm section-upload" data-code="${esc(section.code)}"${live ? '' : ' disabled'}>Загрузить версию</button>
-      </div>
-      <div class="section-body"${expanded ? '' : ' hidden'}>
-        ${section.files.slice().reverse().map((file) => `
+    const pending = pendingBySection.get(section.code) ?? [];
+    pendingBySection.delete(section.code);
+    const rows = [
+      ...pending.map(pendingUploadRowHtml),
+      ...section.files.slice().reverse().map((file) => {
+        const tracked = trackedByFile.get(file);
+        return `
           <div class="version-row">
             <span class="version-label">${esc(file.label ?? versionLabel(file.version))}</span>
-            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${versionTag(file)}</span>
+            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${tracked ? uploadLineHtml(tracked) : versionTag(file)}</span>
             <span class="version-size">${fmtSize(file.size)}</span>
             <span class="version-sheets">${file.sheets ? `${file.sheets} л.` : '—'}</span>
             <span class="version-date">${esc(file.uploadedAt)}</span>
@@ -613,10 +725,38 @@ function renderSections() {
               ${file.href ? `<a class="btn btn-sm" href="${esc(file.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
               ${live && file.documentId ? `<button type="button" class="version-delete" data-document-id="${esc(file.documentId)}" data-file="${esc(file.file)}" title="Удалить документ «${esc(file.file)}»" aria-label="Удалить документ «${esc(file.file)}»">✕</button>` : ''}
             </span>
-          </div>`).join('')}
+          </div>`;
+      }),
+    ].join('');
+    return `<div class="section" data-code="${esc(section.code)}">
+      <div class="section-row">
+        <button type="button" class="section-toggle" aria-expanded="${expanded}">
+          <span class="section-code">${esc(section.code)}</span>
+          <span class="section-current">${esc(current?.label ?? versionLabel(current?.version ?? 0))}</span>
+          <span class="section-meta">${section.files.length} ${plural(section.files.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current?.uploadedAt ?? '—')}${section.common ? ' · раздел не выбран' : ''}</span>
+          ${CHEVRON}
+        </button>
+        <button type="button" class="btn btn-sm section-upload" data-code="${esc(section.code)}"${live ? '' : ' disabled'}>Загрузить версию</button>
       </div>
+      <div class="section-body"${expanded ? '' : ' hidden'}>${rows}</div>
     </div>`;
-  }).join('');
+  });
+  for (const [code, items] of pendingBySection) {
+    const latest = items.at(-1);
+    sectionHtml.push(`<div class="section" data-code="${esc(code)}">
+      <div class="section-row">
+        <button type="button" class="section-toggle" aria-expanded="true">
+          <span class="section-code">${esc(code)}</span>
+          <span class="section-current">${esc(versionLabel(latest.choice.version))}</span>
+          <span class="section-meta">${items.length} ${plural(items.length, 'версия', 'версии', 'версий')} · загрузка</span>
+          ${CHEVRON}
+        </button>
+        <button type="button" class="btn btn-sm section-upload" data-code="${esc(code)}"${live ? '' : ' disabled'}>Загрузить версию</button>
+      </div>
+      <div class="section-body">${items.map(pendingUploadRowHtml).join('')}</div>
+    </div>`);
+  }
+  box.innerHTML = sectionHtml.join('');
 }
 
 function renderRequirements() {
@@ -665,16 +805,47 @@ function renderRequirements() {
 const hasProcessing = () => tree.quarters.some((quarter) => quarter.houses.some((house) =>
   house.sections.some((section) => section.files.some((file) => file.status === 'processing'))))
   || requirementDocuments().some((doc) => doc.versions.some((version) => version.status === 'processing'));
+const uploadNeedsRefresh = () => Boolean(uploadRun && uploadRun.items.some((item) =>
+  item.done && !item.cancelled && !item.error && !item.serverFailed && !item.endedAt));
 let processTimer = 0;
+
+// Переносит итог серверного разбора в строку загрузки: пока файл разбирается, волна идёт дальше.
+function syncUploadRun() {
+  if (!uploadRun) return;
+  for (const item of uploadRun.items) {
+    if (!item.done || item.cancelled || item.error) continue;
+    const file = uploadTreeFile(item);
+    if (!file) continue;
+    if (file.documentId) item.documentId = String(file.documentId);
+    if (file.status === 'processing') {
+      item.processing = true;
+      item.serverFailed = false;
+      item.serverError = '';
+      item.endedAt = 0;
+      continue;
+    }
+    item.processing = false;
+    if (file.status === 'failed') {
+      item.serverFailed = true;
+      item.serverError = file.error || 'файл не разобран';
+    } else {
+      item.serverFailed = false;
+      item.serverError = '';
+    }
+    if (!item.endedAt) item.endedAt = Date.now();
+  }
+  syncUploadTimer();
+}
 
 function renderAll() {
   renderObject();
   renderSections();
   renderRequirements();
   clearTimeout(processTimer);
-  if (live && hasProcessing()) {
+  if (live && (hasProcessing() || uploadNeedsRefresh())) {
     processTimer = setTimeout(() => { refresh().catch(() => {}); }, 4000);
   }
+  syncUploadTimer();
 }
 
 async function refresh() {
@@ -683,6 +854,7 @@ async function refresh() {
   tree = body.tree;
   serverError = '';
   applySelection(state.quarter, state.house);
+  syncUploadRun();
   renderAll();
 }
 
@@ -699,6 +871,7 @@ let presetSection = null;
 let busy = false;
 let cancelAllRequested = false;
 let uploadRun = null;
+let uploadSeq = 0;
 
 const validSection = (code) => code === COMMON || (typeof code === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} ._+\-()]{0,63}$/u.test(code));
 const readyItems = () => plan.filter((item) => !item.done && !item.uploading && validSection(item.choice.section));
@@ -722,11 +895,8 @@ function notesOf(item) {
 }
 
 function statusHtml(item) {
-  if (item.error) return `<span class="note-error">${esc(item.error)}</span>`;
-  if (item.done) return '<span class="note-ok">Загружен</span>';
-  if (item.cancelled) return '<span class="note-muted">Загрузка отменена</span>';
-  if (item.uploading) {
-    return `<span class="row-progress"><span class="row-progress-bar"><span class="row-progress-fill" style="width:${item.progress}%"></span></span><span class="row-progress-text">${item.progress}%</span></span>`;
+  if (item.startedAt || item.uploading || item.done || item.error || item.cancelled || item.serverFailed || item.processing) {
+    return uploadLineHtml(item);
   }
   const notes = notesOf(item);
   if (!notes.length) return '<span class="note-ok">Готово к загрузке</span>';
@@ -758,7 +928,6 @@ function renderPlan() {
     </tr>`).join('');
   $('plan-scroll').hidden = !plan.length;
   syncStartButton();
-  updateSummary();
 }
 
 // Кнопка загрузки считает файлы, которые можно отправить: не загруженные, не отправляемые сейчас, с верным разделом.
@@ -766,28 +935,6 @@ function syncStartButton() {
   const ready = readyItems().length;
   $('upload-start').disabled = busy || !ready;
   $('upload-start').textContent = ready ? `Загрузить ${ready} ${plural(ready, 'файл', 'файла', 'файлов')}` : 'Загрузить';
-}
-
-// Общая полоска загрузки: сколько файлов и байт ушло из выбранных, и сколько идёт время.
-function updateSummary() {
-  const box = $('upload-summary');
-  const stats = progressOf(plan);
-  const finished = plan.some((item) => item.done || item.cancelled || item.error);
-  box.hidden = !plan.length || (!busy && !finished);
-  renderLiveBar();
-  if (box.hidden) return;
-  const elapsed = uploadRun && (busy || finished)
-    ? ` · ${fmtElapsed((uploadRun.endedAt ?? Date.now()) - uploadRun.startedAt)}`
-    : '';
-  const parts = [
-    `${busy ? 'Загрузка' : 'Загружено'} ${stats.done} из ${stats.total}`,
-    ...(stats.failed ? [`ошибок ${stats.failed}`] : []),
-    ...(stats.cancelled ? [`отменено ${stats.cancelled}`] : []),
-    `${fmtSize(stats.loadedBytes)} из ${fmtSize(stats.totalBytes)}`,
-    `${stats.percent}%${elapsed}`,
-  ];
-  $('upload-summary-text').textContent = parts.join(' · ');
-  $('upload-summary-fill').style.width = `${stats.percent}%`;
 }
 
 const fmtElapsed = (ms) => {
@@ -798,38 +945,16 @@ const fmtElapsed = (ms) => {
   return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 };
 
-const progressOf = (items) => {
-  const total = items.length;
-  const totalBytes = items.reduce((sum, item) => sum + (item.size || 0), 0);
-  const loadedBytes = items.reduce((sum, item) => sum + (item.done ? (item.size || 0) : (item.uploading ? (item.loaded ?? 0) : 0)), 0);
-  const done = items.filter((item) => item.done).length;
-  const failed = items.filter((item) => !item.done && !item.cancelled && item.error).length;
-  const cancelled = items.filter((item) => item.cancelled).length;
-  const percent = totalBytes ? Math.round((loadedBytes / totalBytes) * 100) : (total && done === total ? 100 : 0);
-  return { total, done, failed, cancelled, totalBytes, loadedBytes, percent };
-};
-
-// Динамический статус-бар в основном окне: прогресс и время загрузки видны и при закрытом окне загрузки.
-function renderLiveBar() {
-  const box = $('upload-live');
-  if (!uploadRun) {
-    box.hidden = true;
-    return;
+// Пока у загрузок идёт ход или серверный разбор, обновляет таймеры и волну в их строках.
+function syncUploadTimer() {
+  if (!uploadRun) return;
+  const active = uploadRun.items.some((item) => !item.error && !item.cancelled && !item.endedAt);
+  if (active && !uploadRun.timer) {
+    uploadRun.timer = setInterval(() => { updateUploadLineNodes(); }, 500);
+  } else if (!active && uploadRun.timer) {
+    clearInterval(uploadRun.timer);
+    uploadRun.timer = null;
   }
-  const stats = progressOf(uploadRun.items);
-  const active = uploadRun.endedAt === null;
-  const elapsed = (uploadRun.endedAt ?? Date.now()) - uploadRun.startedAt;
-  box.hidden = false;
-  box.classList.toggle('is-done', !active && stats.failed === 0 && stats.cancelled === 0);
-  box.classList.toggle('is-error', !active && (stats.failed > 0 || stats.cancelled > 0));
-  $('upload-live-text').textContent = active
-    ? `Загрузка: ${stats.done} из ${stats.total} · ${stats.percent}%`
-    : stats.failed || stats.cancelled
-      ? `Загрузка завершена: загружено ${stats.done} из ${stats.total}${stats.failed ? ` · ошибок ${stats.failed}` : ''}${stats.cancelled ? ` · отменено ${stats.cancelled}` : ''}`
-      : `Загружено файлов: ${stats.done} из ${stats.total} · ${stats.percent}%`;
-  $('upload-live-elapsed').textContent = `Время: ${fmtElapsed(elapsed)}`;
-  $('upload-live-fill').style.width = `${stats.percent}%`;
-  $('upload-live-show').hidden = uploadDialog.open || (!active && stats.failed === 0 && stats.cancelled === 0);
 }
 
 // Пока файлы уходят на сервер, добавлять новые нельзя: очередь уже отправлена.
@@ -842,9 +967,8 @@ function setBusy(value) {
   folderInput.disabled = value;
   $('upload-cancel').hidden = !value;
   $('upload-hint').textContent = value
-    ? 'Идёт загрузка. «Отменить загрузку» прервёт незавершённые файлы. «Закрыть» скроет окно — загрузка продолжится, прогресс и время видны в статус-баре на странице.'
+    ? 'Идёт загрузка. «Отменить загрузку» прервёт незавершённые файлы. «Закрыть» скроет окно — загрузка продолжится, её ход и время видны в строках документов.'
     : 'Кнопка «Закрыть» просто закрывает окно: уже загруженные документы остаются в «Чертежах NW». Неотправленные файлы из списка сбрасываются.';
-  renderLiveBar();
   syncStartButton();
 }
 
@@ -888,8 +1012,9 @@ async function planSelection(fileList) {
         body: JSON.stringify({ quarter: state.quarter, house: state.house, files: chunk.map((file) => ({ name: file.name, size: file.size })) }),
       });
       items.push(...body.items.map((item, index) => ({
-        ...item, file: chunk[index], touched: false, progress: 0, loaded: 0, uploading: false, done: false,
-        cancelled: false, cancelRequested: false, error: '',
+        ...item, id: ++uploadSeq, file: chunk[index], touched: false, progress: 0, loaded: 0, uploading: false, done: false,
+        cancelled: false, cancelRequested: false, error: '', serverError: '', serverFailed: false, processing: false,
+        startedAt: 0, endedAt: 0, documentId: '', quarter: state.quarter, house: state.house,
         choice: presetSection
           ? { section: presetSection, version: presetBase + presetCount++ }
           : { section: item.target.section, version: item.target.version },
@@ -906,26 +1031,26 @@ function openUpload(section) {
   if (!currentHouse()) return;
   if (busy) {
     uploadDialog.showModal();
-    renderLiveBar();
     return;
   }
   presetSection = section;
   plan = [];
+  if (uploadRun?.timer) clearInterval(uploadRun.timer);
   uploadRun = null;
   setBusy(false);
   fileInput.value = '';
   folderInput.value = '';
   showUploadError('');
   renderPlan();
+  renderSections();
   $('upload-target').textContent = `${state.quarter} · дом ${state.house}${section ? ` · раздел ${section}` : ''}`;
   uploadDialog.showModal();
-  renderLiveBar();
 }
 
 function uploadFile(item, onProgress) {
   return new Promise((resolvePromise, reject) => {
     const params = new URLSearchParams({
-      quarter: state.quarter, house: state.house, section: item.choice.section, version: String(item.choice.version),
+      quarter: item.quarter, house: item.house, section: item.choice.section, version: String(item.choice.version),
     });
     const form = new FormData();
     form.append('file', item.file, item.name);
@@ -962,33 +1087,21 @@ function cancelActiveUpload() {
     } else {
       item.cancelled = true;
       item.error = '';
+      item.endedAt = item.startedAt ? Date.now() : 0;
     }
   }
   renderPlan();
-  updateSummary();
-  renderLiveBar();
+  renderSections();
+  syncUploadTimer();
 }
 
 $('upload-open').addEventListener('click', () => openUpload(null));
 $('sections-upload').addEventListener('click', () => openUpload(null));
 $('upload-cancel').addEventListener('click', cancelActiveUpload);
-$('upload-close').addEventListener('click', () => {
-  uploadDialog.close();
-  renderLiveBar();
-});
+$('upload-close').addEventListener('click', () => { uploadDialog.close(); });
 uploadDialog.addEventListener('cancel', (event) => {
   event.preventDefault();
-  if (!busy) {
-    uploadDialog.close();
-    renderLiveBar();
-  }
-});
-uploadDialog.addEventListener('close', renderLiveBar);
-$('upload-live-show').addEventListener('click', () => {
-  if (!uploadDialog.open && plan.length) {
-    uploadDialog.showModal();
-    renderLiveBar();
-  }
+  if (!busy) uploadDialog.close();
 });
 $('pick-files').addEventListener('click', () => fileInput.click());
 $('pick-folder').addEventListener('click', () => folderInput.click());
@@ -1051,9 +1164,12 @@ $('plan-rows').addEventListener('click', (event) => {
   }
   if (busy) {
     item.cancelled = true;
+    item.endedAt = item.startedAt ? Date.now() : 0;
     plan = plan.filter((entry) => entry !== item);
+    if (uploadRun) uploadRun.items = uploadRun.items.filter((entry) => entry !== item);
     renderPlan();
-    updateSummary();
+    renderSections();
+    syncUploadTimer();
     return;
   }
   plan = plan.filter((entry) => entry !== item);
@@ -1097,49 +1213,61 @@ $('upload-start').addEventListener('click', async () => {
   cancelAllRequested = false;
   for (const item of queue) {
     item.error = '';
+    item.serverError = '';
+    item.serverFailed = false;
+    item.processing = false;
     item.cancelled = false;
     item.cancelRequested = false;
     item.progress = 0;
     item.loaded = 0;
+    item.startedAt = 0;
+    item.endedAt = 0;
+    item.documentId = '';
   }
   if (uploadRun?.timer) clearInterval(uploadRun.timer);
-  uploadRun = { items: queue.slice(), startedAt: Date.now(), endedAt: null, timer: null };
-  uploadRun.timer = setInterval(() => { updateSummary(); renderLiveBar(); }, 500);
+  uploadRun = { quarter: state.quarter, house: state.house, items: queue.slice(), timer: null };
+  for (const item of queue) {
+    if (currentHouse()?.sections.some((section) => section.code === item.choice.section)) openSections.add(item.choice.section);
+  }
   setBusy(true);
   showUploadError('');
   renderPlan();
-  updateSummary();
-  renderLiveBar();
-  // Файлы уходят одновременно по несколько штук: общая полоска, статус-бар и статусы строк двигаются вместе.
+  renderSections();
+  syncUploadTimer();
+  // Каждый файл несёт свою строку загрузки: волна, время работы и итог уходят вместе с его запросом.
   const pending = queue.slice();
   const worker = async () => {
     for (;;) {
       if (cancelAllRequested) return;
       const item = pending.shift();
       if (!item) return;
-      if (item.cancelled) { updateSummary(); renderLiveBar(); continue; }
+      if (item.cancelled) continue;
       item.uploading = true;
+      item.startedAt = Date.now();
+      item.endedAt = 0;
       item.error = '';
       item.cancelRequested = false;
       updateRow(item);
-      updateSummary();
-      renderLiveBar();
+      renderSections();
       try {
-        await uploadFile(item, (loaded, total) => {
+        const record = await uploadFile(item, (loaded, total) => {
           if (item.cancelRequested) return;
           item.loaded = loaded;
           item.progress = total ? Math.round((loaded / total) * 100) : 0;
           updateRow(item);
-          updateSummary();
-          renderLiveBar();
+          updateUploadLineNodes();
         });
         item.uploading = false;
         item.done = true;
         item.loaded = item.size;
+        item.progress = 100;
+        if (record?.documentId) item.documentId = String(record.documentId);
+        else if (record?.document_id) item.documentId = String(record.document_id);
         openSections.add(item.choice.section);
       } catch (error) {
         item.uploading = false;
         item.loaded = 0;
+        item.endedAt = Date.now();
         if (item.cancelRequested || cancelAllRequested) {
           item.cancelled = true;
         } else {
@@ -1147,29 +1275,30 @@ $('upload-start').addEventListener('click', async () => {
         }
       }
       updateRow(item);
-      updateSummary();
-      renderLiveBar();
+      renderSections();
+      syncUploadTimer();
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
-  uploadRun.endedAt = Date.now();
-  clearInterval(uploadRun.timer);
-  uploadRun.timer = null;
   setBusy(false);
   try {
     await refresh();
   } catch (error) {
     showUploadError(`Дерево документов не обновлено: ${error.message}`);
+    for (const item of queue) {
+      if (item.done && !item.cancelled && !item.error && !item.endedAt) item.endedAt = Date.now();
+    }
+    renderAll();
   }
   renderPlan();
-  updateSummary();
-  renderLiveBar();
-  const stats = progressOf(queue);
-  const done = queue.filter((item) => item.done);
-  if (stats.failed || stats.cancelled) {
+  syncUploadTimer();
+  const failed = queue.filter((item) => item.error || item.serverFailed).length;
+  const cancelled = queue.filter((item) => item.cancelled).length;
+  const done = queue.filter((item) => item.done && !item.serverFailed);
+  if (failed || cancelled) {
     const parts = [];
-    if (stats.failed) parts.push(`Не загружено файлов: ${stats.failed}. Причина указана в строке файла.`);
-    if (stats.cancelled) parts.push(`Отменено файлов: ${stats.cancelled}.`);
+    if (failed) parts.push(`Не загружено файлов: ${failed}. Причина указана в строке файла.`);
+    if (cancelled) parts.push(`Отменено файлов: ${cancelled}.`);
     showUploadError(parts.join(' '));
   } else {
     if (uploadDialog.open) uploadDialog.close();

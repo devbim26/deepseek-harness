@@ -379,6 +379,106 @@ test('окно загрузки требования принимает PDF, DOC
   assert.equal(window.__demoErrors, undefined);
 });
 
+test('у каждого файла своя строка загрузки с волной, временем и статусом загружено или ошибка', async (t) => {
+  assert.equal(PAGE.includes('upload-live'), false, 'общей строки загрузки на странице нет');
+  assert.equal(PAGE.includes('upload-summary'), false, 'общей строки загрузки в окне нет');
+  const requests = [];
+  let uploaded = false;
+  const treeState = structuredClone(TREE);
+  const dom = openPage(t, {
+    onFetch(url, init, method) {
+      if (url.pathname === '/api/uploads/plan' && method === 'POST') {
+        const body = JSON.parse(init.body);
+        return responseOf(200, {
+          items: body.files.map((file, index) => ({
+            ...file,
+            section: 'АР',
+            known: ['АР'],
+            candidates: ['АР'],
+            houseMark: '',
+            date: '21.12.2026',
+            sheets: null,
+            target: { section: 'АР', version: index + 2 },
+          })),
+        });
+      }
+      if (url.pathname === '/api/uploads' && method === 'GET' && uploaded) return responseOf(200, { tree: treeState });
+      return null;
+    },
+  });
+  const { window } = dom;
+  window.XMLHttpRequest = xhrClass(requests);
+  await settle();
+  const document = window.document;
+  assert.equal(document.querySelector('.upload-live'), null);
+  assert.equal(document.getElementById('upload-summary'), null);
+
+  click(window, document.getElementById('sections-upload'));
+  const input = document.getElementById('upload-file');
+  const files = [
+    new window.File(['%PDF-1.4 good'], '19.24-03-AP_Full.pdf', { type: 'application/pdf' }),
+    new window.File(['%PDF-1.4 bad'], '19.24-03-АР_Bad.pdf', { type: 'application/pdf' }),
+  ];
+  Object.defineProperty(input, 'files', { configurable: true, value: files });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(40);
+  click(window, document.getElementById('upload-start'));
+  await settle(30);
+  assert.equal(requests.length, 2, 'оба файла уходят на сервер');
+  const activePlanLines = [...document.querySelectorAll('#plan-rows .upload-line.is-active')];
+  assert.equal(activePlanLines.length, 2, 'в каждой строке плана своя активная волна');
+  for (const line of activePlanLines) {
+    assert.ok(line.querySelector('.upload-line-wave .upload-line-fill'), 'волна загрузки нарисована');
+    assert.match(line.querySelector('.upload-line-status').textContent, /^Загрузка/);
+    assert.match(line.querySelector('.upload-line-time').textContent, /^Время: \d{2}:\d{2}$/);
+  }
+  assert.equal(document.querySelectorAll('#sections .version-row .upload-line').length, 2, 'в разделе видны обе индивидуальные строки загрузки');
+
+  treeState.quarters[0].houses[0].sections[0].files.push({
+    label: 'изм. 2',
+    version: 2,
+    file: '19.24-03-AP_Full.pdf',
+    path: 'drawing5/doc_ar2/v1',
+    size: files[0].size,
+    date: '21.12.2026',
+    uploadedAt: '21.12.2026 12:00',
+    sheets: null,
+    href: null,
+    seeded: false,
+    documentId: 'doc_ar2',
+    status: 'ready',
+    error: null,
+  });
+  uploaded = true;
+  requests[0].respond(201, { record: { documentId: 'doc_ar2', file: '19.24-03-AP_Full.pdf', version: 2, status: 'ready' } });
+  requests[1].respond(500, { error: 'сервер отклонил файл' });
+  await settle(100);
+
+  const planLines = [...document.querySelectorAll('#plan-rows .upload-line')];
+  assert.equal(planLines.length, 2);
+  const donePlan = planLines.find((line) => line.classList.contains('is-done'));
+  const errorPlan = planLines.find((line) => line.classList.contains('is-error'));
+  assert.ok(donePlan && errorPlan, 'в плане есть загруженный файл и файл с ошибкой');
+  assert.equal(donePlan.querySelector('.upload-line-status').textContent, 'Загружено');
+  assert.match(donePlan.querySelector('.upload-line-time').textContent, /^Время: \d{2}:\d{2}$/);
+  assert.equal(errorPlan.querySelector('.upload-line-status').textContent, 'Ошибка');
+  assert.match(errorPlan.querySelector('.upload-line-reason').textContent, /сервер отклонил файл/);
+
+  const doneRow = [...document.querySelectorAll('#sections .version-row')]
+    .find((row) => row.querySelector('.upload-line.is-done'));
+  const errorRow = [...document.querySelectorAll('#sections .version-row')]
+    .find((row) => row.querySelector('.upload-line.is-error'));
+  assert.ok(doneRow, 'загруженный документ показывает индивидуальную строку «Загружено»');
+  assert.match(doneRow.querySelector('.version-file').textContent, /19\.24-03-AP_Full\.pdf/);
+  assert.equal(doneRow.querySelector('.upload-line-status').textContent, 'Загружено');
+  assert.ok(errorRow, 'незагруженный файл показывает индивидуальную строку «Ошибка»');
+  assert.match(errorRow.querySelector('.version-file').textContent, /19\.24-03-АР_Bad\.pdf/);
+  assert.equal(errorRow.querySelector('.upload-line-status').textContent, 'Ошибка');
+  assert.match(errorRow.querySelector('.upload-line-reason').textContent, /сервер отклонил файл/);
+  assert.match(document.getElementById('upload-error').textContent, /Не загружено файлов: 1/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
 test('единственная версия требования удаляется с подтверждением и убирает документ', async (t) => {
   let deleted = false;
   const dom = openPage(t, {
