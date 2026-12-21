@@ -601,7 +601,7 @@ const uploadPercent = (item, state) => state === 'uploading'
 
 function uploadStatusText(item, state) {
   if (state === 'uploading') return `Загрузка · ${item.progress}%`;
-  if (state === 'processing') return item.stopping ? 'Остановка…' : 'Загрузка · разбирается';
+  if (state === 'processing') return item.stopping ? 'Остановка…' : 'Разбирается';
   if (state === 'done') return 'Загружено';
   if (state === 'error') return 'Ошибка';
   if (state === 'stopped') return 'Остановлено';
@@ -611,10 +611,20 @@ function uploadStatusText(item, state) {
 
 function uploadActionHtml(item, state) {
   if (state === 'uploading' || state === 'processing') {
-    return `<button type="button" class="upload-stop" data-stop-upload-id="${item.id}"${item.stopping ? ' disabled' : ''}>${item.stopping ? 'Остановка…' : 'Стоп'}</button>`;
+    const attrs = item.serverLine
+      ? (item.serverKind === 'requirement'
+        ? `class="upload-stop document-stop" data-stop-tz-document-id="${esc(item.documentId)}" data-stop-tz-version="${esc(item.choice.version)}"`
+        : `class="upload-stop document-stop" data-stop-document-id="${esc(item.documentId)}"`)
+      : `class="upload-stop" data-stop-upload-id="${item.id}"`;
+    return `<button type="button" ${attrs}${item.stopping ? ' disabled' : ''}>${item.stopping ? 'Остановка…' : 'Стоп'}</button>`;
   }
   if (state === 'stopped' || state === 'error' || state === 'cancelled') {
-    return `<button type="button" class="upload-start" data-start-upload-id="${item.id}"${item.starting ? ' disabled' : ''}>${item.starting ? 'Запуск…' : 'Запустить'}</button>`;
+    const attrs = item.serverLine
+      ? (item.serverKind === 'requirement'
+        ? `class="upload-start document-start" data-start-tz-document-id="${esc(item.documentId)}" data-start-tz-version="${esc(item.choice.version)}"`
+        : `class="upload-start document-start" data-start-document-id="${esc(item.documentId)}"`)
+      : `class="upload-start" data-start-upload-id="${item.id}"`;
+    return `<button type="button" ${attrs}${item.starting ? ' disabled' : ''}>${item.starting ? 'Запуск…' : 'Запустить'}</button>`;
   }
   return '';
 }
@@ -626,7 +636,10 @@ function uploadLineHtml(item) {
   const waveAttrs = state === 'uploading'
     ? ` role="progressbar" aria-label="Загрузка файла ${esc(item.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${item.progress}"`
     : ' aria-hidden="true"';
-  return `<span class="upload-line ${tone}" data-upload-id="${item.id}">
+  const parseAttrs = item.serverLine && state === 'processing'
+    ? ` data-parse-active="1" data-parse-started="${item.startedAt}"`
+    : '';
+  return `<span class="upload-line ${tone}" data-upload-id="${esc(String(item.id))}"${parseAttrs}>
     <span class="upload-line-wave"${waveAttrs}><span class="upload-line-fill" style="width:${uploadPercent(item, state)}%"></span></span>
     <span class="upload-line-status ${tone}">${esc(uploadStatusText(item, state))}</span>
     <span class="upload-line-time">Время: ${fmtElapsed(uploadElapsedMs(item))}</span>
@@ -695,6 +708,103 @@ const stoppingDocs = new Set();
 const startingDocs = new Set();
 const tzStopKey = (documentId, version) => `tz:${documentId}:${version}`;
 
+// Часы серверного разбора для строк, которые не привязаны к текущей загрузке
+// (документ уже разбирался при открытии/перезагрузке страницы).
+const parseClockMemory = new Map();
+const parseClockKey = (key) => `tz-parse-clock:${key}`;
+
+function parseClockFor(key, active) {
+  const storageKey = parseClockKey(key);
+  let clock = parseClockMemory.get(storageKey) ?? null;
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    if (raw) {
+      const stored = JSON.parse(raw);
+      if (stored && typeof stored === 'object') clock = stored;
+    }
+  } catch {
+    // sessionStorage недоступен — часы живут в памяти страницы.
+  }
+  const now = Date.now();
+  if (!clock || !Number.isFinite(clock.startedAt)) clock = { startedAt: now, endedAt: 0 };
+  if (active) clock.endedAt = 0;
+  else if (!clock.endedAt) clock.endedAt = now;
+  parseClockMemory.set(storageKey, clock);
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(clock));
+  } catch {
+    // sessionStorage недоступен — запись не обязательна.
+  }
+  return clock;
+}
+
+function resetParseClock(key) {
+  const storageKey = parseClockKey(key);
+  parseClockMemory.delete(storageKey);
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // sessionStorage недоступен — часы уже сброшены в памяти.
+  }
+}
+
+function documentParseItem(file, sectionCode) {
+  const id = String(file.documentId ?? '');
+  const key = `doc:${id}`;
+  const active = file.status === 'processing';
+  const clock = parseClockFor(key, active);
+  return {
+    id: key, parseKey: key, serverLine: true, serverKind: 'document',
+    name: file.file, documentId: id, choice: { section: sectionCode, version: file.version },
+    startedAt: clock.startedAt, endedAt: active ? 0 : clock.endedAt,
+    done: true, uploading: false, cancelled: false, progress: 100, loaded: file.size ?? 0,
+    stopped: file.status === 'cancelled',
+    stopping: stoppingDocs.has(id), starting: startingDocs.has(id),
+    error: '', serverFailed: file.status === 'failed', serverError: file.error || '',
+    stopError: '', startError: '',
+  };
+}
+
+function requirementParseItem(doc, version) {
+  const id = String(doc.documentId ?? '');
+  const versionLabelText = requirementVersionLabel(version);
+  const key = tzStopKey(id, versionLabelText);
+  const active = version.status === 'processing';
+  const clock = parseClockFor(`tz:${key}`, active);
+  return {
+    id: `req:${key}`, parseKey: `tz:${key}`, serverLine: true, serverKind: 'requirement',
+    name: version.file ?? doc.name ?? '', documentId: id,
+    choice: { section: doc.key, version: versionLabelText },
+    startedAt: clock.startedAt, endedAt: active ? 0 : clock.endedAt,
+    done: true, uploading: false, cancelled: false, progress: 100, loaded: version.size ?? 0,
+    stopped: version.status === 'cancelled',
+    stopping: stoppingDocs.has(key), starting: startingDocs.has(key),
+    error: '', serverFailed: version.status === 'error', serverError: version.error || '',
+    stopError: '', startError: '',
+  };
+}
+
+let parseTickTimer = 0;
+
+function updateParseLineNodes() {
+  const now = Date.now();
+  for (const node of document.querySelectorAll('.upload-line[data-parse-active="1"]')) {
+    const start = Number(node.dataset.parseStarted);
+    if (!Number.isFinite(start)) continue;
+    const time = node.querySelector('.upload-line-time');
+    if (time) time.textContent = `Время: ${fmtElapsed(Math.max(0, now - start))}`;
+  }
+}
+
+function syncParseTimer() {
+  const active = document.querySelectorAll('.upload-line[data-parse-active="1"]').length > 0;
+  if (active && !parseTickTimer) parseTickTimer = setInterval(updateParseLineNodes, 500);
+  else if (!active && parseTickTimer) {
+    clearInterval(parseTickTimer);
+    parseTickTimer = 0;
+  }
+}
+
 const currentUploadItems = () => uploadRun && uploadRun.quarter === state.quarter && uploadRun.house === state.house
   ? uploadRun.items
   : [];
@@ -743,6 +853,7 @@ function renderSections() {
     $('sections-sub').textContent = 'Дом не выбран';
     box.innerHTML = `<div class="empty"><p>${state.quarter ? 'В квартале пока нет домов. Создайте дом, чтобы загрузить в него документацию.' : 'Создайте квартал и дом, чтобы загрузить документацию.'}</p>
       <button type="button" class="btn btn-primary" data-action="new-house"${live && state.quarter ? '' : ' disabled'}>Новый дом</button></div>`;
+    syncParseTimer();
     return;
   }
   const total = house.sections.reduce((sum, section) => sum + section.files.length, 0);
@@ -751,6 +862,7 @@ function renderSections() {
   if (!house.sections.length && !uploads.length) {
     box.innerHTML = `<div class="empty"><p>В доме пока нет документации. Раздел и версия определятся из имени файла.</p>
       <button type="button" class="btn btn-primary" data-action="upload"${live ? '' : ' disabled'}>Загрузить документы</button></div>`;
+    syncParseTimer();
     return;
   }
   const matched = new Set();
@@ -779,16 +891,19 @@ function renderSections() {
       ...pending.map(pendingUploadRowHtml),
       ...section.files.slice().reverse().map((file) => {
         const tracked = trackedByFile.get(file);
+        const statusLine = tracked
+          ? uploadLineHtml(tracked)
+          : (file.status === 'processing' || file.status === 'cancelled' || file.status === 'failed')
+            ? uploadLineHtml(documentParseItem(file, section.code))
+            : versionTag(file);
         return `
           <div class="version-row">
             <span class="version-label">${esc(file.label ?? versionLabel(file.version))}</span>
-            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${tracked ? uploadLineHtml(tracked) : versionTag(file)}</span>
+            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${statusLine}</span>
             <span class="version-size">${fmtSize(file.size)}</span>
             <span class="version-sheets">${file.sheets ? `${file.sheets} л.` : '—'}</span>
             <span class="version-date">${esc(file.uploadedAt)}</span>
             <span class="version-actions">
-              ${file.status === 'processing' && file.documentId && !tracked ? `<button type="button" class="btn btn-sm document-stop" data-stop-document-id="${esc(file.documentId)}"${stoppingDocs.has(String(file.documentId)) ? ' disabled' : ''} title="Остановить парсинг «${esc(file.file)}»">${stoppingDocs.has(String(file.documentId)) ? 'Остановка…' : 'Стоп'}</button>` : ''}
-              ${(file.status === 'cancelled' || file.status === 'failed') && file.documentId && !tracked ? `<button type="button" class="btn btn-sm document-start" data-start-document-id="${esc(file.documentId)}"${startingDocs.has(String(file.documentId)) ? ' disabled' : ''} title="Запустить парсинг «${esc(file.file)}»">${startingDocs.has(String(file.documentId)) ? 'Запуск…' : 'Запустить'}</button>` : ''}
               ${file.href ? `<a class="btn btn-sm" href="${esc(file.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
               ${live && file.documentId ? `<button type="button" class="version-delete" data-document-id="${esc(file.documentId)}" data-file="${esc(file.file)}" title="Удалить документ «${esc(file.file)}»" aria-label="Удалить документ «${esc(file.file)}»">✕</button>` : ''}
             </span>
@@ -824,6 +939,7 @@ function renderSections() {
     </div>`);
   }
   box.innerHTML = sectionHtml.join('');
+  syncParseTimer();
 }
 
 function renderRequirements() {
@@ -834,6 +950,7 @@ function renderRequirements() {
   $('requirements-sub').textContent = `Компания · ${documents.length} ${plural(documents.length, 'требование', 'требования', 'требований')} · ${total} ${plural(total, 'файл', 'файла', 'файлов')}`;
   if (!documents.length) {
     box.innerHTML = '<div class="empty"><p>Требования ещё не загружены. Нажмите «Загрузить документы», чтобы добавить PDF, DOCX, XLSX или TXT.</p></div>';
+    syncParseTimer();
     return;
   }
   box.innerHTML = documents.map((doc, index) => {
@@ -842,17 +959,17 @@ function renderRequirements() {
     const bodyId = `requirement-body-${index}`;
     const meta = `${doc.versions.length} ${plural(doc.versions.length, 'версия', 'версии', 'версий')} · последняя загрузка ${esc(current?.uploadedAt ?? '—')}`;
     const versionsHtml = doc.versions.slice().reverse().map((version) => {
-      const stopKey = tzStopKey(String(doc.documentId ?? ''), requirementVersionLabel(version));
+      const statusLine = (version.status === 'processing' || version.status === 'cancelled' || version.status === 'error')
+        ? uploadLineHtml(requirementParseItem(doc, version))
+        : versionTag(version);
       return `
         <div class="version-row">
           <span class="version-label">${esc(requirementVersionLabel(version))}</span>
-          <span class="version-file" title="${esc(version.file)}">${esc(version.file)}${versionTag(version)}</span>
+          <span class="version-file" title="${esc(version.file)}">${esc(version.file)}${statusLine}</span>
           <span class="version-size">${fmtSize(version.size)}</span>
           <span class="version-sheets">${version.pages ? `${version.pages} стр.` : '—'}</span>
           <span class="version-date">${esc(version.uploadedAt ?? '—')}</span>
           <span class="version-actions">
-            ${live && version.status === 'processing' && doc.documentId ? `<button type="button" class="btn btn-sm document-stop" data-stop-tz-document-id="${esc(doc.documentId)}" data-stop-tz-version="${esc(requirementVersionLabel(version))}"${stoppingDocs.has(stopKey) ? ' disabled' : ''} title="Остановить парсинг версии ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">${stoppingDocs.has(stopKey) ? 'Остановка…' : 'Стоп'}</button>` : ''}
-            ${live && (version.status === 'cancelled' || version.status === 'error') && doc.documentId ? `<button type="button" class="btn btn-sm document-start" data-start-tz-document-id="${esc(doc.documentId)}" data-start-tz-version="${esc(requirementVersionLabel(version))}"${startingDocs.has(stopKey) ? ' disabled' : ''} title="Запустить парсинг версии ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">${startingDocs.has(stopKey) ? 'Запуск…' : 'Запустить'}</button>` : ''}
             ${version.href ? `<a class="btn btn-sm" href="${esc(version.href)}" target="_blank" rel="noopener">Открыть PDF</a>` : ''}
             ${live && doc.documentId ? `<button type="button" class="version-delete requirement-version-delete" data-document-id="${esc(doc.documentId)}" data-key="${esc(doc.key)}" data-version="${esc(requirementVersionLabel(version))}" data-file="${esc(doc.name)}" title="Удалить версию ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»" aria-label="Удалить версию ${esc(requirementVersionLabel(version))} требования «${esc(doc.name)}»">✕</button>` : ''}
           </span>
@@ -871,6 +988,7 @@ function renderRequirements() {
       <div class="section-body" id="${bodyId}"${expanded ? '' : ' hidden'}>${versionsHtml}</div>
     </div>`;
   }).join('');
+  syncParseTimer();
 }
 
 // Пока «Чертежи» разбирают загруженный документ, страница сама обновляет дерево.
@@ -1297,6 +1415,7 @@ async function startRequirementDocument(documentId, version) {
   renderRequirements();
   try {
     const body = await api(`/api/uploads/tz/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(version)}/start`, { method: 'POST' });
+    if (body?.started || body?.status === 'processing') resetParseClock(`tz:${key}`);
     await refresh().catch(() => {});
     if (!body?.started && body?.status !== 'processing') renderRequirements();
   } catch (error) {
@@ -1348,6 +1467,7 @@ async function startDocumentById(documentId) {
   renderSections();
   try {
     const body = await startParsingDocument(id);
+    if (body?.started || body?.status === 'processing') resetParseClock(`doc:${id}`);
     await refresh().catch(() => {});
     if (body?.started || body?.status === 'processing') trackRestartedFile(id);
   } catch (error) {

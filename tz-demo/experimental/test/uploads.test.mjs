@@ -648,7 +648,8 @@ test('стоп в строке документа после перезагру�
   const document = window.document;
   click(window, document.querySelector('#sections .section-toggle'));
   const row = document.querySelector('[data-stop-document-id="doc_proc"]').closest('.version-row');
-  assert.match(row.textContent, /разбирается/);
+  assert.match(row.textContent, /Разбирается/);
+  assert.match(row.querySelector('.upload-line-time').textContent, /^Время: \d{2}:\d{2}$/);
   const stop = row.querySelector('.document-stop');
   assert.ok(stop, 'у processing-документа без активной загрузки есть кнопка «Стоп»');
   click(window, stop);
@@ -656,8 +657,9 @@ test('стоп в строке документа после перезагру�
   assert.deepEqual(calls, ['/api/uploads/documents/doc_proc/stop']);
   const updated = [...document.querySelectorAll('#sections .version-row')]
     .find((node) => /19\.24-03-АР_New\.pdf/.test(node.textContent));
-  assert.match(updated.textContent, /остановлено/);
+  assert.match(updated.textContent, /Остановлено/);
   assert.equal(updated.querySelector('.document-stop'), null);
+  assert.ok(updated.querySelector('.document-start'), 'у остановленного документа есть кнопка «Запустить»');
   assert.equal(updated.closest('.section-body').hidden, false, 'раскрытый раздел остаётся раскрытым после остановки');
   assert.equal(window.__demoErrors, undefined);
 });
@@ -731,7 +733,7 @@ test('кнопка «Запустить» рядом со «Стоп» пере�
   assert.deepEqual(startCalls, ['/api/uploads/documents/doc_restart/start']);
   const activeLine = row().querySelector('.upload-line');
   assert.match(activeLine.className, /is-active/);
-  assert.match(activeLine.textContent, /Загрузка · разбирается/);
+  assert.match(activeLine.textContent, /Разбирается/);
   assert.ok(row().querySelector('.upload-stop'), 'после запуска снова доступна кнопка «Стоп»');
   assert.equal(row().querySelector('.upload-start'), null);
   assert.equal(window.__demoErrors, undefined);
@@ -766,7 +768,7 @@ test('кнопка «Запустить» в строке остановленн
   click(window, document.querySelector('#sections .section-toggle'));
   const row = () => [...document.querySelectorAll('#sections .version-row')]
     .find((node) => /19\.24-03-АР_Stopped\.pdf/.test(node.textContent));
-  assert.match(row().textContent, /остановлено/);
+  assert.match(row().textContent, /Остановлено/);
   const start = row().querySelector('.document-start');
   assert.ok(start, 'у остановленного документа есть кнопка «Запустить»');
   click(window, start);
@@ -861,7 +863,7 @@ test('кнопка «Запустить» перезапускает разбо�
   const requirement = document.querySelector('.requirement');
   click(window, requirement.querySelector('.section-toggle'));
   const row = requirement.querySelector('.section-body .version-row');
-  assert.match(row.textContent, /остановлено/);
+  assert.match(row.textContent, /Остановлено/);
   const start = row.querySelector('.document-start');
   assert.ok(start, 'у остановленной версии требования есть кнопка «Запустить»');
   assert.equal(start.dataset.startTzDocumentId, 'tz_restart');
@@ -870,7 +872,7 @@ test('кнопка «Запустить» перезапускает разбо�
   await settle(100);
   assert.deepEqual(calls, ['/api/uploads/tz/documents/tz_restart/versions/v1/start']);
   const updatedRow = document.querySelector('.requirement .section-body .version-row');
-  assert.match(updatedRow.textContent, /разбирается/);
+  assert.match(updatedRow.textContent, /Разбирается/);
   assert.ok(updatedRow.querySelector('.document-stop'), 'после запуска снова доступна кнопка «Стоп»');
   assert.equal(updatedRow.querySelector('.document-start'), null);
   assert.equal(window.__demoErrors, undefined);
@@ -906,7 +908,7 @@ test('стоп в строке версии требования останав�
   const requirement = document.querySelector('.requirement');
   click(window, requirement.querySelector('.section-toggle'));
   const row = requirement.querySelector('.section-body .version-row');
-  assert.match(row.textContent, /разбирается/);
+  assert.match(row.textContent, /Разбирается/);
   const stop = row.querySelector('.document-stop');
   assert.ok(stop, 'у разбирающейся версии требования есть кнопка «Стоп»');
   assert.equal(stop.dataset.stopTzDocumentId, 'tz_proc');
@@ -915,7 +917,7 @@ test('стоп в строке версии требования останав�
   await settle(100);
   assert.deepEqual(calls, ['/api/uploads/tz/documents/tz_proc/versions/v1/stop']);
   const stoppedRow = document.querySelector('.requirement .section-body .version-row');
-  assert.match(stoppedRow.textContent, /остановлено/);
+  assert.match(stoppedRow.textContent, /Остановлено/);
   assert.equal(stoppedRow.querySelector('.document-stop'), null);
   assert.equal(window.__demoErrors, undefined);
 });
