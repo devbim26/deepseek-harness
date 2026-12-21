@@ -1,8 +1,9 @@
-# Watchdog of the local Harness stack: NW web (:3081), Telegram bot (:8767) and
-# TZ control 2 demo (:8766), plus their cloudflared tunnels. Called by the
-# "Harness stack watchdog" scheduled task every 5 minutes and at logon; safe to
-# run manually. Each missing component is started with its usual launcher in a
-# hidden console; running components are left untouched.
+# Watchdog of the local Harness stack: NW web (:3081), Telegram bot (:8767),
+# TZ control 2 demo (:8766) and the new TZ assistant interface (:8770), plus
+# their cloudflared tunnels. Called by the "Harness stack watchdog" scheduled
+# task every 5 minutes and at logon; safe to run manually. Each missing
+# component is started with its usual launcher in a hidden console; running
+# components are left untouched.
 $ErrorActionPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
 $logDir = Join-Path $root 'logs'
@@ -72,7 +73,15 @@ if (-not (Test-Listen 8766)) {
   Start-BatchHidden (Join-Path $root 'TZ.bat') '' 'tz-demo'
   if (Wait-Port 8766 45) { Log 'TZ demo 8766: started' } else { Log 'TZ demo 8766: did not start in 45s' }
 }
-if ((Test-Listen 8766) -and -not (Has-Process '*config-tz-control2*') -and -not (Has-Process '*tunnel.mjs*run tz-control2*')) {
+if (-not (Test-Listen 8770)) {
+  # TZ-assistant.bat stops the stale experimental server and starts a clean one.
+  Log 'TZ assistant 8770: down -> starting TZ-assistant.bat'
+  Start-BatchHidden (Join-Path $root 'TZ-assistant.bat') '' 'tz-assistant'
+  if (Wait-Port 8770 30) { Log 'TZ assistant 8770: started' } else { Log 'TZ assistant 8770: did not start in 30s' }
+}
+# The tz-control2 tunnel now points to the experimental server on 8770; the live demo
+# on 8766 remains its data/API backend and is kept up by the block above.
+if ((Test-Listen 8770) -and -not (Has-Process '*config-tz-control2*') -and -not (Has-Process '*tunnel.mjs*run tz-control2*')) {
   Log 'tunnel tz-control2: down -> starting'
   Start-NodeHidden (Join-Path $root 'tunnel.mjs') 'run tz-control2' 'tunnel-tz'
 }

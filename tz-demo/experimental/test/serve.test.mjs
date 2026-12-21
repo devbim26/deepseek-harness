@@ -284,3 +284,59 @@ test('сервер: маршрут размеченного PDF проверяе
   assert.equal((await fetch(`${base}/api/annotated-pdf?record=X`, { method: 'POST' })).status, 405);
   assert.equal(backendSeen.some((url) => url.startsWith('/api/annotated-pdf')), false, 'маршрут обрабатывается экспериментом, а не прокси');
 });
+
+test('сервер: публичный хост закрыт паролем, старые адреса ведут на новый интерфейс', async (t) => {
+  const server = createExperimentServer({ backend: 'http://127.0.0.1:1', publicHost: 'tz-control2.dev-bim.com', password: 'secret' });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+  const publicUrl = (path) => `${base}${path}`;
+  const publicHeaders = { host: 'tz-control2.dev-bim.com' };
+  const query = '?quarter=%D0%9A%D0%B2%D0%B0%D1%80%D1%82%D0%B0%D0%BB+7&house=7.3';
+
+  const locked = await rawRequest(publicUrl(`/TZ-structured.html${query}`), { headers: publicHeaders });
+  assert.equal(locked.status, 303);
+  assert.equal(locked.headers.location, '/login');
+  const lockedApi = await rawRequest(publicUrl('/api/experiment-data'), { headers: publicHeaders });
+  assert.equal(lockedApi.status, 303, 'API под публичным хостом без сессии тоже закрыто');
+  assert.equal(lockedApi.headers.location, '/login');
+
+  const loginPage = await rawRequest(publicUrl('/login'), { headers: publicHeaders });
+  assert.equal(loginPage.status, 200);
+  assert.match(loginPage.body.toString('utf8'), /action="\/login"/);
+
+  const wrong = await rawRequest(publicUrl('/login'), {
+    method: 'POST',
+    headers: { ...publicHeaders, 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'password=wrong',
+  });
+  assert.equal(wrong.status, 401);
+  assert.match(wrong.body.toString('utf8'), /Неверный пароль/);
+
+  const ok = await rawRequest(publicUrl('/login'), {
+    method: 'POST',
+    headers: { ...publicHeaders, 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'password=secret',
+  });
+  assert.equal(ok.status, 303);
+  assert.equal(ok.headers.location, '/');
+  const cookie = ok.headers['set-cookie'][0].split(';')[0];
+  assert.match(cookie, /^tz_demo_session=[0-9a-f]{64}$/);
+
+  const legacy = await rawRequest(publicUrl(`/TZ-structured.html${query}`), { headers: { ...publicHeaders, cookie } });
+  assert.equal(legacy.status, 303);
+  assert.equal(legacy.headers.location, `/${query}`, 'старый путь сохраняет квартал и дом');
+  const reports = await rawRequest(publicUrl('/TZ-reports.html'), { headers: { ...publicHeaders, cookie } });
+  assert.equal(reports.headers.location, '/reports.html');
+  const uploads = await rawRequest(publicUrl('/TZ-uploads.html'), { headers: { ...publicHeaders, cookie } });
+  assert.equal(uploads.headers.location, '/uploads.html');
+  const root = await rawRequest(publicUrl('/'), { headers: { ...publicHeaders, cookie } });
+  assert.equal(root.status, 200);
+  assert.match(root.body.toString('utf8'), /data-zcode-design/);
+
+  const foreign = await rawRequest(publicUrl('/'), { headers: { host: 'evil.example' } });
+  assert.equal(foreign.status, 403);
+
+  const localLegacy = await rawRequest(`${base}/TZ-structured.html${query}`);
+  assert.equal(localLegacy.status, 303, 'локальная петля проходит без пароля');
+  assert.equal(localLegacy.headers.location, `/${query}`);
+});

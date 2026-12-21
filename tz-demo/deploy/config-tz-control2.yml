@@ -1,7 +1,9 @@
 # Cloudflare named tunnel — tz-control2
-# Публичный доступ к демо «TZ control 2»: https://tz-control2.dev-bim.com → локальный сервер демо :8766
-# (воркер-копия ветки tz-structured-document, TZ.bat; вход — страница с паролем TZ_DEMO_PASSWORD
-#  из .env, замок /login в tz-demo/tools/serve.mjs)
+# Публичный доступ к новому интерфейсу проверок ТЗ: https://tz-control2.dev-bim.com → локальный
+# сервер эксперимента :8770 (TZ-assistant.bat / tz-demo/experimental/serve.mjs; вход — страница с
+# паролем TZ_DEMO_PASSWORD из .env, замок /login там же). Живое демо :8766 остаётся источником
+# данных и API для 8770; старые пути /TZ-structured.html и /TZ-control.html ведут на корень нового
+# интерфейса.
 #
 # Это копия для воспроизводимости; живая — C:\Users\<user>\.cloudflared\config-tz-control2.yml
 # (там же лежат credentials <UUID>.json — их в репозиторий не переносить).
@@ -20,9 +22,10 @@ credentials-file: C:\Users\Lenovo\.cloudflared\36eb4f29-2f10-422d-b852-fa5115843
 
 ingress:
   - hostname: tz-control2.dev-bim.com
-    # 127.0.0.1, не localhost: сервер демо биндит только петлю, а cloudflared иначе
-    # пробует IPv6 ::1, где никто не слушает
-    service: http://127.0.0.1:8766
+    # 127.0.0.1, не localhost: сервер эксперимента биндит только петлю, а cloudflared
+    # иначе пробует IPv6 ::1, где никто не слушает. Новый интерфейс на 8770 сам
+    # ходит за данными и API на живое демо 8766.
+    service: http://127.0.0.1:8770
     originRequest:
       noTLSVerify: true
       disableChunkedEncoding: false
