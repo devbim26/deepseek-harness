@@ -125,6 +125,35 @@ function openPage(t, { tree = TREE, onFetch } = {}) {
 const settle = (ms = 40) => new Promise((resolvePromise) => { setTimeout(resolvePromise, ms); });
 const click = (window, node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 
+test('телеметрия разбора и живой прогресс видны в строках документов', async (t) => {
+  const tree = structuredClone(TREE);
+  const files = tree.quarters[0].houses[0].sections[0].files;
+  files[0].timings = {
+    codec_s: 141.2, pages_s: 465.4, crops_s: 64, total_s: 672.6,
+    pages_workers: 1, page_ms: [220, 18000],
+  };
+  files.push({
+    ...files[0],
+    label: 'изм. 2', version: 2, file: '19.24-03-АР_New.pdf',
+    documentId: 'doc_proc', status: 'processing', sheets: null, uploadedAt: '—',
+    timings: null, progress: 'этап 2/3: страницы 12/45',
+    pagesDone: 12, pagesTotal: 45,
+  });
+  const dom = openPage(t, { tree });
+  await settle();
+  const { window } = dom;
+  const document = window.document;
+  const telemetry = document.querySelector('.version-telemetry');
+  assert.ok(telemetry, 'у готового документа с timings показана телеметрия');
+  assert.equal(telemetry.textContent.trim(), '⏱ кодек 02:21 · страницы 07:45 · кропы 01:04 · всего 11:12');
+  assert.match(telemetry.getAttribute('title'), /листов: 2, макс\. лист: 00:18/);
+  assert.match(telemetry.getAttribute('title'), /процессов: 1/);
+  const procRow = [...document.querySelectorAll('#sections .version-row')]
+    .find((row) => /19\.24-03-АР_New\.pdf/.test(row.textContent));
+  assert.match(procRow.textContent, /Разбирается · этап 2\/3: страницы 12\/45/);
+  assert.equal(window.__demoErrors, undefined);
+});
+
 test('страница показывает объект, проектную документацию и документы требований', async (t) => {
   const dom = openPage(t);
   await settle();

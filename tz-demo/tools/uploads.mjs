@@ -207,6 +207,10 @@ export function drawing5Tree({ quarters = [], tzDocs = [] }) {
             documentId: version?.document_id ?? '',
             status: version?.status ?? 'ready',
             error: version?.error ?? null,
+            progress: version?.progress ?? null,
+            pagesDone: version?.pages_done ?? null,
+            pagesTotal: version?.pages_total ?? null,
+            timings: version?.timings ?? null,
           });
         }
       }

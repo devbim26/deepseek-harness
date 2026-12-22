@@ -105,6 +105,7 @@ select:disabled, input:disabled { background: var(--bg); color: var(--ink-3); }
 .version-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto auto auto auto; align-items: center; gap: var(--s2) var(--s4); padding: var(--s2) 0; border-top: 1px dashed var(--line); }
 .version-label { font-weight: 500; white-space: nowrap; }
 .version-file { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.version-telemetry { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .version-size, .version-sheets, .version-date { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .version-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--s2); }
 .version-delete { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
@@ -560,6 +561,39 @@ function renderObject() {
   note.textContent = serverError || 'Страница открыта из файла: показаны документы сборки. Загрузка, создание и удаление кварталов и домов работают на сервере демо.';
 }
 
+// Телеметрия этапов разбора из drawing5: «кодек 02:21 · страницы 07:45 · кропы 01:04 · всего 11:12».
+function versionTelemetryText(timings) {
+  if (!timings || typeof timings !== 'object') return '';
+  const parts = [];
+  const add = (value, label) => {
+    if (Number.isFinite(value) && value >= 0) parts.push(`${label} ${fmtElapsed(value * 1000)}`);
+  };
+  add(timings.codec_s, 'кодек');
+  add(timings.pages_s, 'страницы');
+  add(timings.crops_s, 'кропы');
+  add(timings.total_s, 'всего');
+  return parts.join(' · ');
+}
+
+function versionTelemetryTitle(timings) {
+  if (!timings || typeof timings !== 'object') return '';
+  const text = versionTelemetryText(timings);
+  if (!text) return '';
+  const details = [];
+  if (Array.isArray(timings.page_ms)) {
+    const values = timings.page_ms.filter((value) => Number.isFinite(value) && value >= 0);
+    if (values.length) details.push(`листов: ${timings.page_ms.length}, макс. лист: ${fmtElapsed(Math.max(...values))}`);
+  }
+  if (Number.isFinite(timings.pages_workers) && timings.pages_workers > 0) details.push(`процессов: ${timings.pages_workers}`);
+  return details.length ? `Телеметрия разбора: ${text}; ${details.join('; ')}` : `Телеметрия разбора: ${text}`;
+}
+
+function versionTelemetryHtml(file) {
+  const text = versionTelemetryText(file?.timings);
+  if (!text) return '';
+  return `<span class="version-telemetry" title="${esc(versionTelemetryTitle(file.timings))}">⏱ ${esc(text)}</span>`;
+}
+
 // Метка состояния версии в списке: разбор в «Чертежах» идёт фоном, ошибки видны сразу.
 function versionTag(file) {
   if (file.status && file.status !== 'ready') {
@@ -601,7 +635,10 @@ const uploadPercent = (item, state) => state === 'uploading'
 
 function uploadStatusText(item, state) {
   if (state === 'uploading') return `Загрузка · ${item.progress}%`;
-  if (state === 'processing') return item.stopping ? 'Остановка…' : 'Разбирается';
+  if (state === 'processing') {
+    if (item.stopping) return 'Остановка…';
+    return item.serverProgress ? `Разбирается · ${item.serverProgress}` : 'Разбирается';
+  }
   if (state === 'done') return 'Загружено';
   if (state === 'error') return 'Ошибка';
   if (state === 'stopped') return 'Остановлено';
@@ -758,6 +795,7 @@ function documentParseItem(file, sectionCode) {
     name: file.file, documentId: id, choice: { section: sectionCode, version: file.version },
     startedAt: clock.startedAt, endedAt: active ? 0 : clock.endedAt,
     done: true, uploading: false, cancelled: false, progress: 100, loaded: file.size ?? 0,
+    serverProgress: file.progress ?? '',
     stopped: file.status === 'cancelled',
     stopping: stoppingDocs.has(id), starting: startingDocs.has(id),
     error: '', serverFailed: file.status === 'failed', serverError: file.error || '',
@@ -777,6 +815,7 @@ function requirementParseItem(doc, version) {
     choice: { section: doc.key, version: versionLabelText },
     startedAt: clock.startedAt, endedAt: active ? 0 : clock.endedAt,
     done: true, uploading: false, cancelled: false, progress: 100, loaded: version.size ?? 0,
+    serverProgress: '',
     stopped: version.status === 'cancelled',
     stopping: stoppingDocs.has(key), starting: startingDocs.has(key),
     error: '', serverFailed: version.status === 'error', serverError: version.error || '',
@@ -899,7 +938,7 @@ function renderSections() {
         return `
           <div class="version-row">
             <span class="version-label">${esc(file.label ?? versionLabel(file.version))}</span>
-            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${statusLine}</span>
+            <span class="version-file" title="${esc(file.file)}">${esc(file.file)}${statusLine}${versionTelemetryHtml(file)}</span>
             <span class="version-size">${fmtSize(file.size)}</span>
             <span class="version-sheets">${file.sheets ? `${file.sheets} л.` : '—'}</span>
             <span class="version-date">${esc(file.uploadedAt)}</span>
@@ -1007,6 +1046,7 @@ function syncUploadRun() {
     const file = uploadTreeFile(item);
     if (!file) continue;
     if (file.documentId) item.documentId = String(file.documentId);
+    item.serverProgress = file.progress ?? '';
     if (file.status === 'cancelled') {
       item.stopped = true;
       item.processing = false;

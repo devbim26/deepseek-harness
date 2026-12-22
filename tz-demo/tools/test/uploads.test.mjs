@@ -336,8 +336,10 @@ function fakeDrawing5() {
         development_id: 'dev_7', name: 'Квартал 7', houses: [{
           house_id: 'house_73', name: 'Здание 7.3', sections: [{
             section_id: 'ar', name: 'АР', versions: [
-              { document_id: 'doc_1', version: 'v1', name: '21.08_2025-7.3-АР.pdf', status: 'ready', ready_at: '2025-08-21T12:00:00Z', sheets_total: 100 },
-              { document_id: 'doc_2', version: 'v2', name: '21.08_2025-7.3-АР изм.2.pdf', status: 'processing', ready_at: null, sheets_total: null },
+              { document_id: 'doc_1', version: 'v1', name: '21.08_2025-7.3-АР.pdf', status: 'ready', ready_at: '2025-08-21T12:00:00Z', sheets_total: 100,
+                timings: { codec_s: 141.2, pages_s: 465.4, crops_s: 64, total_s: 672.6, pages_workers: 1, page_ms: [220, 18000] } },
+              { document_id: 'doc_2', version: 'v2', name: '21.08_2025-7.3-АР изм.2.pdf', status: 'processing', ready_at: null, sheets_total: null,
+                progress: 'этап 2/3: страницы 12/45', pages_done: 12, pages_total: 45 },
             ],
           }, {
             section_id: 'misc', name: 'Прочее', versions: [
@@ -381,6 +383,14 @@ test('drawing5Tree: все кварталы, дома и разделы, ста�
   assert.equal(ar.files[0].sheets, 100);
   assert.equal(ar.files[1].status, 'processing');
   assert.equal(ar.files[1].uploadedAt, '—');
+  assert.deepEqual(ar.files[0].timings, {
+    codec_s: 141.2, pages_s: 465.4, crops_s: 64, total_s: 672.6,
+    pages_workers: 1, page_ms: [220, 18000],
+  });
+  assert.equal(ar.files[0].progress, null);
+  assert.equal(ar.files[1].progress, 'этап 2/3: страницы 12/45');
+  assert.equal(ar.files[1].pagesDone, 12);
+  assert.equal(ar.files[1].pagesTotal, 45);
   assert.equal(house.sections[1].files[0].status, 'failed');
   assert.equal(house.sections[1].files[0].error, 'битый PDF');
   assert.equal(materialsOf(tree, 'Квартал 7', '7.3').АР, 'v1 (100 л.), v2');
