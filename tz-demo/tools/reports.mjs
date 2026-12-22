@@ -453,6 +453,19 @@ export function recordCheckPdfs(inputs) {
   return reports;
 }
 
+/** Проецирует видимые прогоны и итоги проверок без встраивания в шаблон.
+ * @param {Array<object>} inputs Проверяемые записи прогонов и метаданные файлов.
+ * @param {{registry?: Array<object>, configuredIds?: string[]}} [context] Реестр текущей ревизии и настроенные проверки.
+ * @returns {Array<object>} Прогоны от новых к старым с документами, проверками и итогами.
+ */
+export function projectRuns(inputs, context = {}) {
+  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
+  const checkedContext = validateContext(context);
+  return visibleRuns(inputs).map((input) => projectRun(input, checkedContext))
+    .sort((a, b) => b.order - a.order || a.value.id.localeCompare(b.value.id, 'ru'))
+    .map((entry) => entry.value);
+}
+
 /** Встраивает минимальную проекцию прогонов и итогов в автономный шаблон.
  * @param {string} template HTML с маркером REPORTS_MARKER.
  * @param {Array<object>} inputs Проверяемые записи прогонов и метаданные файлов.
@@ -461,11 +474,6 @@ export function recordCheckPdfs(inputs) {
  */
 export function reportsHtml(template, inputs, context = {}) {
   if (typeof template !== 'string' || !template.includes(REPORTS_MARKER)) fail(`в шаблоне нет маркера ${REPORTS_MARKER}`);
-  if (!Array.isArray(inputs)) fail('inputs должен быть массивом');
-  const checkedContext = validateContext(context);
-  const runs = visibleRuns(inputs).map((input) => projectRun(input, checkedContext))
-    .sort((a, b) => b.order - a.order || a.value.id.localeCompare(b.value.id, 'ru'))
-    .map((entry) => entry.value);
-  const json = JSON.stringify({ runs }).replace(/</g, '\\u003c');
+  const json = JSON.stringify({ runs: projectRuns(inputs, context) }).replace(/</g, '\\u003c');
   return template.replace(REPORTS_MARKER, () => `const DATA = ${json};`);
 }

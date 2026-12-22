@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>NW · Итоги проверок</title>
 <style>
 :root {
@@ -20,7 +22,7 @@
   --font: "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
   --shadow: 0 1px 2px rgba(15, 27, 45, .06);
-  --run-cols: 190px 160px 155px minmax(0, 1fr) 190px auto;
+  --run-cols: minmax(220px, 300px) 160px 155px minmax(0, 1fr) 190px auto;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scrollbar-gutter: stable; }
@@ -58,7 +60,6 @@ a { color: inherit; }
 .eyebrow { color: var(--accent-strong); font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
 .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s2) 0 var(--s3); }
 h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.02em; }
-.demo-badge { padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--nd-bg); color: var(--ink-2); font-size: 12px; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
 .lead { max-width: 72ch; color: var(--ink-2); }
 
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
@@ -98,7 +99,7 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
 .run-row + .run-row { margin-top: var(--s2); }
 .run-row:hover { border-color: var(--line-strong); }
 .run-cell { min-width: 0; }
-.run-number { display: block; color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.3; white-space: nowrap; }
+.run-number { display: block; color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
 .run-date { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .run-house { display: block; color: var(--ink); font-size: 13.5px; font-weight: 500; line-height: 1.35; }
 .run-tz { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12px; line-height: 1.35; }
@@ -128,13 +129,24 @@ h1 { font-size: clamp(28px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -.0
 .verdict.is-clean { background: var(--pass-bg); color: var(--pass-ink); }
 .verdict.is-stopped { background: var(--nd-bg); color: var(--nd-ink); }
 .run-meta { color: var(--ink-3); font-size: 12px; line-height: 1.4; }
-.run-cell-action { display: flex; align-items: center; justify-content: flex-end; }
+.run-cell-action { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 
 .empty { margin-top: var(--s5); padding: 36px var(--s5); border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); text-align: center; }
 .empty-title { margin-bottom: 4px; color: var(--ink); font-size: 16px; font-weight: 500; }
 .empty p { margin: 0; }
 .empty .btn { margin-top: var(--s4); }
 
+.delete-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-3); cursor: pointer; }
+.delete-btn:hover:not(:disabled), .delete-btn:focus-visible { border-color: var(--fail-ink); background: var(--fail-bg); color: var(--fail-ink); }
+.delete-btn:focus-visible { outline: 2px solid var(--fail-ink); outline-offset: 2px; }
+.delete-btn:disabled { color: var(--line-strong); cursor: not-allowed; }
+.delete-btn svg { width: 15px; height: 15px; }
+.btn-danger { border-color: var(--fail-ink); background: var(--fail-ink); color: #fff; }
+.btn-danger:hover:not(:disabled) { border-color: #8f2424; background: #8f2424; color: #fff; }
+.dialog-error { margin: 0; color: var(--fail-ink); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.reports-dialog.delete-dialog { width: min(480px, calc(100vw - 32px)); }
+.delete-message { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.delete-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
 .reports-dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(15, 27, 45, .2); }
 .reports-dialog:not([open]) { display: none; }
 .reports-dialog[open] { display: flex; flex-direction: column; }
@@ -152,8 +164,6 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
 .reports-summary-item + .reports-summary-item { border-left: 1px solid var(--line); }
 .reports-summary dt { color: var(--ink-3); font-size: 11px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; }
 .reports-summary dd { margin: 0; min-width: 0; color: var(--ink); font-size: 13px; font-weight: 500; line-height: 1.45; }
-.reports-note { display: flex; align-items: flex-start; gap: var(--s2); margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink-2); font-size: 13px; line-height: 1.45; }
-.reports-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--ink-3); }
 .reports-list { display: grid; gap: var(--s3); }
 .report-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .report-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--s3); padding: 9px var(--s4); border-bottom: 1px solid var(--line); background: #fbfcfe; }
@@ -183,6 +193,7 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
 .check-doc-fact { color: var(--ink-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .check-doc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s2); }
 .check-doc-time { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check-doc-targets { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .check-doc-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .check-doc-actions .btn-icon { width: 14px; height: 14px; }
 .tag { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink-2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
@@ -191,12 +202,38 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
 .report-link:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
 .check-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); padding: 12px var(--s4); color: var(--ink-2); font-size: 13px; line-height: 1.45; }
 .check-report { display: grid; gap: var(--s3); }
+.check-report-section { display: grid; gap: 6px; }
+.check-fact { display: grid; gap: 6px; }
+.check-fact-sheet { margin: 0; color: var(--ink-3); font-size: 12px; }
 .check-report dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px var(--s3); margin: 0; }
 .check-report dt { color: var(--ink-3); font-size: 12px; }
 .check-report dd { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .check-report code { font-family: var(--mono); font-size: 12px; }
 .check-report-heading { margin: 0 0 6px; color: var(--ink); font-size: 13.5px; font-weight: 500; }
-.check-answer { max-height: 340px; margin: 0; padding: var(--s3); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink-2); font-family: var(--font); font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.check-answer { margin: 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.md { display: grid; gap: 10px; min-width: 0; color: var(--ink-2); font-size: 13px; line-height: 1.55; }
+.md p { margin: 0; overflow-wrap: anywhere; }
+.md h4, .md h5, .md h6 { margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 500; }
+.md ul, .md ol { display: grid; gap: 3px; margin: 0; padding-left: 20px; }
+.md li::marker { color: var(--ink-3); }
+.md mark { padding: 0 2px; border-radius: 3px; background: #ffe066; color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.md a { color: var(--accent-strong); }
+.md code { display: inline-block; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.md pre { margin: 0; padding: 10px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md pre code { padding: 0; background: none; white-space: pre; }
+.md blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line-strong); }
+.md hr { margin: 0; border: 0; border-top: 1px solid var(--line-strong); }
+.md-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.5; }
+.md th, .md td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.md td:first-child { white-space: nowrap; }
+.md thead th { background: var(--bg); color: var(--ink); font-weight: 500; white-space: nowrap; }
+.md tbody tr:last-child td { border-bottom: 0; }
+.md figure { margin: 0; display: grid; gap: 4px; }
+.md img { display: block; width: 100%; max-height: 360px; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.md figcaption { color: var(--ink-3); font-size: 12px; }
+.md .crop-missing { padding: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink-3); font-size: 12px; }
+.md-path { margin-left: 6px; color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
 
 @media (hover: hover) {
   .page-nav a:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-strong); }
@@ -337,7 +374,7 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
     </div>
     <p class="system-title">Проверка проектной документации по чек-листу</p>
     <span class="app-version">version 0.7</span>
-    <nav class="page-nav" aria-label="Разделы демо">
+    <nav class="page-nav" aria-label="Разделы страницы">
       <a href="/index.html"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>Проверки</a>
       <a href="/reports.html" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="m5.4 8.1 1.8 1.8 3.4-3.6"/></svg>Итоги</a>
       <a href="/uploads.html" title="Загрузка документов"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V3.2"/><path d="M5 6l3-3 3 3"/><path d="M2.8 10.8v1.6a1.1 1.1 0 0 0 1.1 1.1h8.2a1.1 1.1 0 0 0 1.1-1.1v-1.6"/></svg>Загрузить</a>
@@ -350,9 +387,8 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
       <p class="eyebrow">Проверки проектной документации</p>
       <div class="title-row">
         <h1>Итоги проверок</h1>
-        <span class="demo-badge" title="Страница-шаблон: прогоны пакетов демонстрационные">демо-данные</span>
       </div>
-      <p class="lead">Прогоны пакетов проверок по домам и разделам: дата, состав, результаты и готовность отчёта. Шаблон страницы на демонстрационных данных.</p>
+      <p class="lead">Прогоны пакетов проверок по домам и разделам: дата, состав, результаты и готовность отчёта.</p>
     </div>
   </header>
 
@@ -361,7 +397,7 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
       <label class="search-field">
         <span class="sr-only">Поиск по пакетам</span>
         <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3 3"/></svg>
-        <input type="search" id="search" placeholder="Номер пакета, дом или раздел…" autocomplete="off" spellcheck="false">
+        <input type="search" id="search" placeholder="Идентификатор пакета, дом или раздел…" autocomplete="off" spellcheck="false">
       </label>
       <label class="field"><span class="field-label">Период</span><select id="filter-period">
         <option value="">За всё время</option>
@@ -398,13 +434,14 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
   <section class="run-list" id="run-list" aria-labelledby="list-title">
     <h2 class="sr-only" id="list-title">Прогоны пакетов</h2>
   </section>
+  <div class="empty" id="journal-state" hidden></div>
   <div class="empty" id="empty-state" hidden>
     <p class="empty-title">Пакеты не найдены</p>
     <p>Измените условия поиска или сбросьте фильтры.</p>
     <button type="button" class="btn" id="reset-empty">Сбросить фильтры</button>
   </div>
 </main>
-<dialog class="reports-dialog" id="reports-dialog" aria-labelledby="reports-title" aria-describedby="reports-note">
+<dialog class="reports-dialog" id="reports-dialog" aria-labelledby="reports-title">
   <div class="reports-head">
     <div class="reports-head-main">
       <div class="reports-title-row">
@@ -417,7 +454,6 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
   </div>
   <div class="reports-body" id="reports-body">
     <div id="reports-summary"></div>
-    <p class="reports-note" id="reports-note"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.75"/><path d="M8 7.2v4"/><path d="M8 4.9h.01"/></svg><span>Демо-данные: протокол и приложение пакета ещё не подключены к журналу прогонов — их кнопки недоступны. «Размеченный PDF» и документы проверок ниже — сохранённые результаты живого демо.</span></p>
     <div class="reports-list" id="reports-list" aria-label="Документы пакета"></div>
     <div id="check-docs" aria-live="polite"></div>
   </div>
@@ -435,6 +471,23 @@ html:has(.reports-dialog[open]) { overflow: hidden; }
   </div>
   <div class="reports-body" id="check-dialog-body"></div>
 </dialog>
+<dialog class="reports-dialog delete-dialog" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-message">
+  <div class="reports-head">
+    <div class="reports-head-main">
+      <div class="reports-title-row">
+        <h2 id="delete-title">Удаление</h2>
+      </div>
+    </div>
+  </div>
+  <div class="reports-body">
+    <p class="delete-message" id="delete-message"></p>
+    <p class="dialog-error" id="delete-error" role="alert" hidden></p>
+    <div class="delete-actions">
+      <button type="button" class="btn" id="delete-cancel">Отмена</button>
+      <button type="button" class="btn btn-danger" id="delete-ok">Удалить</button>
+    </div>
+  </div>
+</dialog>
 <script>
 window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(event.message); });
 </script>
@@ -450,62 +503,82 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
   };
   const fmt = (n) => Number(n).toLocaleString('ru-RU');
+  const finiteNumber = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
   const fold = (text) => String(text ?? '').toLowerCase().replace(/ё/g, 'е');
-  const formatDateTime = (iso) => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
-    return match ? `${match[3]}.${match[2]}.${match[1]} · ${match[4]}:${match[5]}` : iso;
+  const runStamp = (run) => {
+    const time = typeof run.time === 'string' ? run.time.trim() : '';
+    if (/^\d{2}\.\d{2}\.\d{4}(?:\s+\d{2}:\d{2})?$/.test(time)) return time;
+    const date = typeof run.date === 'string' ? run.date.trim() : '';
+    return time ? `${date} ${time}`.trim() : date;
   };
-  const formatStamp = (iso) => {
-    const ms = Date.parse(iso ?? '');
-    if (!Number.isFinite(ms)) return '—';
-    const date = new Date(ms);
-    const pad = (value) => String(value).padStart(2, '0');
-    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const parseStamp = (run) => {
+    const match = /^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?$/.exec(runStamp(run));
+    if (!match) return null;
+    return { day: match[1], month: match[2], year: match[3], hour: match[4] ?? '', minute: match[5] ?? '' };
   };
-
-  // Демонстрационные прогоны пакетов: шаблон страницы до подключения журнала прогонов.
-  const RUNS = [
-    { n: 28, at: '2026-12-18T16:42', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР', 'КР', 'ОВ', 'ВК'], total: 110, pass: 68, partial: 7, fail: 25, nd: 10, minutes: 42, status: 'done', report: 'full' },
-    { n: 27, at: '2026-12-18T11:05', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР'], total: 36, pass: 24, partial: 3, fail: 7, nd: 2, minutes: 18, status: 'done', report: 'full' },
-    { n: 26, at: '2026-12-17T18:20', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['АР', 'ОВ', 'ВК'], total: 84, pass: 61, partial: 5, fail: 12, nd: 6, minutes: 31, status: 'done', report: 'full' },
-    { n: 25, at: '2026-12-17T09:10', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['КР'], total: 52, pass: 52, partial: 0, fail: 0, nd: 0, minutes: 17, status: 'done', report: 'full' },
-    { n: 24, at: '2026-12-16T15:33', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['КР'], total: 48, pass: 40, partial: 2, fail: 4, nd: 2, minutes: 21, status: 'done', report: 'full' },
-    { n: 23, at: '2026-12-15T12:04', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['ОВ'], total: 26, pass: 22, partial: 1, fail: 3, nd: 0, minutes: 9, status: 'done', report: 'full' },
-    { n: 22, at: '2026-12-12T10:15', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['ВК'], total: 19, pass: 19, partial: 0, fail: 0, nd: 0, minutes: 7, status: 'done', report: 'full' },
-    { n: 21, at: '2026-12-10T16:48', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['ОВ'], total: 22, pass: 18, partial: 2, fail: 2, nd: 0, minutes: 8, status: 'done', report: 'full' },
-    { n: 20, at: '2026-12-08T14:22', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР'], total: 36, pass: 21, partial: 4, fail: 5, nd: 6, minutes: 16, status: 'done', report: 'protocol' },
-    { n: 19, at: '2026-12-05T13:07', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР', 'КР'], total: 84, pass: 71, partial: 2, fail: 6, nd: 5, minutes: 29, status: 'done', report: 'full' },
-    { n: 18, at: '2026-12-03T09:40', quarter: 'Квартал 3', house: '3.3', tz: 5, sections: ['АР', 'КР', 'ОВ', 'ВК'], total: 94, pass: 44, partial: 3, fail: 4, nd: 43, minutes: 12, status: 'stopped', report: 'protocol' },
-    { n: 17, at: '2026-11-26T10:30', quarter: 'Квартал 7', house: '7.3', tz: 5, sections: ['АР', 'ОВ', 'ВК'], total: 10, pass: 6, partial: 1, fail: 2, nd: 1, minutes: 14, status: 'done', report: 'full' },
-  ];
+  const stampMs = (run) => {
+    const stamp = parseStamp(run);
+    if (!stamp) return 0;
+    return new Date(Number(stamp.year), Number(stamp.month) - 1, Number(stamp.day), Number(stamp.hour || 0), Number(stamp.minute || 0)).getTime();
+  };
+  const isoStamp = (run) => {
+    const stamp = parseStamp(run);
+    if (!stamp) return '';
+    const date = `${stamp.year}-${stamp.month}-${stamp.day}`;
+    return stamp.hour ? `${date}T${stamp.hour}:${stamp.minute}` : date;
+  };
+  const displayStamp = (run) => {
+    const stamp = runStamp(run);
+    return stamp.includes(' ') ? stamp.replace(/\s+/, ' · ') : stamp;
+  };
+  const runHref = (href) => {
+    if (typeof href !== 'string') return '';
+    const value = href.trim();
+    if (/^\/runs\//.test(value)) return value;
+    if (/^runs\//.test(value)) return `/${value}`;
+    return '';
+  };
 
   const SORT_TEXT = { date: 'дата', house: 'дом', section: 'разделы', checks: 'число проверок', fail: 'число не ок' };
   const SORT_DEFAULTS = { date: 'desc', house: 'asc', section: 'asc', checks: 'desc', fail: 'desc' };
-  const REPORT_TEXT = { full: 'протокол + приложение', protocol: 'только протокол', none: 'отчёта нет' };
-  const REPORT_DISABLED_TITLE = 'Демо-данные: PDF-файлы ещё не подключены к журналу прогонов';
   const PDF_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3v8h-8z"/><path d="M9.5 2.5v3h3"/><path d="M6 8h4M6 10.5h4"/></svg>';
   const OPEN_ICON = '<svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 9.5v3a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3"/><path d="M9.5 2.5h4v4"/><path d="m13.5 2.5-6 6"/></svg>';
   const DOWNLOAD_ICON = '<svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8"/><path d="m4.5 7 3.5 3.5L11.5 7"/><path d="M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1"/></svg>';
+  const CLOSE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
   const PERIOD_MS = { '24h': 24 * 60 * 60 * 1000, '7d': 7 * 24 * 60 * 60 * 1000, '30d': 30 * 24 * 60 * 60 * 1000 };
-  // В шаблоне периоды считаются от самого свежего демо-пакета; с журналом прогонов опорой станет Date.now().
-  const NOW = Math.max(...RUNS.map((run) => Date.parse(run.at)));
   const state = { search: '', period: '', house: '', section: '', result: '', sort: 'date', dir: 'desc' };
-  const VERDICT_INFO = {
-    pass: { label: 'Соответствует', cls: 'is-clean' },
-    partial: { label: 'Соответствует частично', cls: 'is-warn' },
-    fail: { label: 'Не соответствует', cls: 'is-fail' },
-    na: { label: 'Неприменимо', cls: 'is-stopped' },
-    nd: { label: 'Не проверено', cls: 'is-stopped' },
-  };
-  const CHECK_ORDER = { fail: 0, partial: 1, nd: 2, na: 3, pass: 4 };
-  const checkDocs = { status: 'idle', items: [], error: '' };
+  const journal = { status: 'idle', runs: [], error: '' };
+  let activeRunId = '';
+  const TONE_CLASS = { fail: 'is-fail', warn: 'is-warn', nd: 'is-stopped', pass: 'is-clean' };
+  const CHECK_ORDER = { fail: 0, warn: 1, nd: 2, pass: 3 };
+  const PILL_ORDER = ['pass', 'warn', 'fail', 'nd'];
+  const PILL_CLASS = { pass: 'is-pass', warn: 'is-partial', fail: 'is-fail', nd: 'is-nd' };
+  const PILL_SHORT = { pass: 'ок', warn: 'частично', fail: 'не ок', nd: 'не проверено' };
+  const PILL_SHORT_BY_LABEL = { 'соответствует': 'ок', 'не соответствует': 'не ок', 'частично': 'частично', 'не проверено': 'не проверено' };
 
-  const houseKey = (run) => `${run.quarter}|${run.house}`;
-  const houseLabel = (run) => `${run.quarter} · дом ${run.house}`;
+  const toneClass = (tone) => TONE_CLASS[tone] ?? 'is-stopped';
+  const houseKey = (run) => run.quarter && run.house ? `${run.quarter}|${run.house}` : `object|${run.object ?? ''}`;
+  const houseLabel = (run) => run.quarter && run.house ? `${run.quarter} · дом ${run.house}` : (run.object || '—');
+  const domainsOf = (run) => (Array.isArray(run.byDomain) ? run.byDomain : [])
+    .map((row) => row?.domain)
+    .filter((domain) => typeof domain === 'string' && domain);
+  const statusRows = (run) => {
+    const rank = (tone) => {
+      const at = PILL_ORDER.indexOf(tone);
+      return at >= 0 ? at : PILL_ORDER.length;
+    };
+    return (Array.isArray(run.statusCounts) ? run.statusCounts : [])
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => row && typeof row.tone === 'string')
+      .sort((a, b) => rank(a.row.tone) - rank(b.row.tone) || a.index - b.index)
+      .map(({ row }) => row);
+  };
+  const statusCount = (run, tone) => statusRows(run)
+    .filter((row) => row.tone === tone)
+    .reduce((sum, row) => sum + (finiteNumber(row.count) ?? 0), 0);
   const resultKind = (run) => {
-    if (run.status === 'stopped') return 'stopped';
-    if (run.partial + run.fail > 0) return 'remarks';
-    if (run.nd > 0) return 'stopped';
+    if (statusCount(run, 'fail') + statusCount(run, 'warn') > 0) return 'remarks';
+    if (statusCount(run, 'nd') > 0) return 'stopped';
     return 'clean';
   };
   const verdictOf = (run) => {
@@ -515,23 +588,36 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     return { kind, label: 'Не завершён', cls: 'is-stopped' };
   };
 
-  function initFilters() {
-    const houses = [...new Map(RUNS.map((run) => [houseKey(run), houseLabel(run)])).entries()].sort(([a], [b]) => a.localeCompare(b, 'ru', { numeric: true }));
-    $('#filter-house').insertAdjacentHTML('beforeend', houses.map(([key, label]) => `<option value="${esc(key)}">${esc(label)}</option>`).join(''));
-    const sections = [...new Set(RUNS.flatMap((run) => run.sections))].sort((a, b) => a.localeCompare(b, 'ru'));
-    $('#filter-section').insertAdjacentHTML('beforeend', sections.map((section) => `<option value="${esc(section)}">${esc(section)}</option>`).join(''));
+  function updateFilters() {
+    const runs = Array.isArray(journal.runs) ? journal.runs : [];
+    const houses = [...new Map(runs.map((run) => [houseKey(run), houseLabel(run)])).entries()]
+      .sort(([a], [b]) => a.localeCompare(b, 'ru', { numeric: true }));
+    const houseSelect = $('#filter-house');
+    houseSelect.innerHTML = `<option value="">Все дома</option>${houses.map(([key, label]) => `<option value="${esc(key)}">${esc(label)}</option>`).join('')}`;
+    if (state.house && !houses.some(([key]) => key === state.house)) state.house = '';
+    houseSelect.value = state.house;
+    const sections = [...new Set(runs.flatMap((run) => domainsOf(run)))]
+      .sort((a, b) => a.localeCompare(b, 'ru', { numeric: true }));
+    const sectionSelect = $('#filter-section');
+    sectionSelect.innerHTML = `<option value="">Все разделы</option>${sections.map((section) => `<option value="${esc(section)}">${esc(section)}</option>`).join('')}`;
+    if (state.section && !sections.includes(state.section)) state.section = '';
+    sectionSelect.value = state.section;
   }
 
   function matches(run) {
-    if (state.period && NOW - Date.parse(run.at) > PERIOD_MS[state.period]) return false;
+    if (state.period) {
+      const diff = Date.now() - stampMs(run);
+      if (diff > PERIOD_MS[state.period]) return false;
+    }
     if (state.house && houseKey(run) !== state.house) return false;
-    if (state.section && !run.sections.includes(state.section)) return false;
+    const domains = domainsOf(run);
+    if (state.section && !domains.includes(state.section)) return false;
     if (state.result && resultKind(run) !== state.result) return false;
     if (state.search) {
       const verdict = verdictOf(run);
       const haystack = fold([
-        `пакет ${run.n}`, run.n, run.quarter, `дом ${run.house}`, run.house,
-        `тз ревизия ${run.tz}`, ...run.sections, verdict.label,
+        `пакет ${run.id}`, run.id, run.object, run.complex, run.quarter, `дом ${run.house}`, run.house,
+        `тз ревизия ${run.rev}`, run.rev, run.date, ...domains, verdict.label,
       ].join(' '));
       if (!haystack.includes(state.search)) return false;
     }
@@ -539,11 +625,11 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   }
 
   const sortValue = (run) => {
-    if (state.sort === 'date') return run.at;
-    if (state.sort === 'house') return `${run.quarter} ${run.house}`;
-    if (state.sort === 'section') return [...run.sections].sort((a, b) => a.localeCompare(b, 'ru'))[0] ?? '';
-    if (state.sort === 'checks') return run.total;
-    return run.fail;
+    if (state.sort === 'date') return stampMs(run);
+    if (state.sort === 'house') return houseLabel(run);
+    if (state.sort === 'section') return [...domainsOf(run)].sort((a, b) => a.localeCompare(b, 'ru'))[0] ?? '';
+    if (state.sort === 'checks') return finiteNumber(run.checks) ?? 0;
+    return statusCount(run, 'fail');
   };
 
   function sortRuns(list) {
@@ -554,40 +640,47 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
       const cmp = typeof av === 'number' && typeof bv === 'number'
         ? av - bv
         : String(av).localeCompare(String(bv), 'ru', { numeric: true });
-      if (cmp === 0) return b.at.localeCompare(a.at) || b.n - a.n;
+      if (cmp === 0) return stampMs(b) - stampMs(a) || String(b.id).localeCompare(String(a.id), 'ru');
       return cmp * sign;
     });
   }
 
   function reportDocs(run) {
-    const protocolReady = run.report === 'full' || run.report === 'protocol';
-    const appendixReady = run.report === 'full';
-    return [
-      { type: 'Протокол прогона', file: `01_Протокол_прогона_Пакет-${run.n}.pdf`, ready: protocolReady },
-      { type: 'Приложение к протоколу', file: `02_Приложение_к_протоколу_Пакет-${run.n}.pdf`, ready: appendixReady },
-      {
-        type: 'Размеченный PDF',
-        file: `Размеченный_Пакет-${run.n}.pdf`,
-        ready: true,
-        href: `/api/annotated-pdf?package=${run.n}`,
-        openHref: `/api/annotated-pdf?package=${run.n}&inline=1`,
-      },
-    ];
+    const documents = Array.isArray(run.documents) ? run.documents : [];
+    const docs = documents.map((doc) => {
+      const href = runHref(doc?.href);
+      const type = doc?.kind === 'protocol' ? 'Протокол прогона' : doc?.kind === 'appendix' ? 'Приложение к протоколу' : (doc?.kindLabel || doc?.kind || 'Документ');
+      return {
+        type,
+        file: typeof doc?.name === 'string' ? doc.name : '',
+        ready: doc?.ready === true && Boolean(href),
+        href,
+        openHref: href,
+      };
+    });
+    const annotatedHref = `/api/annotated-pdf?package=${encodeURIComponent(run.id)}`;
+    docs.push({
+      type: 'Размеченный PDF',
+      file: `Размеченный_${run.id}.pdf`,
+      ready: true,
+      href: annotatedHref,
+      openHref: `${annotatedHref}&inline=1`,
+    });
+    return docs;
   }
 
   function reportDocHtml(doc) {
-    const state = doc.ready ? 'PDF готов' : 'PDF не создан';
-    const title = doc.ready ? REPORT_DISABLED_TITLE : 'PDF не сформирован';
+    const stateText = doc.ready ? 'PDF готов' : 'PDF не сформирован';
     const actions = doc.ready && doc.href
       ? `<a class="btn btn-sm" href="${esc(doc.openHref ?? doc.href)}" target="_blank" rel="noopener" title="Открыть ${esc(doc.file)} в новой вкладке">${OPEN_ICON}<span>Открыть</span></a><a class="btn btn-sm btn-primary" href="${esc(doc.href)}" download="${esc(doc.file)}" title="Скачать ${esc(doc.file)}">${DOWNLOAD_ICON}<span>Скачать</span></a>`
-      : `<button type="button" class="btn btn-sm" disabled title="${esc(title)}">${OPEN_ICON}<span>Открыть</span></button><button type="button" class="btn btn-sm btn-primary" disabled title="${esc(title)}">${DOWNLOAD_ICON}<span>Скачать</span></button>`;
+      : `<button type="button" class="btn btn-sm" disabled title="PDF не сформирован">${OPEN_ICON}<span>Открыть</span></button><button type="button" class="btn btn-sm btn-primary" disabled title="PDF не сформирован">${DOWNLOAD_ICON}<span>Скачать</span></button>`;
     return `<div class="report-doc${doc.ready ? '' : ' is-missing'}">
       <span class="report-doc-icon" aria-hidden="true">${PDF_ICON}</span>
       <span class="report-doc-main">
         <span class="report-doc-type">${esc(doc.type)}</span>
         <span class="report-doc-file">${esc(doc.file)}</span>
       </span>
-      <span class="report-doc-state ${doc.ready ? 'is-ready' : 'is-missing'}">${state}</span>
+      <span class="report-doc-state ${doc.ready ? 'is-ready' : 'is-missing'}">${stateText}</span>
       <span class="report-doc-actions">${actions}</span>
     </div>`;
   }
@@ -596,18 +689,23 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     const docs = reportDocs(run);
     const readyFiles = docs.filter((doc) => doc.ready).length;
     const verdict = verdictOf(run);
-    const percent = run.total ? Math.round((run.pass / run.total) * 100) : 0;
-    $('#reports-title').textContent = `Отчеты пакета № ${run.n}`;
+    const domains = domainsOf(run);
+    const total = finiteNumber(run.checks);
+    const passRate = finiteNumber(run.passRate);
+    const totalText = total === null ? '—' : `${fmt(total)} ${plural(total, 'проверка', 'проверки', 'проверок')}`;
+    const passText = passRate === null ? '—' : `${esc(passRate)}% ок`;
+    const checksSummary = total === null && passRate === null ? '—' : `${totalText} · ${passText}`;
+    $('#reports-title').textContent = `Отчеты пакета ${run.id}`;
     const verdictEl = $('#reports-verdict');
     verdictEl.textContent = verdict.label;
     verdictEl.className = `verdict ${verdict.cls}`;
-    $('#reports-meta').textContent = `${formatDateTime(run.at)} · ${houseLabel(run)}`;
+    $('#reports-meta').textContent = `${displayStamp(run)} · ${houseLabel(run)}`;
     $('#reports-summary').innerHTML = `<dl class="reports-summary">
-      <div class="reports-summary-item"><dt>Документ требований</dt><dd>ТЗ, ревизия ${esc(run.tz)}</dd></div>
-      <div class="reports-summary-item"><dt>Разделы</dt><dd><span class="section-chips">${run.sections.map((section) => `<span class="section-chip">${esc(section)}</span>`).join('')}</span></dd></div>
-      <div class="reports-summary-item"><dt>Проверки</dt><dd>${fmt(run.total)} ${plural(run.total, 'проверка', 'проверки', 'проверок')} · ${percent}% ок</dd></div>
+      <div class="reports-summary-item"><dt>Документ требований</dt><dd>${esc(run.tz || '—')}</dd></div>
+      <div class="reports-summary-item"><dt>Разделы</dt><dd><span class="section-chips">${domains.map((section) => `<span class="section-chip">${esc(section)}</span>`).join('') || '—'}</span></dd></div>
+      <div class="reports-summary-item"><dt>Проверки</dt><dd>${checksSummary}</dd></div>
     </dl>`;
-    $('#reports-list').innerHTML = `<article class="report-card" data-package="${run.n}">
+    $('#reports-list').innerHTML = `<article class="report-card" data-run-id="${esc(run.id)}">
       <div class="report-card-head">
         <span class="report-card-title">Документы пакета</span>
         <span class="report-card-meta">Готово ${readyFiles} из ${docs.length}</span>
@@ -618,146 +716,399 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     $('#reports-body').scrollTop = 0;
   }
 
-  function collectCheckDocs(payload) {
-    const chapters = Array.isArray(payload?.data?.chapters) ? payload.data.chapters : [];
-    const items = [];
-    for (const chapter of chapters) {
-      for (const record of Array.isArray(chapter.records) ? chapter.records : []) {
-        if (!record || typeof record.id !== 'string') continue;
-        const results = Array.isArray(record.results) ? record.results : (record.result ? [record.result] : []);
-        const result = results.slice().sort((a, b) => Date.parse(b?.checkedAt || 0) - Date.parse(a?.checkedAt || 0))[0];
-        if (!result) continue;
-        const verdict = VERDICT_INFO[result.verdict] ?? VERDICT_INFO.nd;
-        const report = result.report ?? record.report ?? null;
-        items.push({
-          id: record.id,
-          title: record.short || record.title || record.id,
-          verdict: result.verdict ?? 'nd',
-          verdictLabel: verdict.label,
-          verdictClass: verdict.cls,
-          fact: result.fact || '—',
-          evidence: result.evidence || '',
-          note: result.note || '',
-          checkedAt: result.checkedAt || '',
-          jobId: result.jobId || '',
-          answer: result.answer || '',
-          approval: record.approval === true,
-          domain: record.domain || '',
-          section: record.section || '',
-          page: Number.isInteger(record.page) ? record.page : null,
-          rule: record.rule || '',
-          quote: record.quote || '',
-          reportHref: report && report.ready !== false && typeof report.href === 'string' ? report.href : '',
-          reportName: report?.name || `${record.id}.pdf`,
-        });
-      }
-    }
-    return items.sort((a, b) => (CHECK_ORDER[a.verdict] ?? 9) - (CHECK_ORDER[b.verdict] ?? 9) || a.id.localeCompare(b.id, 'ru', { numeric: true }));
+  function checkReportHref(check) {
+    const report = check?.report;
+    return report?.ready === true ? runHref(report.href) : '';
   }
 
-  function checkDocHtml(item) {
-    const reportAction = item.reportHref
-      ? `<a class="btn btn-sm" href="${esc(item.reportHref)}" download="${esc(item.reportName)}" title="Скачать PDF-отчет по проверке ${esc(item.id)}">${DOWNLOAD_ICON}<span>Отчет по проверке</span></a>`
-      : `<button type="button" class="btn btn-sm" disabled title="PDF-отчет по проверке не сформирован">${DOWNLOAD_ICON}<span>Отчет по проверке</span></button>`;
-    const time = item.checkedAt
-      ? `<time class="check-doc-time" datetime="${esc(item.checkedAt)}">${esc(formatStamp(item.checkedAt))}</time>`
-      : '<span class="check-doc-time">—</span>';
-    return `<article class="check-doc" data-check-id="${esc(item.id)}">
+  function targetShort(target) {
+    return [target?.id, target?.page ? `стр. ${target.page}` : ''].filter(Boolean).join(' · ');
+  }
+
+  function targetDetail(target) {
+    return [
+      target?.id,
+      target?.topic || target?.part,
+      target?.domain,
+      target?.section ? `п. ${target.section}` : '',
+      target?.page ? `стр. ${target.page}` : '',
+    ].filter(Boolean).join(' · ');
+  }
+
+  function checkDocHtml(check) {
+    const href = checkReportHref(check);
+    const reportAction = href
+      ? `<a class="btn btn-sm" href="${esc(href)}" download="${esc(check.report.name || `${check.id}.pdf`)}" title="Скачать PDF-отчет по проверке ${esc(check.id)}">${DOWNLOAD_ICON}<span>Отчет по проверке</span></a>`
+      : `<button type="button" class="btn btn-sm" disabled title="PDF не сформирован">${DOWNLOAD_ICON}<span>Отчет по проверке</span></button>`;
+    const targets = Array.isArray(check.targets) ? check.targets : [];
+    const targetTags = targets.map((target) => {
+      const label = targetShort(target);
+      if (!label) return '';
+      return `<span class="tag" title="${esc(targetDetail(target))}">${esc(label)}</span>`;
+    }).join('');
+    return `<article class="check-doc" data-check-id="${esc(check.id)}">
       <div class="check-doc-top">
         <div class="check-doc-main">
-          <span class="check-doc-id">${esc(item.id)}</span>
-          <span class="check-doc-title">${esc(item.title)}</span>
+          <span class="check-doc-id">${esc(check.id)}</span>
+          <span class="check-doc-title">${esc(check.title || check.id)}</span>
         </div>
-        <span class="verdict ${item.verdictClass}">${esc(item.verdictLabel)}</span>
+        <span class="verdict ${toneClass(check.tone)}">${esc(check.status || '—')}</span>
       </div>
-      <p class="check-doc-fact">${esc(item.fact)}</p>
+      <p class="check-doc-fact">${esc(check.conclusion || '—')}</p>
       <div class="check-doc-foot">
-        ${time}
-        ${item.approval ? '<span class="tag approval">Требует согласования</span>' : ''}
-        <button type="button" class="report-link" data-action="open-check" data-id="${esc(item.id)}" title="Открыть отчет проверки в окне">Отчет</button>
-        <span class="check-doc-actions">${reportAction}</span>
+        ${targetTags ? `<span class="check-doc-targets">${targetTags}</span>` : ''}
+        <button type="button" class="report-link" data-action="open-check" data-id="${esc(check.id)}" title="Открыть отчет проверки в окне">Отчет</button>
+        <span class="check-doc-actions">${reportAction}<button type="button" class="delete-btn" data-action="delete-check" data-check-id="${esc(check.id)}" aria-label="Удалить проверку ${esc(check.id)}" title="Удалить проверку">${CLOSE_ICON}</button></span>
       </div>
     </article>`;
+  }
+
+  function sortChecks(items) {
+    return items.slice().sort((a, b) => (CHECK_ORDER[a?.tone] ?? 9) - (CHECK_ORDER[b?.tone] ?? 9) || String(a.id).localeCompare(String(b.id), 'ru', { numeric: true }));
   }
 
   function renderCheckDocs() {
     const container = $('#check-docs');
     if (!container) return;
-    if (checkDocs.status === 'idle' || checkDocs.status === 'loading') {
-      container.innerHTML = `<section class="report-card" aria-label="Документы проверок">
-        <div class="report-card-head">
-          <span class="report-card-title">Документы проверок</span>
-        </div>
-        <div class="check-state" role="status">Загрузка отчётов проверок…</div>
-      </section>`;
+    const run = journal.runs.find((item) => item.id === activeRunId);
+    if (!run) {
+      container.innerHTML = '';
       return;
     }
-    if (checkDocs.status === 'error') {
+    const items = sortChecks(Array.isArray(run.checkItems) ? run.checkItems : []);
+    if (!items.length) {
       container.innerHTML = `<section class="report-card" aria-label="Документы проверок">
         <div class="report-card-head">
           <span class="report-card-title">Документы проверок</span>
         </div>
-        <div class="check-state">
-          <span>Отчёты проверок недоступны: ${esc(checkDocs.error)}</span>
-          <button type="button" class="btn btn-sm" data-action="retry-checks">Повторить</button>
-        </div>
-      </section>`;
-      return;
-    }
-    if (!checkDocs.items.length) {
-      container.innerHTML = `<section class="report-card" aria-label="Документы проверок">
-        <div class="report-card-head">
-          <span class="report-card-title">Документы проверок</span>
-        </div>
-        <div class="check-state">Сохранённых отчётов проверок пока нет.</div>
+        <div class="check-state">В прогоне нет сохранённых проверок.</div>
       </section>`;
       return;
     }
     container.innerHTML = `<section class="report-card" aria-label="Документы проверок">
       <div class="report-card-head">
         <span class="report-card-title">Документы проверок</span>
-        <span class="report-card-meta">${checkDocs.items.length} ${plural(checkDocs.items.length, 'проверка', 'проверки', 'проверок')} с отчётами</span>
+        <span class="report-card-meta">${items.length} ${plural(items.length, 'проверка', 'проверки', 'проверок')}</span>
       </div>
-      <div class="check-list">${checkDocs.items.map(checkDocHtml).join('')}</div>
+      <div class="check-list">${items.map(checkDocHtml).join('')}</div>
     </section>`;
   }
 
-  async function loadCheckDocs(force = false) {
-    if (checkDocs.status === 'loading') return;
-    if (!force && checkDocs.status === 'ready') return;
-    checkDocs.status = 'loading';
-    checkDocs.error = '';
-    renderCheckDocs();
-    try {
-      if (typeof fetch !== 'function') throw new Error('загрузка данных недоступна');
-      const response = await fetch('/api/experiment-data', { cache: 'no-store' });
-      const body = await response.json().catch(() => null);
-      if (!response.ok || !body?.data) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
-      checkDocs.items = collectCheckDocs(body);
-      checkDocs.status = 'ready';
-    } catch (error) {
-      checkDocs.status = 'error';
-      checkDocs.error = error?.message ?? String(error);
+  /* ---------- Разметка ответа агента ---------- */
+
+  // Ответ агента приходит в markdown; HTML в нём экранируется, адреса ограничены http(s) и вложениями.
+  const MD_HEADING = /^(#{1,6})\s+(.*)$/;
+  const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+  const MD_QUOTE = /^>\s?(.*)$/;
+  const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const MD_DIVIDER = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+  const MD_MARK = /(соответствует\s+частично|не\s+соответствует|соответствует|несоответств\p{L}*|отклонени\p{L}*|противоречи\p{L}*|не\s+подтвержд\p{L}*|не\s+применим\p{L}*|неприменим\p{L}*|не\s+проверен\p{L}*|не\s+закрыт\p{L}*|не\s+признан\p{L}*|не\s+установлен\p{L}*|ниже\s+требовани\p{L}*|выше\s+требовани\p{L}*|запросить|ограничение)/giu;
+  const MD_STATUS = /(PART\([^)]*\)|(?<![A-Za-zА-Яа-яЁё])(?:OK|NO|НЕТ)(?![A-Za-zА-Яа-яЁё]))/g;
+  const MD_STATUS_ONLY = /^(?:PART\([^)]*\)|OK|NO|НЕТ)$/;
+  const attachmentSource = (value) => {
+    const text = String(value ?? '').trim().replace(/\\/g, '/');
+    const at = text.lastIndexOf('/attachments/v1/objects/');
+    if (at < 0) return '';
+    const rest = text.slice(at + '/attachments/v1/objects/'.length);
+    return /^[^/]+\/[^/]+$/.test(rest) ? text : '';
+  };
+  const attachmentUrl = (file) => `/api/nw/attachment?path=${encodeURIComponent(file)}`;
+  const mdEmphasis = (text) => text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/(^|[\s(«"])_([^_\n]+)_(?=[\s.,;:!?)»]|$)/g, '$1<em>$2</em>');
+  const mdMark = (html) => html.split(/(<[^>]*>)/).map((part) => (part.startsWith('<') ? part : part.replace(MD_MARK, '<mark>$1</mark>'))).join('');
+  const mdCell = (text) => String(text ?? '').split(MD_STATUS).map((part) => (MD_STATUS_ONLY.test(part) ? `<mark>${esc(part)}</mark>` : mdInline(part))).join('');
+  const mdTarget = (raw) => {
+    const text = String(raw ?? '').trim();
+    const angled = /^<([^<>]*)>$/.exec(text);
+    return (angled ? angled[1] : text).trim();
+  };
+  const mdLink = (label, target) => {
+    const text = mdEmphasis(esc(label));
+    const address = mdTarget(target);
+    if (/^https?:\/\//i.test(address)) return `<a href="${esc(address)}" target="_blank" rel="noopener">${text}</a>`;
+    const file = attachmentSource(address);
+    if (file) return `<a href="${esc(attachmentUrl(file))}" target="_blank" rel="noopener">${text}</a>`;
+    const hint = label.trim() === address ? '' : `<span class="md-path">${esc(address)}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+  const mdImageSource = (target) => {
+    const address = mdTarget(target);
+    const file = attachmentSource(address);
+    return file ? attachmentUrl(file) : /^https?:\/\//i.test(address) ? address : '';
+  };
+  const mdImage = (alt, target) => {
+    const source = mdImageSource(target);
+    if (source) return `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    const text = mdEmphasis(esc(alt));
+    const hint = alt.trim() === mdTarget(target) ? '' : `<span class="md-path">${esc(mdTarget(target))}</span>`;
+    return `<span>${text}${hint}</span>`;
+  };
+  const mdFigure = (alt, target) => {
+    const source = mdImageSource(target);
+    if (!source) return '';
+    const picture = `<a href="${esc(source)}" target="_blank" rel="noopener"><img src="${esc(source)}" alt="${esc(alt)}" data-attachment="1" loading="lazy"></a>`;
+    return alt.trim() ? `<figure class="md-figure">${picture}<figcaption>${mdEmphasis(esc(alt))}</figcaption></figure>` : `<figure class="md-figure">${picture}</figure>`;
+  };
+  const mdInline = (text) => {
+    const codes = [];
+    const images = [];
+    const links = [];
+    let out = String(text ?? '').replace(/`([^`\n]+)`/g, (_, code) => {
+      codes.push(code);
+      return `\u0000${codes.length - 1}c\u0000`;
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, alt, target) => {
+      images.push({ alt, target });
+      return `\u0000${images.length - 1}i\u0000`;
+    });
+    out = out.replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, label, target) => {
+      links.push({ label, target });
+      return `\u0000${links.length - 1}l\u0000`;
+    });
+    out = mdEmphasis(esc(out));
+    out = mdMark(out);
+    return out.replace(/\u0000(\d+)([cil])\u0000/g, (_, index, kind) => {
+      const at = Number(index);
+      if (kind === 'c') return `<code>${esc(codes[at])}</code>`;
+      if (kind === 'i') return mdImage(images[at].alt, images[at].target);
+      return mdLink(links[at].label, links[at].target);
+    });
+  };
+  const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  const mdAlign = (line) => mdCells(line).map((cell) => {
+    const left = cell.startsWith(':');
+    const right = cell.endsWith(':');
+    if (left && right) return 'center';
+    if (right) return 'right';
+    if (left) return 'left';
+    return '';
+  });
+  const mdTable = (head, align, rows) => {
+    const th = head.map((cell, index) => `<th${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(cell)}</th>`).join('');
+    const body = rows.map((row) => `<tr>${head.map((_, index) => `<td${align[index] ? ` style="text-align:${align[index]}"` : ''}>${mdCell(row[index] ?? '')}</td>`).join('')}</tr>`).join('');
+    return `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+  };
+  const mdList = (rows) => {
+    let index = 0;
+    const build = (level) => {
+      const out = [];
+      while (index < rows.length) {
+        const row = rows[index];
+        if (row.indent > level) {
+          out.push(build(row.indent));
+          continue;
+        }
+        if (row.indent < level) break;
+        const tag = row.ordered ? 'ol' : 'ul';
+        const items = [];
+        while (index < rows.length && rows[index].indent === level && rows[index].ordered === row.ordered) {
+          const item = { text: rows[index].text, sub: '' };
+          index += 1;
+          if (index < rows.length && rows[index].indent > level) item.sub = build(rows[index].indent);
+          items.push(item);
+        }
+        out.push(`<${tag}>${items.map((item) => `<li>${mdInline(item.text)}${item.sub}</li>`).join('')}</${tag}>`);
+      }
+      return out.join('');
+    };
+    return rows.length ? build(rows[0].indent) : '';
+  };
+  const renderMarkdownBlocks = (text) => {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let index = 0;
+    while (index < lines.length) {
+      const line = lines[index];
+      if (!line.trim()) {
+        index += 1;
+        continue;
+      }
+      if (/^```/.test(line.trim())) {
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index].trim())) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        index += 1;
+        out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+        continue;
+      }
+      const heading = MD_HEADING.exec(line);
+      if (heading) {
+        const level = Math.min(heading[1].length + 3, 6);
+        out.push(`<h${level}>${mdInline(heading[2])}</h${level}>`);
+        index += 1;
+        continue;
+      }
+      if (MD_RULE.test(line)) {
+        out.push('<hr>');
+        index += 1;
+        continue;
+      }
+      if (MD_QUOTE.test(line)) {
+        const quote = [];
+        while (index < lines.length && MD_QUOTE.test(lines[index])) {
+          quote.push(MD_QUOTE.exec(lines[index])[1]);
+          index += 1;
+        }
+        out.push(`<blockquote>${mdInline(quote.join(' '))}</blockquote>`);
+        continue;
+      }
+      if (line.includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1])) {
+        const head = mdCells(line);
+        const align = mdAlign(lines[index + 1]);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && lines[index].trim() && lines[index].includes('|')) {
+          rows.push(mdCells(lines[index]));
+          index += 1;
+        }
+        out.push(mdTable(head, align, rows));
+        continue;
+      }
+      if (MD_ITEM.test(line)) {
+        const rows = [];
+        while (index < lines.length) {
+          const item = MD_ITEM.exec(lines[index]);
+          if (item) {
+            rows.push({ indent: item[1].length, ordered: /\d/.test(item[2]), text: item[3] });
+            index += 1;
+            continue;
+          }
+          if (!lines[index].trim()) break;
+          if (rows.length && /^\s+/.test(lines[index])) {
+            rows[rows.length - 1].text += ` ${lines[index].trim()}`;
+            index += 1;
+            continue;
+          }
+          break;
+        }
+        out.push(mdList(rows));
+        continue;
+      }
+      const paragraph = [];
+      while (index < lines.length && lines[index].trim() && !MD_HEADING.test(lines[index]) && !MD_RULE.test(lines[index])
+        && !MD_QUOTE.test(lines[index]) && !MD_ITEM.test(lines[index])
+        && !(lines[index].includes('|') && index + 1 < lines.length && MD_DIVIDER.test(lines[index + 1]))) {
+        paragraph.push(lines[index].trim());
+        index += 1;
+      }
+      if (paragraph.length) {
+        const source = paragraph.join(' ');
+        const picture = /^!\[([^\]]*)\]\(([^)]*)\)$/.exec(source.trim());
+        const figure = picture ? mdFigure(picture[1], picture[2]) : '';
+        out.push(figure || `<p>${mdInline(source)}</p>`);
+      } else index += 1;
     }
-    renderCheckDocs();
+    return out;
+  };
+  const renderMarkdown = (text) => renderMarkdownBlocks(text).join('');
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.dataset.attachment) return;
+    const label = document.createElement('span');
+    label.className = 'md-path';
+    label.textContent = image.alt || 'файл вложения';
+    const link = image.closest('a');
+    if (link) link.replaceChildren(label);
+    else image.replaceWith(label);
+  }, true);
+
+  function mdSection(field, title, text) {
+    const value = typeof text === 'string' ? text.trim() : '';
+    if (!value) return '';
+    return `<section class="check-report-section" data-field="${field}">
+      <h3 class="check-report-heading">${esc(title)}</h3>
+      <div class="md check-answer">${renderMarkdown(value)}</div>
+    </section>`;
   }
 
-  function checkReportHtml(item) {
-    const requirement = [item.section ? `п. ${item.section}` : '', item.page ? `стр. ${item.page}` : '', item.domain].filter(Boolean).join(' · ') || '—';
+  function mdListSection(field, title, items) {
+    const list = Array.isArray(items) ? items.filter((item) => typeof item === 'string' && item.trim()) : [];
+    if (!list.length) return '';
+    return `<section class="check-report-section" data-field="${field}">
+      <h3 class="check-report-heading">${esc(title)}</h3>
+      <div class="md check-answer"><ul>${list.map((item) => `<li>${mdInline(item)}</li>`).join('')}</ul></div>
+    </section>`;
+  }
+
+  function cropFigure(crop) {
+    if (crop?.ready !== true) {
+      const id = typeof crop?.id === 'string' ? crop.id.trim() : '';
+      if (!id) return '';
+      const caption = crop?.caption ? `<figcaption>${esc(crop.caption)}</figcaption>` : '';
+      return `<figure class="md-figure"><div class="crop-missing">Вырезка ${esc(id)} недоступна</div>${caption}</figure>`;
+    }
+    const href = runHref(crop?.href);
+    if (!href) return '';
+    const alt = crop?.caption || crop?.id || 'Вырезка';
+    const caption = crop?.caption ? `<figcaption>${esc(crop.caption)}</figcaption>` : '';
+    return `<figure class="md-figure"><a href="${esc(href)}" target="_blank" rel="noopener"><img src="${esc(href)}" alt="${esc(alt)}" loading="lazy"></a>${caption}</figure>`;
+  }
+
+  function factsHtml(facts) {
+    const list = Array.isArray(facts) ? facts.filter((fact) => fact && typeof fact === 'object') : [];
+    if (!list.length) return '';
+    const items = list.map((fact) => {
+      const sheet = typeof fact.sheet === 'string' && fact.sheet ? `<p class="check-fact-sheet">Лист ${esc(fact.sheet)}</p>` : '';
+      const text = typeof fact.text === 'string' && fact.text.trim() ? `<div class="md check-answer">${renderMarkdown(fact.text)}</div>` : '';
+      const crops = Array.isArray(fact.crops) ? fact.crops.map(cropFigure).filter(Boolean) : [];
+      const gallery = crops.length ? `<div class="md check-answer">${crops.join('')}</div>` : '';
+      return `<div class="check-fact">${sheet}${text}${gallery}</div>`;
+    }).join('');
+    return `<section class="check-report-section" data-field="facts">
+      <h3 class="check-report-heading">Факты</h3>
+      ${items}
+    </section>`;
+  }
+
+  function comparisonHtml(comparison) {
+    if (!comparison || !Array.isArray(comparison.header) || !comparison.header.length) return '';
+    const rows = Array.isArray(comparison.rows) ? comparison.rows : [];
+    return `<section class="check-report-section" data-field="comparison">
+      <h3 class="check-report-heading">Сверка с требованием</h3>
+      <div class="md check-answer">${mdTable(comparison.header, comparison.header.map(() => ''), rows)}</div>
+    </section>`;
+  }
+
+  function registryHtml(registry) {
+    const list = Array.isArray(registry) ? registry.filter((item) => item && typeof item.id === 'string' && item.id) : [];
+    if (!list.length) return '';
+    return `<section class="check-report-section" data-field="registry">
+      <h3 class="check-report-heading">Связи с реестром</h3>
+      <div class="md check-answer"><ul>${list.map((item) => `<li><span class="check-doc-id">${esc(item.id)}</span>${item.quote ? ` — ${mdInline(item.quote)}` : ''}</li>`).join('')}</ul></div>
+    </section>`;
+  }
+
+  function targetsHtml(targets) {
+    const list = Array.isArray(targets) ? targets.filter((target) => target && typeof target === 'object') : [];
+    if (!list.length) return '';
+    return `<section class="check-report-section" data-field="targets">
+      <h3 class="check-report-heading">Страницы в реестре</h3>
+      <div class="md check-answer"><ul>${list.map((target) => `<li>${esc(targetDetail(target))}</li>`).join('')}</ul></div>
+    </section>`;
+  }
+
+  function checkReportHtml(check) {
     const rows = [
-      ['ID', esc(item.id)],
-      ['Вердикт', esc(item.verdictLabel)],
-      ['Факт', esc(item.fact)],
-      ['Источник факта', esc(item.evidence || '—')],
-      item.note ? ['Примечание', esc(item.note)] : null,
-      ['Требование', esc(requirement)],
-      item.rule ? ['Правило', `<code>${esc(item.rule)}</code>`] : null,
-      item.quote ? ['Дословно в ТЗ', `«${esc(item.quote)}»`] : null,
-      item.jobId ? ['Задание агента', esc(item.jobId)] : null,
-    ].filter(Boolean);
+      ['ID', esc(check.id)],
+      ['Статус', esc(check.status || '—')],
+      ['Листы', esc(check.sheets || '—')],
+    ];
     return `<div class="check-report">
       <dl>${rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join('')}</dl>
-      ${item.answer ? `<div><h3 class="check-report-heading">Ответ агента</h3><pre class="check-answer">${esc(item.answer)}</pre></div>` : ''}
+      ${mdSection('requirement', 'Требование', check.requirement)}
+      ${mdSection('found', 'Установленный факт', check.found)}
+      ${mdSection('conclusion', 'Заключение', check.conclusion)}
+      ${targetsHtml(check.targets)}
+      ${registryHtml(check.registry)}
+      ${comparisonHtml(check.comparison)}
+      ${factsHtml(check.facts)}
+      ${mdListSection('remarks', 'Замечания', check.remarks)}
+      ${mdListSection('request', 'Запросы', check.request)}
     </div>`;
   }
 
@@ -769,9 +1120,9 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   function openCheckDialog(item) {
     $('#check-dialog-title').textContent = `Отчет проверки · ${item.id}`;
     const verdictEl = $('#check-dialog-verdict');
-    verdictEl.textContent = item.verdictLabel;
-    verdictEl.className = `verdict ${item.verdictClass}`;
-    $('#check-dialog-meta').textContent = [formatStamp(item.checkedAt), item.domain, item.section ? `п. ${item.section}` : ''].filter((value) => value && value !== '—').join(' · ');
+    verdictEl.textContent = item.status || '—';
+    verdictEl.className = `verdict ${toneClass(item.tone)}`;
+    $('#check-dialog-meta').textContent = [item.domain, item.section ? `п. ${item.section}` : ''].filter(Boolean).join(' · ');
     $('#check-dialog-body').innerHTML = checkReportHtml(item);
     $('#check-dialog-body').scrollTop = 0;
     if (typeof checkDialog.showModal === 'function') checkDialog.showModal();
@@ -780,45 +1131,71 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
 
   function rowHtml(run) {
     const verdict = verdictOf(run);
-    const percent = run.total ? Math.round((run.pass / run.total) * 100) : 0;
-    const segments = [
-      ['pass', run.pass], ['partial', run.partial], ['fail', run.fail], ['nd', run.nd],
-    ].filter(([, count]) => count > 0).map(([tone, count]) => `<span class="result-seg is-${tone}" style="width:${(count / run.total * 100).toFixed(2)}%"></span>`).join('');
-    const barLabel = `Результаты: ок ${run.pass}, частично ${run.partial}, не ок ${run.fail}, не проверено ${run.nd} из ${run.total}`;
-    const reportText = REPORT_TEXT[run.report] ?? REPORT_TEXT.none;
-    const meta = [`${run.minutes} мин`, reportText].join(' · ');
-    const label = `Пакет № ${run.n}, ${houseLabel(run)}, ${run.total} ${plural(run.total, 'проверка', 'проверки', 'проверок')}, ${verdict.label}`;
-    return `<article class="run-row" data-package="${run.n}" aria-label="${esc(label)}">
+    const total = finiteNumber(run.checks);
+    const passRate = finiteNumber(run.passRate);
+    const rows = statusRows(run);
+    const counts = {
+      pass: statusCount(run, 'pass'),
+      warn: statusCount(run, 'warn'),
+      fail: statusCount(run, 'fail'),
+      nd: statusCount(run, 'nd'),
+    };
+    const statusTotal = rows.reduce((sum, row) => sum + (finiteNumber(row.count) ?? 0), 0);
+    const barBase = total ?? statusTotal;
+    const segments = rows
+      .filter((row) => (finiteNumber(row.count) ?? 0) > 0)
+      .map((row) => {
+        const width = barBase ? ((finiteNumber(row.count) ?? 0) / barBase * 100).toFixed(2) : '0.00';
+        return `<span class="result-seg ${PILL_CLASS[row.tone] ?? 'is-nd'}" style="width:${width}%"></span>`;
+      }).join('');
+    const barLabel = `Результаты: ок ${counts.pass}, частично ${counts.warn}, не ок ${counts.fail}, не проверено ${counts.nd}${total === null ? '' : ` из ${total}`}`;
+    const documents = Array.isArray(run.documents) ? run.documents : [];
+    const readyDocs = documents.filter((doc) => doc?.ready === true).length;
+    const meta = `Готово ${readyDocs} из ${documents.length}`;
+    const domains = domainsOf(run);
+    const checksLabel = total === null ? 'число проверок не указано' : `${total} ${plural(total, 'проверка', 'проверки', 'проверок')}`;
+    const label = `Пакет ${run.id}, ${houseLabel(run)}, ${checksLabel}, ${verdict.label}`;
+    const pills = rows.map((row) => {
+      const count = finiteNumber(row.count);
+      const countText = count === null ? '—' : fmt(count);
+      const short = typeof row.label === 'string' && row.label
+        ? (PILL_SHORT_BY_LABEL[row.label] ?? row.label)
+        : (PILL_SHORT[row.tone] ?? '—');
+      const title = typeof row.label === 'string' && row.label ? ` title="${esc(row.label)}"` : '';
+      return `<span class="status-pill ${PILL_CLASS[row.tone] ?? 'is-nd'}"${title}><b>${countText}</b> ${esc(short)}</span>`;
+    }).join('');
+    const stamp = isoStamp(run);
+    const totalHtml = total === null
+      ? '<b>—</b>'
+      : `<b>${fmt(total)}</b> ${plural(total, 'проверка', 'проверки', 'проверок')}`;
+    const shareText = passRate === null ? '—' : `${esc(passRate)}% ок`;
+    return `<article class="run-row" data-run-id="${esc(run.id)}" aria-label="${esc(label)}">
       <div class="run-cell run-cell-pkg">
-        <span class="run-number">Пакет № ${run.n}</span>
-        <time class="run-date" datetime="${esc(run.at)}">${esc(formatDateTime(run.at))}</time>
+        <span class="run-number">Пакет ${esc(run.id)}</span>
+        <time class="run-date"${stamp ? ` datetime="${esc(stamp)}"` : ''}>${esc(displayStamp(run))}</time>
       </div>
       <div class="run-cell run-cell-house">
-        <span class="run-house">${esc(run.quarter)} · дом ${esc(run.house)}</span>
-        <span class="run-tz">ТЗ, ревизия ${esc(run.tz)}</span>
+        <span class="run-house">${esc(houseLabel(run))}</span>
+        <span class="run-tz">ТЗ, ревизия ${esc(run.rev)}</span>
       </div>
       <div class="run-cell run-cell-sections">
-        <div class="section-chips" aria-label="Разделы">${run.sections.map((section) => `<span class="section-chip">${esc(section)}</span>`).join('')}</div>
+        <div class="section-chips" aria-label="Разделы">${domains.map((section) => `<span class="section-chip">${esc(section)}</span>`).join('')}</div>
       </div>
       <div class="run-cell run-cell-checks">
         <div class="run-checks-head">
-          <span class="run-total"><b>${fmt(run.total)}</b> ${plural(run.total, 'проверка', 'проверки', 'проверок')}</span>
-          <span class="run-share">${percent}% ок</span>
+          <span class="run-total">${totalHtml}</span>
+          <span class="run-share">${shareText}</span>
         </div>
         <div class="result-bar" role="img" aria-label="${esc(barLabel)}">${segments}</div>
-        <div class="status-pills">
-          <span class="status-pill is-pass" title="Соответствует"><b>${fmt(run.pass)}</b> ок</span>
-          <span class="status-pill is-partial" title="Соответствует частично"><b>${fmt(run.partial)}</b> частично</span>
-          <span class="status-pill is-fail" title="Не соответствует"><b>${fmt(run.fail)}</b> не ок</span>
-          <span class="status-pill is-nd" title="Не проверено"><b>${fmt(run.nd)}</b> не проверено</span>
-        </div>
+        <div class="status-pills">${pills}</div>
       </div>
       <div class="run-cell run-cell-verdict">
         <span class="verdict ${verdict.cls}">${esc(verdict.label)}</span>
         <span class="run-meta">${esc(meta)}</span>
       </div>
       <div class="run-cell run-cell-action">
-        <button type="button" class="btn btn-sm run-report-btn" data-action="open-reports" data-package="${run.n}" aria-label="Отчеты пакета № ${run.n}"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3v8h-8z"/><path d="M9.5 2.5v3h3"/><path d="M6 8h4M6 10.5h4"/></svg>Отчеты</button>
+        <button type="button" class="btn btn-sm run-report-btn" data-action="open-reports" data-run-id="${esc(run.id)}" aria-label="Отчеты пакета ${esc(run.id)}"><svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5l3 3v8h-8z"/><path d="M9.5 2.5v3h3"/><path d="M6 8h4M6 10.5h4"/></svg>Отчеты</button>
+        <button type="button" class="delete-btn" data-action="delete-run" data-run-id="${esc(run.id)}" aria-label="Удалить пакет ${esc(run.id)}" title="Удалить пакет">${CLOSE_ICON}</button>
       </div>
     </article>`;
   }
@@ -837,13 +1214,56 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     }
   }
 
+  function renderJournalState() {
+    const stateEl = $('#journal-state');
+    $('#run-list').innerHTML = '';
+    $('#empty-state').hidden = true;
+    $('#result-count').textContent = 'Показано 0 из 0';
+    $('#reset-filters').disabled = !(state.search || state.period || state.house || state.section || state.result);
+    updateSortButtons();
+    stateEl.hidden = false;
+    if (journal.status === 'error') {
+      stateEl.innerHTML = `<p class="empty-title">Журнал прогонов недоступен</p><p>${esc(journal.error)}</p><button type="button" class="btn" data-action="retry-runs">Повторить</button>`;
+      return;
+    }
+    if (journal.status === 'ready') {
+      stateEl.innerHTML = '<p class="empty-title">Прогонов пока нет</p><p>В журнале ещё нет сохранённых пакетов проверок.</p>';
+      return;
+    }
+    stateEl.innerHTML = '<p class="empty-title">Загрузка журнала прогонов…</p><p>Получаем список сохранённых пакетов.</p>';
+  }
+
   function render() {
-    const shown = sortRuns(RUNS.filter(matches));
-    $('#result-count').textContent = `Показано ${shown.length} из ${RUNS.length}`;
+    if (journal.status !== 'ready' || !journal.runs.length) {
+      renderJournalState();
+      return;
+    }
+    $('#journal-state').hidden = true;
+    const shown = sortRuns(journal.runs.filter(matches));
+    $('#result-count').textContent = `Показано ${shown.length} из ${journal.runs.length}`;
     $('#run-list').innerHTML = shown.map(rowHtml).join('');
     $('#empty-state').hidden = shown.length > 0;
     $('#reset-filters').disabled = !(state.search || state.period || state.house || state.section || state.result);
     updateSortButtons();
+  }
+
+  async function loadRuns({ force = false } = {}) {
+    if (journal.status === 'loading' && !force) return;
+    journal.status = 'loading';
+    journal.error = '';
+    render();
+    try {
+      const response = await fetch('/api/report-runs', { cache: 'no-store' });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(body?.runs)) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      journal.runs = body.runs;
+      journal.status = 'ready';
+      updateFilters();
+    } catch (error) {
+      journal.status = 'error';
+      journal.error = error?.message ?? String(error);
+    }
+    render();
   }
 
   function resetFilters() {
@@ -871,8 +1291,89 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
   $('#reset-filters').addEventListener('click', resetFilters);
   $('#reset-empty').addEventListener('click', resetFilters);
 
+  const deleteDialog = $('#delete-dialog');
+  let pendingDeletion = null;
+  let deleteBusy = false;
+  const showDeleteError = (text) => {
+    const errorEl = $('#delete-error');
+    errorEl.textContent = text;
+    errorEl.hidden = !text;
+  };
+  const closeDeleteConfirm = () => {
+    pendingDeletion = null;
+    if (typeof deleteDialog.close === 'function') deleteDialog.close();
+    else deleteDialog.removeAttribute('open');
+  };
+  function openDeleteConfirm({ kind, runId, checkId = '' }) {
+    if (deleteBusy || deleteDialog.open) return;
+    const run = journal.runs.find((item) => item.id === runId);
+    pendingDeletion = { kind, runId, checkId };
+    $('#delete-title').textContent = kind === 'run' ? `Удалить пакет ${runId}?` : `Удалить проверку ${checkId}?`;
+    let message = '';
+    if (kind === 'run') {
+      message = `Будут безвозвратно удалены файлы прогона ${runId} и связанные актуальные результаты на странице «Проверки». Требования и задачи агенту сохранятся.`;
+    } else {
+      const count = Array.isArray(run?.checkItems) ? run.checkItems.length : (finiteNumber(run?.checks) ?? 0);
+      if (count <= 1) {
+        message = `Это последняя проверка: весь пакет ${runId} и его файлы будут удалены вместе со связанными актуальными результатами.`;
+      } else {
+        message = `Проверка ${checkId} будет удалена из прогона вместе с PDF и неиспользуемыми вырезками. Связанные актуальные результаты на странице «Проверки» также будут удалены, общие документы прогона пересоберутся.`;
+      }
+    }
+    $('#delete-message').textContent = message;
+    showDeleteError('');
+    $('#delete-ok').disabled = false;
+    $('#delete-ok').textContent = 'Удалить';
+    if (typeof deleteDialog.showModal === 'function') deleteDialog.showModal();
+    else deleteDialog.setAttribute('open', '');
+  }
+  async function confirmDeletion() {
+    if (!pendingDeletion || deleteBusy) return;
+    deleteBusy = true;
+    const request = pendingDeletion;
+    const okButton = $('#delete-ok');
+    okButton.disabled = true;
+    okButton.textContent = 'Удаление…';
+    showDeleteError('');
+    try {
+      const path = request.kind === 'run'
+        ? `/api/report-runs/${encodeURIComponent(request.runId)}`
+        : `/api/report-runs/${encodeURIComponent(request.runId)}/checks/${encodeURIComponent(request.checkId)}`;
+      const response = await fetch(path, { method: 'DELETE', headers: { accept: 'application/json' } });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error ?? `сервер ответил ${response.status}`);
+      await loadRuns({ force: true });
+      if (journal.status !== 'ready') throw new Error(journal.error || 'обновлённый журнал не загрузился');
+      const updatedRun = journal.runs.find((item) => item.id === request.runId);
+      if (request.kind === 'run' || !updatedRun) closeReportsDialog();
+      else if (reportsDialog.open) renderReportsDialog(updatedRun);
+      closeDeleteConfirm();
+    } catch (error) {
+      showDeleteError(error?.message ?? String(error));
+    } finally {
+      deleteBusy = false;
+      okButton.disabled = false;
+      okButton.textContent = 'Удалить';
+    }
+  }
+  $('#delete-cancel').addEventListener('click', () => {
+    if (!deleteBusy) closeDeleteConfirm();
+  });
+  deleteDialog.addEventListener('cancel', (event) => {
+    if (deleteBusy) {
+      event.preventDefault();
+      return;
+    }
+    closeDeleteConfirm();
+  });
+  deleteDialog.addEventListener('click', (event) => {
+    if (event.target === deleteDialog && !deleteBusy) closeDeleteConfirm();
+  });
+  $('#delete-ok').addEventListener('click', () => { void confirmDeletion(); });
+
   const reportsDialog = $('#reports-dialog');
   const openReportsDialog = (run) => {
+    activeRunId = run.id;
     renderReportsDialog(run);
     if (typeof reportsDialog.showModal === 'function') reportsDialog.showModal();
     else reportsDialog.setAttribute('open', '');
@@ -881,10 +1382,18 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (typeof reportsDialog.close === 'function') reportsDialog.close();
     else reportsDialog.removeAttribute('open');
   };
+  $('#journal-state').addEventListener('click', (event) => {
+    if (event.target.closest('[data-action="retry-runs"]')) void loadRuns();
+  });
   $('#run-list').addEventListener('click', (event) => {
+    const deleteButton = event.target.closest('[data-action="delete-run"]');
+    if (deleteButton) {
+      openDeleteConfirm({ kind: 'run', runId: deleteButton.dataset.runId });
+      return;
+    }
     const button = event.target.closest('[data-action="open-reports"]');
     if (!button) return;
-    const run = RUNS.find((item) => String(item.n) === button.dataset.package);
+    const run = journal.runs.find((item) => item.id === button.dataset.runId);
     if (run) openReportsDialog(run);
   });
   $('#reports-close').addEventListener('click', closeReportsDialog);
@@ -895,14 +1404,16 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     if (checkDialog.open) closeCheckDialog();
   });
   $('#check-docs').addEventListener('click', (event) => {
-    const retry = event.target.closest('[data-action="retry-checks"]');
-    if (retry) {
-      void loadCheckDocs(true);
+    const deleteButton = event.target.closest('[data-action="delete-check"]');
+    if (deleteButton) {
+      if (!activeRunId) return;
+      openDeleteConfirm({ kind: 'check', runId: activeRunId, checkId: deleteButton.dataset.checkId });
       return;
     }
     const button = event.target.closest('[data-action="open-check"]');
     if (!button) return;
-    const item = checkDocs.items.find((entry) => entry.id === button.dataset.id);
+    const run = journal.runs.find((item) => item.id === activeRunId);
+    const item = run?.checkItems?.find((entry) => entry.id === button.dataset.id);
     if (item) openCheckDialog(item);
   });
   $('#check-dialog-close').addEventListener('click', closeCheckDialog);
@@ -923,9 +1434,8 @@ window.addEventListener('error', (event) => { (window.__demoErrors ??= []).push(
     });
   }
 
-  initFilters();
   render();
-  void loadCheckDocs();
+  void loadRuns();
 })();
 </script>
 <script src="/assistant-render.js"></script>

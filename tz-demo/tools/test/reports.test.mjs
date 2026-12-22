@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lastCheckDates, recordCheckPdfs, REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
+import { lastCheckDates, projectRuns, recordCheckPdfs, REPORTS_MARKER, reportOutputFiles, reportsHtml } from '../reports.mjs';
 
 const DEMO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -62,6 +62,10 @@ test('проецируются прогон, два документа, стат
   assert.equal(run.documents[0].href, `runs/${encodeURIComponent(input.directory)}/01_%D0%9F%D1%80%D0%BE%D1%82%D0%BE%D0%BA%D0%BE%D0%BB.pdf`);
   assert.equal(JSON.stringify(data).includes('не проецируется'), false);
   assert.deepEqual(input, before);
+});
+
+test('чистая проекция projectRuns совпадает с встроенной в шаблон', () => {
+  assert.deepEqual(projectRuns([makeInput()]), payloadOf(reportsHtml(TEMPLATE, [makeInput()])).runs);
 });
 
 test('время обновления данных прогона: того же дня — ЧЧ:ММ, другого — дата и время', () => {

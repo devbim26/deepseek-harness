@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createExperimentServer, extractStructuredData } from '../serve.mjs';
@@ -80,6 +80,18 @@ test('сервер: страницы эксперимента, данные жи
   assert.equal((await fetch(`${base}/reports.html`)).status, 200);
   assert.equal((await fetch(`${base}/uploads.html`)).status, 200);
   assert.equal((await fetch(`${base}/serve.mjs`)).status, 404, 'исходники сервера не раздаются');
+
+  const iconSvg = await fetch(`${base}/favicon.svg`);
+  assert.equal(iconSvg.status, 200);
+  assert.equal(iconSvg.headers.get('content-type'), 'image/svg+xml');
+  assert.match(await iconSvg.text(), /aria-label="NW"/, 'SVG-эмблема NW');
+  const iconIco = await fetch(`${base}/favicon.ico`);
+  assert.equal(iconIco.status, 200);
+  assert.equal(iconIco.headers.get('content-type'), 'image/x-icon');
+  assert.ok((await iconIco.arrayBuffer()).byteLength > 0, 'ICO-эмблема NW');
+  const touchIcon = await fetch(`${base}/apple-touch-icon.png`);
+  assert.equal(touchIcon.status, 200);
+  assert.equal(touchIcon.headers.get('content-type'), 'image/png');
 
   const dataAnswer = await fetch(`${base}/api/experiment-data`);
   assert.equal(dataAnswer.status, 200);
@@ -250,6 +262,8 @@ test('сервер: статика ассистента, маршрут /api/ass
     assert.match(html, /<link rel="stylesheet" href="\/assistant\.css">/, `${page}: стили ассистента`);
     assert.match(html, /<script src="\/assistant-render\.js"><\/script>/, `${page}: рендерер ассистента`);
     assert.match(html, /<script src="\/assistant\.js"><\/script>/, `${page}: скрипт ассистента`);
+    assert.match(html, /<link rel="icon" href="\/favicon\.ico" sizes="any">/, `${page}: ICO-иконка`);
+    assert.match(html, /<link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml">/, `${page}: SVG-эмблема NW`);
   }
 });
 
@@ -277,11 +291,152 @@ test('сервер: маршрут размеченного PDF проверяе
   const unknownRun = await fetch(`${base}/api/annotated-pdf?run=missing&check=%D0%9F-01`);
   assert.equal(unknownRun.status, 404);
   const badPackage = await fetch(`${base}/api/annotated-pdf?package=abc`);
-  assert.equal(badPackage.status, 400);
-  const noDemo = await fetch(`${base}/api/annotated-pdf?package=28`);
-  assert.equal(noDemo.status, 502, 'без живого демо пакетный размеченный PDF отвечает 502');
-  assert.match((await noDemo.json()).error, /живой сервер демо/);
+  assert.equal(badPackage.status, 404, 'пакет — идентификатор прогона, отсутствующий прогон даёт 404');
+  const traversal = await fetch(`${base}/api/annotated-pdf?package=..%2Foutside`);
+  assert.equal(traversal.status, 400, 'выход из каталога прогонов отклоняется');
+  assert.match((await traversal.json()).error, /идентификатор прогона/);
+  const dotPackage = await fetch(`${base}/api/annotated-pdf?package=..`);
+  assert.equal(dotPackage.status, 400, 'идентификатор «..» отклоняется до чтения файлов');
+  assert.match((await dotPackage.json()).error, /идентификатор прогона/);
   assert.equal((await fetch(`${base}/api/annotated-pdf?record=X`, { method: 'POST' })).status, 405);
+  assert.equal(backendSeen.some((url) => url.startsWith('/api/annotated-pdf')), false, 'маршрут обрабатывается экспериментом, а не прокси');
+});
+
+test('сервер: API журнала прогонов обслуживается сервисом до прокси', async (t) => {
+  const calls = [];
+  const backendSeen = [];
+  const backend = createServer((req, res) => {
+    backendSeen.push(req.url);
+    res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет маршрута"}');
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => new Promise((resolvePromise) => backend.close(resolvePromise)));
+
+  const runId = '2026-12-05-7.3-first-batch';
+  const checkId = 'П-01';
+  const reportService = {
+    listRuns: async () => [{ id: runId, checks: 1 }],
+    deleteRun: async (id) => {
+      calls.push(['run', id]);
+      if (id === 'missing') throw Object.assign(new Error(`прогон ${id} не найден`), { status: 404 });
+      if (id === 'broken') throw new Error('сбой без статуса');
+      if (id === 'recovery') {
+        throw Object.assign(new Error('не удалось восстановить данные; резервная копия: C:/tmp/work'), { status: 500, recoveryPath: 'C:/tmp/work' });
+      }
+      return { deleted: 'run', runId: id, recordIds: [] };
+    },
+    deleteCheck: async (id, check) => {
+      calls.push(['check', id, check]);
+      return { deleted: 'check', runId: id, checkId: check, recordIds: [] };
+    },
+  };
+  const server = createExperimentServer({ backend: backendUrl, reportService });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const list = await fetch(`${base}/api/report-runs`);
+  assert.equal(list.status, 200);
+  assert.deepEqual(await list.json(), { runs: [{ id: runId, checks: 1 }] });
+  assert.equal((await fetch(`${base}/api/report-runs`, { method: 'POST' })).status, 405);
+  assert.equal((await fetch(`${base}/api/report-runs/${runId}`)).status, 405, 'чтение одного прогона не поддерживается');
+
+  const deletedRun = await fetch(`${base}/api/report-runs/${runId}`, { method: 'DELETE' });
+  assert.equal(deletedRun.status, 200);
+  assert.deepEqual(await deletedRun.json(), { deleted: 'run', runId, recordIds: [] });
+
+  const deletedCheck = await fetch(`${base}/api/report-runs/${runId}/checks/${encodeURIComponent(checkId)}`, { method: 'DELETE' });
+  assert.equal(deletedCheck.status, 200);
+  assert.deepEqual(await deletedCheck.json(), { deleted: 'check', runId, checkId, recordIds: [] });
+  assert.deepEqual(calls, [['run', runId], ['check', runId, checkId]]);
+
+  const missing = await fetch(`${base}/api/report-runs/missing`, { method: 'DELETE' });
+  assert.equal(missing.status, 404);
+  assert.match((await missing.json()).error, /не найден/);
+  const broken = await fetch(`${base}/api/report-runs/broken`, { method: 'DELETE' });
+  assert.equal(broken.status, 500);
+  assert.match((await broken.json()).error, /сбой без статуса/);
+  const recovery = await fetch(`${base}/api/report-runs/recovery`, { method: 'DELETE' });
+  assert.equal(recovery.status, 500);
+  assert.deepEqual(await recovery.json(), {
+    error: 'не удалось восстановить данные; резервная копия: C:/tmp/work',
+    recoveryPath: 'C:/tmp/work',
+  });
+
+  // Неканонические пути под /api/report-runs отклоняются локально и не уходят в общий прокси.
+  const callsBefore = calls.length;
+  for (const path of [
+    '/api/report-runs/%2e%2e%2Foutside',
+    `/api/report-runs/${runId}/checks/`,
+    `/api/report-runs/${runId}/checks/${encodeURIComponent(checkId)}%2Fextra`,
+    '/api/report-runs/',
+  ]) {
+    const rejected = await rawRequest(`${base}${path}`, { method: 'DELETE' });
+    assert.equal(rejected.status, 400, `${path}: неканонический путь отклонён`);
+    assert.match(JSON.parse(rejected.body.toString('utf8')).error, /некорректный путь журнала прогонов/);
+  }
+  assert.equal(calls.length, callsBefore, 'неканонические пути не вызывают сервис удаления');
+  assert.equal(backendSeen.some((url) => url.startsWith('/api/report-runs')), false, 'API журнала не уходит в прокси');
+});
+
+test('сервер: размеченный PDF пакета собирается по идентификатору прогона, а не по номеру', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'tz-annotated-package-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const runId = '2026-12-05-7.3-first-batch';
+  const runsDir = join(root, 'runs');
+  const runDir = join(runsDir, runId);
+  const repoRoot = join(root, 'repo');
+  await mkdir(join(runDir, 'crops'), { recursive: true });
+  await mkdir(join(repoRoot, 'docs'), { recursive: true });
+  // checks.json вне каталога прогонов: не должен читаться через package=..
+  await writeFile(join(root, 'checks.json'), `${JSON.stringify({
+    run: { id: '..' },
+    documents: [{ set: '7.3-АР', file: 'repo/docs/7.3-АР.pdf' }],
+    checks: [{ id: 'П-01', status: 'соответствует', title: 'Внешний файл', facts: [] }],
+  })}\n`);
+  await writeFile(join(repoRoot, 'docs', '7.3-АР.pdf'), '%PDF-1.4 source');
+  await writeFile(join(runDir, 'checks.json'), `${JSON.stringify({
+    run: { id: runId },
+    documents: [{ set: '7.3-АР', file: 'docs/7.3-АР.pdf' }],
+    checks: [{ id: 'П-01', status: 'соответствует', title: 'Высота потолков', facts: [] }],
+  }, null, 2)}\n`);
+  const stub = join(root, 'plan-stub.mjs');
+  await writeFile(stub, "import { readFileSync, writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[3], readFileSync(process.argv[2], 'utf8'));\n");
+
+  const backendSeen = [];
+  const backend = createServer((req, res) => {
+    backendSeen.push(req.url);
+    res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }).end('{"error":"нет маршрута"}');
+  });
+  const backendUrl = await listen(backend);
+  t.after(() => new Promise((resolvePromise) => backend.close(resolvePromise)));
+
+  const server = createExperimentServer({
+    backend: backendUrl,
+    annotatedRunsDir: runsDir,
+    annotatedRepoRoot: repoRoot,
+    annotatedScript: stub,
+    annotatedPython: process.execPath,
+  });
+  const base = await listen(server);
+  t.after(() => new Promise((resolvePromise) => server.close(resolvePromise)));
+
+  const answer = await fetch(`${base}/api/annotated-pdf?package=${encodeURIComponent(runId)}&inline=1`);
+  assert.equal(answer.status, 200, 'идентификатор прогона не ограничен цифрами');
+  assert.equal(answer.headers.get('content-type'), 'application/pdf');
+  const disposition = answer.headers.get('content-disposition');
+  assert.match(disposition, /^inline;/);
+  assert.ok(disposition.includes(`filename*=UTF-8''${encodeURIComponent(`Размеченный_${runId}.pdf`)}`));
+  const plan = JSON.parse(await answer.text());
+  assert.equal(plan.title, `Размеченный PDF · ${runId}`);
+  assert.equal(plan.subject, 'Проверок в пакете: 1');
+  assert.equal(plan.documents.length, 0, 'проверка без вырезок не подключает исходный PDF');
+  assert.equal(plan.notes.length, 1);
+  assert.match(plan.notes[0].comment, /Проверка П-01/);
+  assert.match(plan.notes[0].comment, /сводной странице/);
+  assert.deepEqual(plan.checks.map((check) => check.id), ['П-01']);
+  const dotPackage = await fetch(`${base}/api/annotated-pdf?package=..`);
+  assert.equal(dotPackage.status, 400, 'checks.json вне каталога прогонов не читается через package=..');
+  assert.match((await dotPackage.json()).error, /идентификатор прогона/);
   assert.equal(backendSeen.some((url) => url.startsWith('/api/annotated-pdf')), false, 'маршрут обрабатывается экспериментом, а не прокси');
 });
 
@@ -303,6 +458,10 @@ test('сервер: публичный хост закрыт паролем, с�
   const loginPage = await rawRequest(publicUrl('/login'), { headers: publicHeaders });
   assert.equal(loginPage.status, 200);
   assert.match(loginPage.body.toString('utf8'), /action="\/login"/);
+  assert.match(loginPage.body.toString('utf8'), /<link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml">/, 'эмблема NW на входе');
+  const publicIcon = await rawRequest(publicUrl('/favicon.svg'), { headers: publicHeaders });
+  assert.equal(publicIcon.status, 200, 'иконка сайта открыта до входа');
+  assert.equal(publicIcon.headers['content-type'], 'image/svg+xml');
 
   const wrong = await rawRequest(publicUrl('/login'), {
     method: 'POST',

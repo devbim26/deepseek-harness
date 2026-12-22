@@ -11,7 +11,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -27,7 +29,10 @@ import { createDoc6Client } from './assistant-doc6.mjs';
 import { createConsultantClient } from './assistant-consultant.mjs';
 import { createAssistantRoutes } from './assistant.mjs';
 import { createAnnotatedPdf } from './annotated.mjs';
-import { typicalTask } from '../tools/agent-tasks.mjs';
+import { readTasks, typicalTask } from '../tools/agent-tasks.mjs';
+import { currentRevision, DATA, loadRevision, readRegistry } from '../tools/lib.mjs';
+import { readJson } from '../tools/report-store.mjs';
+import { createReportRuns } from '../tools/report-runs.mjs';
 import { RESULT_INSTRUCTION, fallbackResultFromAnswer, resultFromAnswer } from '../tools/structured-update.mjs';
 
 const DEFAULT_PORT = 8770;
@@ -49,6 +54,12 @@ const ASSISTANT_STATIC = {
   '/assistant.js': { file: 'assistant.js', type: 'text/javascript; charset=utf-8' },
   '/assistant.css': { file: 'assistant.css', type: 'text/css; charset=utf-8' },
   '/assistant-render.js': { file: 'assistant-render.js', type: 'text/javascript; charset=utf-8' },
+};
+// Эмблема NW для вкладки и закладки браузера: общая для всех страниц и страницы входа.
+const SITE_STATIC = {
+  '/favicon.ico': { file: 'favicon.ico', type: 'image/x-icon' },
+  '/favicon.svg': { file: 'favicon.svg', type: 'image/svg+xml' },
+  '/apple-touch-icon.png': { file: 'apple-touch-icon.png', type: 'image/png' },
 };
 const STATIC_PAGES = {
   '/': 'index.html',
@@ -157,6 +168,30 @@ function statusOfError(error) {
   return httpStatusOfError(error);
 }
 
+// Тема части ТЗ без «Раздел N»/«Глава N» — как в проекции реестра build.mjs.
+function partTopic(name) {
+  const match = /^(Раздел \d+|Глава \d+)[.\s]+(.+)$/.exec(name);
+  if (!match) throw new Error(`Ревизия: не разобрать название части «${name}».`);
+  return match[2].replace(/^«|»$/g, '');
+}
+
+// Контекст проекции журнала прогонов: тот же, что у build.mjs — реестр текущей ревизии,
+// настроенные проверки и дома. Читается по запросу журнала, чтобы не трогать данные при старте.
+function reportContext() {
+  const revision = loadRevision(currentRevision());
+  const records = readRegistry(revision);
+  if (!records) throw new Error(`Реестр ревизии ${revision.n}: нет файла registry.json`);
+  const partTopics = new Map(revision.parts.map((part) => [part.id, partTopic(part.name)]));
+  const registry = records.map(({ id, cls, severity, domain, section, page, part, partName }) => ({
+    id, cls, severity, domain, section, page, part, topic: partTopics.get(part) ?? partName,
+  }));
+  return {
+    registry,
+    configuredIds: [...readTasks().tasks.keys()],
+    buildings: readJson(resolve(DATA, 'buildings.json'), 'buildings.json'),
+  };
+}
+
 // Объект DATA из собранной страницы структурированного ТЗ: маркер «const DATA = », затем сбалансированный
 // по скобкам JSON (строки и экранирование учитываются, реальные переводы строк внутри JSON исключены).
 /**
@@ -237,6 +272,7 @@ export function extractStructuredData(html) {
  * @param {string} [options.annotatedScript] Скрипт сборки размеченного PDF.
  * @param {string} [options.annotatedPython] Команда Python с PyMuPDF.
  * @param {string} [options.annotatedRepoRoot] Корень чекаута с исходными PDF документации.
+ * @param {object} [options.reportService] Сервис журнала прогонов (подменяется в тестах).
  * @param {string} [options.publicHost] Публичное имя хоста за туннелем, закрытое паролем.
  * @param {string} [options.password] Пароль входа под публичным именем хоста (TZ_DEMO_PASSWORD).
  * @returns {import('node:http').Server} HTTP-сервер, готовый к listen.
@@ -273,6 +309,7 @@ export function createExperimentServer({
   annotatedScript = ANNOTATED_SCRIPT,
   annotatedPython = ANNOTATED_PYTHON,
   annotatedRepoRoot = REPO_ROOT,
+  reportService = null,
   drawing5Url = process.env.TZ_DRAWING5_URL ?? process.env.DRAWING5_SERVER_URL ?? 'http://127.0.0.1:8808',
   drawing5Token = process.env.DRAWING5_API_KEY ?? process.env.DRAWING5_KEY ?? '',
   drawing5Fetch = fetch,
@@ -291,6 +328,7 @@ export function createExperimentServer({
   const consultant = createConsultantClient({ nwUrl, agentId: docAgentId, timeoutMs: assistantTimeoutMs });
   const assistantRoute = createAssistantRoutes({ doc6, consultant, contextOf: consultantContext, pollMs: assistantPollMs, runTimeoutMs: assistantRunTimeoutMs });
   const annotatedPdf = createAnnotatedPdf({ runsDir: annotatedRunsDir, repoRoot: annotatedRepoRoot, scriptPath: annotatedScript, python: annotatedPython });
+  const reportRuns = reportService ?? createReportRuns({ runsDir: RUNS_DIR, context: reportContext });
   const root = resolve(siteDir);
   const requestBackend = backendUrl.protocol === 'https:' ? httpsRequest : httpRequest;
   let cache = null;
@@ -338,7 +376,7 @@ export function createExperimentServer({
     });
   }
 
-  // Самодостаточная страница входа: до сессии она не запрашивает внешние файлы.
+  // Самодостаточная страница входа: стили встроены, иконки — общие файлы сайта.
   function loginPage(wrongPassword) {
     const note = wrongPassword ? '<span class="error">Неверный пароль. Попробуйте ещё раз.</span>' : '';
     return `<!doctype html>
@@ -347,6 +385,9 @@ export function createExperimentServer({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>TZ control — вход</title>
 <style>
 :root { color-scheme: light dark; }
@@ -400,11 +441,12 @@ button:hover { background: #1976d2; }
 `;
   }
 
-  // Замок публичного доступа: под публичным именем хоста без сессии любой путь ведёт на /login.
-  // Петля проходит мимо замка без пароля. Возвращает true, если запрос закрыт замком.
+  // Замок публичного доступа: под публичным именем хоста без сессии любой путь, кроме иконок сайта,
+  // ведёт на /login. Петля проходит мимо замка без пароля. Возвращает true, если запрос закрыт замком.
   async function gate(req, res, pathname) {
     if (isLocalHost(req) || !isPublicHost(req)) return false;
     const method = req.method ?? 'GET';
+    if (Object.hasOwn(SITE_STATIC, pathname)) return false;
     if (password === '') {
       sendText(res, 500, 'Пароль публичного доступа не настроен: задайте TZ_DEMO_PASSWORD в .env и перезапустите сервер.');
       return true;
@@ -619,6 +661,34 @@ button:hover { background: #1976d2; }
       });
     } catch (error) {
       sendJson(res, statusOfError(error), { error: error.message });
+    }
+    return true;
+  }
+
+  // Журнал прогонов и удаление прогона или проверки: запросы обслуживаются локальным сервисом
+  // до общего прокси и данных живой страницы.
+  async function reportRunsRoute(req, res, pathname) {
+    const checkMatch = /^\/api\/report-runs\/([^/]+)\/checks\/([^/]+)$/.exec(pathname);
+    const runMatch = /^\/api\/report-runs\/([^/]+)$/.exec(pathname);
+    const isCollection = pathname === '/api/report-runs';
+    if (!isCollection && !pathname.startsWith('/api/report-runs/')) return false;
+    try {
+      // Журнал и удаление не проксируются: любой путь под /api/report-runs, не совпавший
+      // с каноническими маршрутами, отклоняется локально.
+      if (!isCollection && !runMatch && !checkMatch) throw new RequestError(400, 'некорректный путь журнала прогонов');
+      const method = req.method ?? 'GET';
+      if (isCollection) {
+        if (method !== 'GET' && method !== 'HEAD') throw new RequestError(405, `метод ${method} не поддерживается`);
+        sendJson(res, 200, { runs: await reportRuns.listRuns() });
+      } else {
+        if (method !== 'DELETE') throw new RequestError(405, `метод ${method} не поддерживается`);
+        const result = checkMatch
+          ? await reportRuns.deleteCheck(checkMatch[1], checkMatch[2])
+          : await reportRuns.deleteRun(runMatch[1]);
+        sendJson(res, 200, result);
+      }
+    } catch (error) {
+      sendJson(res, statusOfError(error), { error: error.message, ...(error.recoveryPath ? { recoveryPath: error.recoveryPath } : {}) });
     }
     return true;
   }
@@ -962,20 +1032,9 @@ button:hover { background: #1976d2; }
     req.pipe(upstream);
   }
 
-  // Размеченный PDF: оригинал документации с выделениями и комментариями всех проверок пакета
-  // (?package=<номер>, проверки — сохранённые результаты живого демо) или одной проверки
-  // (?record=<ID записи> либо ?run=<прогон>&check=<ID проверки>). ?inline=1 отдаёт файл для просмотра в окне.
-  const resultRecordIds = (data) => {
-    const ids = [];
-    for (const chapter of Array.isArray(data?.chapters) ? data.chapters : []) {
-      for (const record of Array.isArray(chapter.records) ? chapter.records : []) {
-        if (typeof record?.id !== 'string') continue;
-        const results = Array.isArray(record.results) ? record.results : (record.result ? [record.result] : []);
-        if (results.length) ids.push(record.id);
-      }
-    }
-    return [...new Set(ids)];
-  };
+  // Размеченный PDF: оригинал документации с выделениями и комментариями всех проверок выбранного
+  // прогона (?package=<идентификатор прогона>) или одной проверки (?record=<ID записи> либо
+  // ?run=<прогон>&check=<ID проверки>). ?inline=1 отдаёт файл для просмотра в окне.
   async function annotatedPdfRoute(req, res, pathname, search) {
     if (pathname !== ANNOTATED_API) return false;
     try {
@@ -985,34 +1044,30 @@ button:hover { background: #1976d2; }
       const recordId = (params.get('record') ?? '').trim();
       const run = (params.get('run') ?? '').trim();
       const checkId = (params.get('check') ?? '').trim();
-      const packageNumber = (params.get('package') ?? '').trim();
+      const packageRun = (params.get('package') ?? '').trim();
       const inline = params.get('inline') === '1';
-      if (!packageNumber && !recordId && !(run && checkId)) {
+      if (!packageRun && !recordId && !(run && checkId)) {
         throw new RequestError(400, 'нужен параметр package, record или пара run и check');
       }
-      let pdf;
-      if (packageNumber) {
-        if (!/^\d+$/.test(packageNumber)) throw new RequestError(400, 'параметр package — номер пакета');
-        let snapshot;
-        try {
-          snapshot = await loadStructured();
-        } catch (error) {
-          throw new RequestError(502, error.message);
-        }
-        const recordIds = resultRecordIds(snapshot.data);
-        if (!recordIds.length) throw new RequestError(404, 'в живом демо нет сохранённых результатов проверок');
-        pdf = await annotatedPdf({ recordIds, packageNumber });
-      } else {
-        pdf = await annotatedPdf({ recordId, run, checkId });
-      }
+      const pdf = packageRun
+        ? await annotatedPdf({ packageRun })
+        : await annotatedPdf({ recordId, run, checkId });
       res.writeHead(200, {
         'content-type': 'application/pdf',
-        'content-length': pdf.body.length,
+        'content-length': pdf.size,
         'content-disposition': `${inline ? 'inline' : 'attachment'}; filename="annotated.pdf"; filename*=UTF-8''${encodeURIComponent(pdf.filename)}`,
         'cache-control': 'no-store',
       });
-      res.end(method === 'HEAD' ? undefined : pdf.body);
+      if (method === 'HEAD') {
+        res.end();
+      } else {
+        await pipeline(createReadStream(pdf.path), res);
+      }
     } catch (error) {
+      if (res.headersSent) {
+        res.destroy();
+        return true;
+      }
       if (statusOfError(error) === 500) console.error('[сервер] размеченный PDF:', error);
       sendJson(res, statusOfError(error), { error: error.message });
     }
@@ -1024,16 +1079,12 @@ button:hover { background: #1976d2; }
       sendText(res, 405, 'метод не поддерживается');
       return;
     }
-    if (pathname === '/favicon.ico') {
-      res.writeHead(204).end();
-      return;
-    }
     const legacy = LEGACY_PAGES[pathname];
     if (legacy) {
       res.writeHead(303, { 'cache-control': 'no-store', location: `${legacy}${search}`, 'referrer-policy': 'no-referrer' }).end();
       return;
     }
-    const asset = ASSISTANT_STATIC[pathname];
+    const asset = ASSISTANT_STATIC[pathname] ?? SITE_STATIC[pathname];
     const name = STATIC_PAGES[pathname] ?? asset?.file;
     if (!name) {
       sendText(res, 404, 'Не найдено');
@@ -1071,6 +1122,7 @@ button:hover { background: #1976d2; }
       }
       if (await gate(req, res, pathname)) return;
       if (await uploadParseActionRoute(req, res, pathname)) return;
+      if (await reportRunsRoute(req, res, pathname)) return;
       if (await experimentDataRoute(req, res, pathname)) return;
       if (await documentTasksRoute(req, res, pathname)) return;
       if (await experimentJobsRoute(req, res, pathname)) return;

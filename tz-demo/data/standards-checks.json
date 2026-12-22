@@ -2301,6 +2301,354 @@
         "inactive": 3,
         "notFound": 4
       }
+    },
+    {
+      "quarter": "Квартал 3",
+      "house": "3.3",
+      "key": "ТЗ|tz_20261219122929_06422f|v1",
+      "group": "ТЗ",
+      "file": "ТЗ по жилым домам. Ревизия 5 от 06.08.2026.pdf",
+      "version": "v1",
+      "versionLabel": "ревизия 5",
+      "documentId": "tz_20261219122929_06422f",
+      "status": "done",
+      "checkedAt": "2026-12-21T12:39:24.161Z",
+      "taskId": "",
+      "error": "",
+      "mentions": 44,
+      "total": 26,
+      "standards": [
+        {
+          "code": "ГОСТ 1016-96",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            252
+          ]
+        },
+        {
+          "code": "ГОСТ 10354-82",
+          "name": "ГОСТ 10354-82 «Пленка полиэтиленовая. Технические условия»",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            17
+          ]
+        },
+        {
+          "code": "ГОСТ 23279-2012",
+          "name": "Сетки арматурные сварные для железобетонных конструкций и…",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            17
+          ]
+        },
+        {
+          "code": "ГОСТ 30021-93",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            252,
+            258
+          ]
+        },
+        {
+          "code": "ГОСТ 30893-2002",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            252
+          ]
+        },
+        {
+          "code": "ГОСТ 33984.1-2016",
+          "name": "Лифты. Общие требования безопасности к устройству и устан…",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            266
+          ]
+        },
+        {
+          "code": "ГОСТ 34756-2021",
+          "name": "",
+          "status": "not_found",
+          "is_active": false,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            271
+          ]
+        },
+        {
+          "code": "СН 1.02.02-2023",
+          "name": "Состав и содержание проектной документации",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            9,
+            10,
+            22
+          ]
+        },
+        {
+          "code": "СН 2.02.05-2020",
+          "name": "Пожарная безопасность зданий и сооружений",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            16,
+            19
+          ]
+        },
+        {
+          "code": "СН 2.04.01-2020",
+          "name": "Защита от шума",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            28
+          ]
+        },
+        {
+          "code": "СН 2.04.02",
+          "name": "Здания и сооружения. Энергетическая эффективность",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            15
+          ]
+        },
+        {
+          "code": "СН 3.02.01-2019",
+          "name": "Жилые здания",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            5,
+            16,
+            73,
+            74,
+            225
+          ]
+        },
+        {
+          "code": "СН 3.02.02-2019",
+          "name": "Общественные здания",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            225
+          ]
+        },
+        {
+          "code": "СН 3.02.12-2020",
+          "name": "Среда обитания для физически ослабленных лиц",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            10,
+            22
+          ]
+        },
+        {
+          "code": "СН 4.01.01",
+          "name": "Водоснабжение. Наружные сети и сооружения",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            37
+          ]
+        },
+        {
+          "code": "СН 4.02.03",
+          "name": "Отопление, вентиляция и кондиционирование воздуха",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            42
+          ]
+        },
+        {
+          "code": "СН 4.02.05-2020",
+          "name": "Автономные источники теплоснабжения",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            35
+          ]
+        },
+        {
+          "code": "СП 1.02.02-2024",
+          "name": "Определение площадей и объемов зданий и сооружений",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            74
+          ]
+        },
+        {
+          "code": "СП 4.04.04-2023",
+          "name": "СП 4.04.04-2023 «Системы электрооборудования жилых и обще…",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            30,
+            42
+          ]
+        },
+        {
+          "code": "СТБ 1107-98",
+          "name": "Материалы рулонные кровельные и гидроизоляционные на биту…",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "СТБ 1107-2022",
+          "replacement_final": "СТБ 1107-2022",
+          "type_group": "",
+          "pages": [
+            17
+          ]
+        },
+        {
+          "code": "СТБ 1154-99",
+          "name": "Жилище. Основные положения",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            73,
+            74
+          ]
+        },
+        {
+          "code": "СТБ 1543-2005",
+          "name": "Смеси сухие гидроизоляционные. Технические условия",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            285,
+            286
+          ]
+        },
+        {
+          "code": "СТБ 2148-2010",
+          "name": "Изделия теплоизоляционные  из экструдированного полистиро…",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            271
+          ]
+        },
+        {
+          "code": "СТБ EN 13164",
+          "name": "Материалы теплоизоляционные для зданий и сооружений. Изде…",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "СТБ EN 13164-2015",
+          "replacement_final": "СТБ EN 13164-2015",
+          "type_group": "",
+          "pages": [
+            17
+          ]
+        },
+        {
+          "code": "СТБ EN 1401-1-2012",
+          "name": "Системы пластмассовых трубопроводов для безнапорного подз…",
+          "status": "active",
+          "is_active": true,
+          "replacement_code": "",
+          "replacement_final": "",
+          "type_group": "",
+          "pages": [
+            40
+          ]
+        },
+        {
+          "code": "СТБ ISO 23599-2019",
+          "name": "Средства помощи для незрячих людей и людей с нарушением з…",
+          "status": "inactive",
+          "is_active": false,
+          "replacement_code": "СТБ 2619-2022",
+          "replacement_final": "СТБ 2619-2025",
+          "type_group": "",
+          "pages": [
+            179,
+            183
+          ]
+        }
+      ],
+      "counts": {
+        "active": 19,
+        "inactive": 3,
+        "notFound": 4
+      }
     }
   ]
 }
